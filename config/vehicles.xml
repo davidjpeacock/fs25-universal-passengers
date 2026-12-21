@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<universalPassengers version="1">
+    <vehicles>
+        <!-- Filled in Phase 1+ with per-vehicle anchor/offset definitions. -->
+    </vehicles>
+</universalPassengers>

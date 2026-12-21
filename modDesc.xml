@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<modDesc descVersion="117">
+    <author>davidjpeacock</author>
+    <version>0.1.0.0</version>
+
+    <title>
+        <en>Universal Passengers</en>
+    </title>
+
+    <description>
+        <en><![CDATA[
+Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
+
+Changelog:
+v0.1.0.0
+- Phase 0 skeleton: wrap EnterablePassenger.onLoad and add a seat-debug preview key binding.
+]]></en>
+    </description>
+
+    <iconFilename>icon.dds</iconFilename>
+    <multiplayer supported="true"/>
+
+    <actions>
+        <action name="UP_TOGGLE_DEBUG_SEATS" category="ONFOOT VEHICLE" axisType="HALF"/>
+    </actions>
+
+    <inputBinding>
+        <actionBinding action="UP_TOGGLE_DEBUG_SEATS">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f7"/>
+        </actionBinding>
+    </inputBinding>
+
+    <l10n filenamePrefix="translations/translation"/>
+
+    <extraSourceFiles>
+        <sourceFile filename="src/Main.lua"/>
+        <sourceFile filename="src/Debug.lua"/>
+    </extraSourceFiles>
+</modDesc>
