@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.1.0.0</version>
+    <version>0.2.0.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.0.0
+- Phase 1: runtime passenger seat injection for Valtra T-Series and S-Series (rig, IK targets, indoor camera, exit point, singleplayer unlock).
+
 v0.1.0.0
 - Phase 0 skeleton: wrap EnterablePassenger.onLoad and add a seat-debug preview key binding.
 ]]></en>
@@ -34,6 +37,9 @@ v0.1.0.0
 
     <extraSourceFiles>
         <sourceFile filename="src/Main.lua"/>
+        <sourceFile filename="src/Config.lua"/>
+        <sourceFile filename="src/RigBuilder.lua"/>
+        <sourceFile filename="src/SeatInjector.lua"/>
         <sourceFile filename="src/Debug.lua"/>
     </extraSourceFiles>
 </modDesc>

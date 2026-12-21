@@ -1,6 +1,31 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <universalPassengers version="1">
     <vehicles>
-        <!-- Filled in Phase 1+ with per-vehicle anchor/offset definitions. -->
+        <!-- Tier 1: anchor on an existing named seat node (Valtra instructor seat). -->
+        <vehicle filename="data/vehicles/valtra/tSeries/tSeries.xml">
+            <seat anchorMapping="passengerSeat"
+                  attach="deployedParent"
+                  ikSet="tractorCab"
+                  rootOffset="0 0 0"
+                  characterRotation="0 0 0"
+                  cameraOffset="0 0.81 -0.06"
+                  cameraRotation="-18 180 0"
+                  exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  indoorCameraMapping="indoorCamera1"/>
+        </vehicle>
+
+        <vehicle filename="data/vehicles/valtra/sSeries/sSeries.xml">
+            <seat anchorMapping="passengerSeat"
+                  attach="deployedParent"
+                  ikSet="tractorCab"
+                  rootOffset="0 0 0"
+                  characterRotation="5 0 0"
+                  cameraOffset="0 0.81 -0.06"
+                  cameraRotation="-18 180 0"
+                  exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  indoorCameraMapping="indoorCamera"/>
+        </vehicle>
     </vehicles>
 </universalPassengers>

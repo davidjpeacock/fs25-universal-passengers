@@ -6,10 +6,17 @@ singleplayer.
 
 ## Status
 
-Phase 0: skeleton + sanity checks (mod loads, EnterablePassenger.onLoad wrapper
-fires for every drivable vehicle, debug seat preview key binding is registered).
+Phase 1: Valtra T-Series and S-Series runtime seat injection (rig, IK targets,
+indoor camera, exit point) plus singleplayer unlock. Debug seat preview key binding
+is registered.
 
 ## Build / install
+
+```sh
+./package.sh
+```
+
+or manually:
 
 ```sh
 zip -r "/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steamuser/Documents/My Games/FarmingSimulator2025/mods/FS25_UniversalPassengers.zip" \

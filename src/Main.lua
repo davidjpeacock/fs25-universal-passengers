@@ -1,14 +1,16 @@
 --[[
     FS25 Universal Passengers
-    Phase 0: loader + EnterablePassenger.onLoad wrapper.
+    Loader + EnterablePassenger.onLoad wrapper.
 
     The wrapper is intentionally defensive: no hook is allowed to break vanilla
-    vehicle loading. Later phases inject their seat data between the pre-load and
-    post-load hooks.
+    vehicle loading. The pre-load hook injects passenger seat data (rig nodes +
+    XML), the vanilla onLoad parses it unchanged, and the post-load hook applies
+    the singleplayer unlock.
 ]]
 
 UP = UP or {}
 UP.MOD_NAME = "UniversalPassengers"
+UP.modDir = UP.modDir or g_currentModDirectory or ""
 
 local PREFIX = "[UniversalPassengers] "
 
@@ -42,7 +44,7 @@ end
 UP.originalEnterablePassengerOnLoad = EnterablePassenger.onLoad
 
 ---Runs before the vanilla EnterablePassenger:onLoad.
--- Phase 1+ will build seat rigs, register i3dMappings and inject XML here.
+-- Builds seat rigs, registers i3dMappings and injects XML here.
 -- @param table vehicle
 function UP.beforeLoad(vehicle)
     UP.vehicleLoadCount = UP.vehicleLoadCount + 1
@@ -54,13 +56,19 @@ function UP.beforeLoad(vehicle)
     UP.vehicleLoads[UP.vehicleLoadCount] = configFileName
 
     UP.log(string.format("EnterablePassenger.onLoad fired #%d: %s", UP.vehicleLoadCount, tostring(configFileName)))
+
+    if UP.SeatInjector ~= nil then
+        UP.SeatInjector.injectSeats(vehicle)
+    end
 end
 
 ---Runs after the vanilla EnterablePassenger:onLoad.
--- Phase 1+ will apply the singleplayer unlock here.
+-- Applies the singleplayer unlock here.
 -- @param table vehicle
 function UP.afterLoad(vehicle)
-    -- Intentionally empty in Phase 0.
+    if UP.SeatInjector ~= nil then
+        UP.SeatInjector.postProcess(vehicle)
+    end
 end
 
 ---Replacement for EnterablePassenger:onLoad.
