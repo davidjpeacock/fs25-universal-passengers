@@ -29,6 +29,12 @@ Press **Left Ctrl + F7** in-game (on foot or in a vehicle) to toggle the same
 passenger-seat preview character used by the vanilla console command
 `EnterablePassenger.consoleCommandDebugPassengerSeat`.
 
+## Prompts
+
+The "Enter vehicle (Passenger)" prompt uses the vanilla HUD help menu. If prompts
+are not visible, enable **Show Help Menu** in the game settings.
+
+
 ## Testing
 
 ### Install (both players)
