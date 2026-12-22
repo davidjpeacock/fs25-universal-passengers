@@ -81,7 +81,8 @@ controls and labels are readable, then restored when tuning stops.
 |---|---|
 | **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
 | **Ctrl+F5** | Dump the preview character node tree to log (`DEBUG CHAR`; depth 10) |
-| **Ctrl+F6** | Cycle `characterScale` method: skeleton → components → root → anchor |
+| **Ctrl+F6** | Cycle `characterScale` method: combined → skeleton → components → root → anchor → link |
+| **Ctrl+F4** | Toggle the next `combined` member (set label shows members + next) |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
 | **Ctrl+F10** | Cycle mode/target |
@@ -95,13 +96,23 @@ coarse; character scale `0.01` fine / `0.05` coarse. Modes cycle through
 `rootOffset`, `characterRotation`, `cameraOffset`, `cameraRotation`, then
 `ikLeftArm`, `ikRightArm`, `ikLeftFoot`, `ikRightFoot` offset and rotation
 attributes, then `characterScale`. `characterScale` method defaults to
-`skeleton` and cycles via **Ctrl+F6** (`skeleton` → `components` → `root` →
-`anchor`). Corrected rationale: mesh/style-node scale is bypassed for skinned
-geometry (0.2.5.0 moved only rigid hats); skeleton-only scale also moves only
-rigid bone-attached parts such as hat/hair while the skinned body/clothing stays
-frozen (0.2.6.0). The new `components` method scales the player i3d component
-root nodes, isolating the set that moved the skinned body in 0.2.4.0. IK target
-offsets scale proportionally.
+`combined` and cycles via **Ctrl+F6** (`combined` → `skeleton` → `components` →
+`root` → `anchor` → `link`; `link` is an experimental standalone diagnostic).
+Corrected rationale: mesh/style-node scale is bypassed for skinned geometry
+(0.2.5.0 moved only rigid hats); skeleton-only scale also moves only rigid
+bone-attached parts such as hat/hair while the skinned body/clothing stays
+frozen (0.2.6.0); `components` scales the player i3d component root nodes
+(isolating the set that moved the skinned body in 0.2.4.0). Since no single
+method is acceptable, `combined` applies several methods' targets
+simultaneously at one consistent scale value (initial set
+`skeleton+components`). **Ctrl+F4** toggles the next member (toggle-then-advance
+over `skeleton` → `components` → `root` → `anchor`); every membership or method
+change atomically resets all applied targets and re-composes the new full set,
+so the visible state always equals `current set × current value`. The Help Menu
+labels show `Scale Method: combined (<members>)` and
+`Combine set: <members> (next: <member>)`. Membership edits still work while a
+single method is active and take effect when you cycle back to `combined`. IK
+target offsets scale proportionally.
 
 ## Console commands (developer console)
 
@@ -127,7 +138,8 @@ console.
 | `upTuneDone` | Alias for `upTunePrint` |
 | `upTuneInspect [on\|off\|toggle] [x y z]` | Toggle deterministic inspect camera, optional vehicle-local seat offset |
 | `upDebugDumpCharacter` | Dump the preview character node tree (name, translation, scale, visibility; depth 10) to log |
-| `upScaleMethod [skeleton\|components\|root\|anchor]` | Dev-only diagnostic: switch the characterScale target method (never persisted, not a config attribute) |
+| `upScaleMethod [combined\|skeleton\|components\|root\|anchor\|link]` | Dev-only diagnostic: switch the characterScale target method (never persisted, not a config attribute) |
+| `upScaleCombine [skeleton\|components\|root\|anchor]...` | Dev-only diagnostic: set the exact combined membership (no args prints current set + usage) |
 | `upTestRun` | Run self-test over configured vehicles in the mission |
 
 Fast path when the user dictates a value: run one `upTuneSet`/`upTuneNudge`
@@ -141,9 +153,11 @@ FS25_GAME_DIR="/games/SteamLibrary/steamapps/common/Farming Simulator 25" \
 ```
 
 It checks vehicle XML existence, mapping ids, `ikSet` template keys, vector and
-scalar syntax (`characterScale`), `attach` values, redundant vanilla-passenger
-entries, duplicate filenames, and missing `input_<action>` l10n entries. It
-prints one `[OK]`/`[FAIL]` line per check and exits nonzero on any failure.
+scalar syntax (`characterScale`), `characterScaleMethod` method/member names,
+`attach` values, redundant vanilla-passenger entries, duplicate filenames, and
+missing `input_<action>` l10n entries. It prints one `[OK]`/`[FAIL]` line per
+check and exits nonzero on any failure; a `characterScale` without
+`characterScaleMethod` prints a `[WARN]` (inherits module default `combined`).
 
 ## Self-test (`upTestRun`)
 
@@ -175,16 +189,25 @@ give a vehicle-local offset from the seat anchor; default is
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.7.0` and
+- **Old build loaded:** check `log.txt` for `Version: 0.2.8.0` and
   `tuning action registered: UP_TUNE_MODE`. If you see an older version, you
   copied the stale zip; run `./package.sh` and relaunch.
 - **Character scaling:** `TUNE scale <value> (method=<method>) applied to node
   '<name>'` in the log shows which node(s) were actually scaled (default method
-  `skeleton`; use **Ctrl+F6** to try `components`, `root`, `anchor`). If a scale
-  change looks wrong, check that line and the `TUNE key UP_TUNE_...` direction
-  log; **Ctrl+F5** / `upDebugDumpCharacter` dumps the node hierarchy/scale
-  ground truth, and **Ctrl+F6** / `upScaleMethod` switches the dev-only target
-  methods in one launch.
+  `combined`; use **Ctrl+F6** to cycle methods, **Ctrl+F4** to toggle combined
+  membership, or `upScaleCombine` in the console). `TUNE DONE` includes
+  `scaleMethod="combined:<members>"` (or the single method name), and the
+  optional `characterScaleMethod` config attribute reproduces it on cold load.
+  If a scale change looks wrong, check that line and the `TUNE key UP_TUNE_...`
+  direction log; **Ctrl+F5** / `upDebugDumpCharacter` dumps the node
+  hierarchy/scale ground truth.
+- **Combined ancestry warning:** `TUNE combined ancestry warning: '<A>' is an
+  ancestor of '<B>' (possible double-scale — judge visually)` means two
+  selected combined targets are in the same parent/child chain (for example
+  `anchor` is an ancestor of the model `root`, or the skeleton `root` shares its
+  name with a component `root`). It is logged for visibility only and never
+  blocks the combination — judge the result by eye; the warning just flags a
+  possible double-scale.
 - **Only one direction appears to move:** watch the Help Menu numeric value and
   grep `TUNE nudge` in `log.txt`; both Down and Up log their resulting value.
   Camera offset/rotation changes are now synced into the live `VehicleCamera`

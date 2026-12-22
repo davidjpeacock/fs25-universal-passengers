@@ -97,6 +97,14 @@ local function parseSeat(handle, key, vehicleEntry)
         seat.characterScale = 1.0
     end
 
+    local characterScaleMethodValue = getString(handle, key, "characterScaleMethod")
+    if characterScaleMethodValue ~= nil then
+        characterScaleMethodValue = characterScaleMethodValue:gsub("^%s+", ""):gsub("%s+$", "")
+        if characterScaleMethodValue ~= "" then
+            seat.characterScaleMethod = characterScaleMethodValue
+        end
+    end
+
     -- Optional flat per-chain IK overrides; absent attributes stay nil so
     -- RigBuilder falls back to the selected ikSet template.
     for _, attr in ipairs(IK_ATTRIBUTES) do

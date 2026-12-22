@@ -66,17 +66,26 @@ temporarily widened and enlarged so the labels and keys are easy to read, then
 restored to normal when tuning stops.
 
 `characterScale` scales the character via the active `CharacterScaler` method
-(default `skeleton`). Container-node scale on mesh/style nodes is bypassed for
-skinned geometry (v0.2.5.0 moved only rigid hats), and skeleton-only scaling
-moves only rigid bone-attached parts such as hats/hair while the skinned body
-and clothing stay frozen (v0.2.6.0). The only build that visibly scaled the
-skinned body was v0.2.4.0, whose catch-all set included the player i3d component
-root nodes; the new `components` method isolates that set. Use **Ctrl+F6** to
-cycle methods (`skeleton` → `components` → `root` → `anchor`) in one launch, or
-`upScaleMethod [skeleton|components|root|anchor]` in the console. The scale
-reapplies when a character model/style loads, and IK hand/foot target offsets
-scale by the same factor so limbs stay proportional. Use **Ctrl+F2** (`Up`) to
-grow (scale +) and **Ctrl+F3** (`Down`) to shrink (scale −).
+(default `combined`). Earlier methods each moved a different partial piece of
+the character: mesh/style-node scale is bypassed for skinned geometry (v0.2.5.0
+moved only rigid hats); skeleton-only scale moves only rigid bone-attached parts
+such as hats/hair while the skinned body and clothing stay frozen (v0.2.6.0);
+`components` isolates the player i3d component roots that moved the skinned
+body in v0.2.4.0. Because no single method was acceptable, `combined` applies
+several methods' targets simultaneously at one consistent `characterScale`
+value. Its initial membership is `skeleton+components`; **Ctrl+F4** toggles the
+next member (toggle-then-advance over `skeleton` → `components` → `root` →
+`anchor`), and every membership or method change atomically resets all applied
+targets and re-composes the new full set so no stale scaling remains. The Help
+Menu labels show `Scale Method: combined (<members>)` and
+`Combine set: <members> (next: <member>)`. Membership edits are allowed while a
+single method is active and take effect when you cycle back to `combined`.
+**Ctrl+F6** cycles methods (`combined` → `skeleton` → `components` → `root` →
+`anchor` → `link`; `link` is an experimental standalone diagnostic), or use
+`upScaleMethod [combined|skeleton|components|root|anchor|link]` in the console.
+The scale reapplies when a character model/style loads, and IK hand/foot target
+offsets scale by the same factor so limbs stay proportional. Use **Ctrl+F2**
+(`Up`) to grow (scale +) and **Ctrl+F3** (`Down`) to shrink (scale −).
 
 ### Tuning keys
 
@@ -84,7 +93,8 @@ grow (scale +) and **Ctrl+F3** (`Down`) to shrink (scale −).
 |---|---|
 | **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
 | **Ctrl+F5** | Dump the preview character node tree to log (`DEBUG CHAR`; depth 10) |
-| **Ctrl+F6** | Cycle `characterScale` method: skeleton → components → root → anchor |
+| **Ctrl+F6** | Cycle `characterScale` method: combined → skeleton → components → root → anchor → link |
+| **Ctrl+F4** | Toggle the next `combined` member (set label shows members + next) |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
 | **Ctrl+F10** | Cycle mode/target |
@@ -98,18 +108,33 @@ Console commands (developer console): `upTuneStart [seat]`, `upTuneTarget <mode>
 `upTuneNudge <mode> <dx> <dy> <dz>` (or `upTuneNudge characterScale <delta>`),
 `upTunePrint`, `upTuneDone`, `upTuneInspect [on|off|toggle] [x y z]`,
 `upDebugDumpCharacter` (dump the preview character node tree to log),
-`upTestRun` (fleet self-test), and
-`upScaleMethod [skeleton|components|root|anchor]` (dev-only diagnostic: switches
-the characterScale target method and re-applies the current scale; never
-persisted and not a config attribute). The console is optional — the same
-methods and dump are available on **Ctrl+F6** / **Ctrl+F5**. See
-[test/TESTING.md](test/TESTING.md) for how to enable the developer console if
-you want it.
+`upTestRun` (fleet self-test),
+`upScaleMethod [combined|skeleton|components|root|anchor|link]` (dev-only
+diagnostic: switches the characterScale target method and re-applies the current
+scale; never persisted and not a config attribute), and
+`upScaleCombine [skeleton|components|root|anchor]...` (dev-only diagnostic:
+sets the exact combined membership; no args prints the current set and usage).
+The console is optional — the same methods and dump are available on **Ctrl+F6**
+/ **Ctrl+F4** / **Ctrl+F5**. See [test/TESTING.md](test/TESTING.md) for how to
+enable the developer console if you want it.
 
 Config `<seat>` supports optional per-chain IK overrides (`ikLeftArmOffset`,
 `ikLeftArmRotation`, `ikRightArmOffset`, `ikRightArmRotation`,
 `ikLeftFootOffset`, `ikLeftFootRotation`, `ikRightFootOffset`,
-`ikRightFootRotation`) and `characterScale` (default `1.0`).
+`ikRightFootRotation`), `characterScale` (default `1.0`), and
+`characterScaleMethod` (optional; a single method name or
+`combined:<member>+<member>...`, e.g. `combined:skeleton+components`; absent
+inherits the module default `combined`). The config attribute is deterministic
+and shipped with the mod, so cold loads reproduce the tuned scale method exactly.
+If `characterScale` is set without `characterScaleMethod`, the offline validator
+prints a warning because the seat inherits the default method.
+
+Combined sets containing an ancestor/descendant node pair (for example
+`anchor` and `root`, or the skeleton `root` and a component named `root`) log
+`TUNE combined ancestry warning: '<A>' is an ancestor of '<B>' (possible
+double-scale — judge visually)`. The warning is informational only — it is never
+blocked, because which transforms compose for skinned geometry is exactly what
+the eye test determines.
 
 Validate config offline (no game launch):
 

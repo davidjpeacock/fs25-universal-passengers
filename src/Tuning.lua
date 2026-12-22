@@ -59,7 +59,8 @@ local ACTIONS = {
     STEP = "UP_TUNE_STEP",
     DOWN = "UP_TUNE_DOWN",
     UP = "UP_TUNE_UP",
-    SCALE_METHOD = "UP_SCALE_METHOD"
+    SCALE_METHOD = "UP_SCALE_METHOD",
+    COMBINE_MEMBER = "UP_COMBINE_MEMBER"
 }
 Tuning.ACTIONS = ACTIONS
 
@@ -429,7 +430,19 @@ function Tuning.applyStoredScaleToVehicleCharacter(vehicleCharacter)
     local playerModel = vehicleCharacter.playerModel
     if playerModel ~= nil and UP.CharacterScaler ~= nil then
         local anchorNode = rig.nodes ~= nil and rig.nodes.character or nil
-        pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
+        local methodSpec = rig.seatConfig ~= nil and rig.seatConfig.characterScaleMethod or nil
+        if methodSpec ~= nil and type(UP.CharacterScaler.parseMethodSpec) == "function" then
+            local parsed, err = UP.CharacterScaler.parseMethodSpec(methodSpec)
+            if parsed ~= nil then
+                pcall(UP.CharacterScaler.resetScale, playerModel)
+                pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode}, parsed)
+            elseif UP.warn ~= nil then
+                UP.warn(string.format("invalid characterScaleMethod '%s' on %s seat: %s",
+                    tostring(methodSpec), getVehicleLabel(vehicleCharacter.vehicle), tostring(err)))
+            end
+        else
+            pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
+        end
     end
 end
 
@@ -572,7 +585,8 @@ local function updateHelpInternal()
 
     local detailKeys = {
         ACTIONS.DONE, ACTIONS.MODE, ACTIONS.AXIS,
-        ACTIONS.STEP, ACTIONS.DOWN, ACTIONS.UP, ACTIONS.SCALE_METHOD
+        ACTIONS.STEP, ACTIONS.DOWN, ACTIONS.UP,
+        ACTIONS.SCALE_METHOD, ACTIONS.COMBINE_MEMBER
     }
     for _, key in ipairs(detailKeys) do
         UP.InputUtil.setActionVisible(key, active)
@@ -616,7 +630,24 @@ local function updateHelpInternal()
     UP.InputUtil.setActionText(ACTIONS.DOWN, downText)
     UP.InputUtil.setActionText(ACTIONS.UP, upText)
     local scaleMethod = UP.CharacterScaler ~= nil and UP.CharacterScaler.method or "?"
-    UP.InputUtil.setActionText(ACTIONS.SCALE_METHOD, "Scale Method: " .. tostring(scaleMethod))
+    local scaleMethodText = "Scale Method: " .. tostring(scaleMethod)
+    if scaleMethod == "combined" and UP.CharacterScaler ~= nil
+        and type(UP.CharacterScaler.formatCombinedSet) == "function" then
+        scaleMethodText = string.format("Scale Method: combined (%s)",
+            UP.CharacterScaler.formatCombinedSet())
+    end
+    UP.InputUtil.setActionText(ACTIONS.SCALE_METHOD, scaleMethodText)
+
+    local combineText = "Combine set: -"
+    if UP.CharacterScaler ~= nil and type(UP.CharacterScaler.formatCombinedSet) == "function" then
+        local nextMember = "?"
+        if type(UP.CharacterScaler.getNextCombinedMember) == "function" then
+            nextMember = tostring(UP.CharacterScaler.getNextCombinedMember())
+        end
+        combineText = string.format("Combine set: %s (next: %s)",
+            UP.CharacterScaler.formatCombinedSet(), nextMember)
+    end
+    UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, combineText)
 end
 
 ---Refresh the live Help Menu labels/visibility for the current tuning state.
@@ -989,6 +1020,15 @@ function Tuning.nudgeSelected(sign, sourceKey)
     return ok, message
 end
 
+local function formatScaleMethodSpec(method)
+    method = tostring(method or "?")
+    if method == "combined" and UP.CharacterScaler ~= nil
+        and type(UP.CharacterScaler.formatCombinedSet) == "function" then
+        return "combined:" .. UP.CharacterScaler.formatCombinedSet()
+    end
+    return method
+end
+
 local function buildDumpLine(vehicle, rig, state, seatIndex)
     local parts = {}
     local function addAttr(name, value)
@@ -1000,6 +1040,8 @@ local function buildDumpLine(vehicle, rig, state, seatIndex)
         if entry ~= nil then
             if def.kind == "scale" then
                 addAttr(def.name, formatNumber(getEntryScalar(entry)))
+                local method = UP.CharacterScaler ~= nil and UP.CharacterScaler.method or "?"
+                addAttr("scaleMethod", formatScaleMethodSpec(method))
             else
                 local value = getEntryValue(entry)
                 if def.ikField ~= nil then
@@ -1221,6 +1263,8 @@ function Tuning.onAction(actionName)
         Tuning.nudgeSelected(1, ACTIONS.UP)
     elseif key == ACTIONS.SCALE_METHOD then
         Tuning.cycleScaleMethod()
+    elseif key == ACTIONS.COMBINE_MEMBER then
+        Tuning.cycleCombinedMember()
     end
 end
 
@@ -1329,12 +1373,13 @@ function Tuning:consoleCommandScaleMethod(method)
         return "CharacterScaler unavailable"
     end
     if method == nil or method == "" then
-        return "scale method=" .. tostring(UP.CharacterScaler.method or "skeleton")
+        return "scale method=" .. tostring(UP.CharacterScaler.method or "combined")
     end
     local normalized = tostring(method):lower()
     local valid = {}
     local names = {}
-    for _, candidate in ipairs(UP.CharacterScaler.METHODS or {"skeleton", "components", "root", "anchor"}) do
+    local methods = UP.CharacterScaler.METHODS or {"combined", "skeleton", "components", "root", "anchor", "link"}
+    for _, candidate in ipairs(methods) do
         valid[candidate] = true
         table.insert(names, candidate)
     end
@@ -1345,14 +1390,10 @@ function Tuning:consoleCommandScaleMethod(method)
     return result
 end
 
----Switch the active characterScale method and re-apply the current stored
--- scale to the bound session (or registry fallback).
--- @param string method Validated method name
--- @return string message
-function Tuning.applyScaleMethod(method)
-    local normalized = tostring(method):lower()
-    UP.CharacterScaler.method = normalized
-
+---Reset all applied character scale targets and re-apply the stored scale
+-- under the current CharacterScaler method/membership.
+-- @return number currentScale, boolean appliedAny
+function Tuning.recomposeScale()
     local currentScale = 1.0
     local appliedAny = false
     local session = Tuning.session
@@ -1389,6 +1430,17 @@ function Tuning.applyScaleMethod(method)
             end
         end
     end
+    return currentScale, appliedAny
+end
+
+---Switch the active characterScale method and re-apply the current stored
+-- scale to the bound session (or registry fallback).
+-- @param string method Validated method name
+-- @return string message
+function Tuning.applyScaleMethod(method)
+    local normalized = tostring(method):lower()
+    UP.CharacterScaler.method = normalized
+    local currentScale, appliedAny = Tuning.recomposeScale()
 
     if UP.log ~= nil then
         UP.log(string.format("TUNE scale method switched to %s (current scale %s)",
@@ -1415,6 +1467,76 @@ function Tuning.cycleScaleMethod()
     local method = UP.CharacterScaler.cycleMethod()
     local message = Tuning.applyScaleMethod(method)
     return true, message
+end
+
+---Toggle the next combined-member via hotkey (Ctrl+F4) and atomically
+-- re-compose the current scale when combined is the active method.
+-- @return boolean ok, string message
+function Tuning.cycleCombinedMember()
+    if g_dedicatedServer ~= nil then
+        return false, "unavailable on dedicated server"
+    end
+    if UP.CharacterScaler == nil or type(UP.CharacterScaler.cycleCombinedMember) ~= "function" then
+        return false, "CharacterScaler combined membership unavailable"
+    end
+    local toggled, memberNames = UP.CharacterScaler.cycleCombinedMember()
+    local setText = UP.CharacterScaler.formatCombinedSet()
+    if UP.log ~= nil then
+        UP.log("TUNE combined set = " .. setText)
+    end
+    local currentScale = 1.0
+    if UP.CharacterScaler.method == "combined" then
+        currentScale = Tuning.recomposeScale()
+    end
+    Tuning.updateHelp()
+    local message = string.format("combined set = %s (toggled %s, current scale %s)",
+        setText, tostring(toggled), formatNumber(currentScale))
+    return true, message
+end
+
+---Console command upScaleCombine callback: set exact combined membership.
+-- @return string message
+function Tuning:consoleCommandScaleCombine(...)
+    if g_dedicatedServer ~= nil then
+        return "unavailable on dedicated server"
+    end
+    if UP.CharacterScaler == nil or type(UP.CharacterScaler.setCombinedMembers) ~= "function" then
+        return "CharacterScaler combined membership unavailable"
+    end
+    local order = UP.CharacterScaler.MEMBER_ORDER or {"skeleton", "components", "root", "anchor"}
+    local usage = "usage: upScaleCombine [" .. table.concat(order, "|") .. "]..."
+
+    local memberList = {}
+    local argCount = select("#", ...)
+    local args = {...}
+    for i = 1, argCount do
+        local value = args[i]
+        if value ~= nil then
+            for token in tostring(value):gmatch("%S+") do
+                table.insert(memberList, token:lower())
+            end
+        end
+    end
+
+    if #memberList == 0 then
+        return string.format("combined set = %s; %s",
+            UP.CharacterScaler.formatCombinedSet(), usage)
+    end
+
+    local ok, err = UP.CharacterScaler.setCombinedMembers(memberList)
+    if not ok then
+        return tostring(err) .. "; " .. usage
+    end
+
+    local setText = UP.CharacterScaler.formatCombinedSet()
+    if UP.log ~= nil then
+        UP.log("TUNE combined set = " .. setText)
+    end
+    if UP.CharacterScaler.method == "combined" then
+        Tuning.recomposeScale()
+    end
+    Tuning.updateHelp()
+    return "combined set = " .. setText
 end
 
 function Tuning:consoleCommandInspect(arg1, arg2, arg3, arg4)
@@ -1522,7 +1644,8 @@ if g_dedicatedServer == nil then
         addAction(ACTIONS.STEP, "Step: fine (0.01 / 1°)", false)
         addAction(ACTIONS.DOWN, "Down", false)
         addAction(ACTIONS.UP, "Up", false)
-        addAction(ACTIONS.SCALE_METHOD, "Scale Method: skeleton", false)
+        addAction(ACTIONS.SCALE_METHOD, "Scale Method: combined (skeleton+components)", false)
+        addAction(ACTIONS.COMBINE_MEMBER, "Combine set: skeleton+components (next: root)", false)
 
         Tuning.updateHelp()
     elseif UP.warn ~= nil then
@@ -1538,7 +1661,8 @@ if g_dedicatedServer == nil then
             {"upTunePrint", "Log the current TUNE DONE attribute line(s)", "consoleCommandPrint"},
             {"upTuneDone", "Log the current TUNE DONE attribute line(s)", "consoleCommandDone"},
             {"upTuneInspect", "Toggle the deterministic inspect camera", "consoleCommandInspect", "[on|off|toggle]; [x]; [y]; [z]"},
-            {"upScaleMethod", "Switch characterScale target method (dev-only diagnostic)", "consoleCommandScaleMethod", "[skeleton|components|root|anchor]"}
+            {"upScaleMethod", "Switch characterScale target method (dev-only diagnostic)", "consoleCommandScaleMethod", "[combined|skeleton|components|root|anchor|link]"},
+            {"upScaleCombine", "Set the combined characterScale member set (dev-only diagnostic)", "consoleCommandScaleCombine", "[skeleton|components|root|anchor]..."}
         }
         for _, command in ipairs(commands) do
             local ok, err

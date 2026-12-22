@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.7.0</version>
+    <version>0.2.8.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.8.0
+- Added the combined characterScale method (new default) with runtime mix-and-match membership: one consistent scale value applies to all selected members simultaneously (initial set skeleton+components), and every membership/method change atomically resets and re-composes so no stale scaling remains. Ctrl+F4 toggles the next combined member (toggle-then-advance; Help Menu labels show the live set and next member); Ctrl+F6 now cycles combined -> skeleton -> components -> root -> anchor -> link. Added upScaleCombine console command to set the exact member set, and TUNE DONE now includes scaleMethod="combined:..." (or the single method name). Added optional characterScaleMethod config attribute and offline validator checks/warnings.
+
 v0.2.7.0
 - Added hotkeys: Ctrl+F6 cycles the characterScale method (skeleton -> components -> root -> anchor) and Ctrl+F5 dumps the preview character node tree (no developer console required). Added the new components scale method (scales the player i3d component root nodes, isolating the only set that moved skinned geometry in v0.2.4.0). Corrected characterScale rationale: skeleton-only scaling moves only rigid bone-attached parts (hat/hair), not skinned body/clothing. Updated upScaleMethod usage to include components.
 
@@ -51,6 +54,7 @@ v0.1.0.0
         <action name="UP_TOGGLE_DEBUG_SEATS" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_DEBUG_DUMP_CHAR" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_SCALE_METHOD" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_COMBINE_MEMBER" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_TUNE_TOGGLE" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_TUNE_DONE" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_TUNE_MODE" category="ONFOOT VEHICLE" axisType="HALF"/>
@@ -69,6 +73,9 @@ v0.1.0.0
         </actionBinding>
         <actionBinding action="UP_SCALE_METHOD">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f6"/>
+        </actionBinding>
+        <actionBinding action="UP_COMBINE_MEMBER">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f4"/>
         </actionBinding>
         <actionBinding action="UP_TUNE_TOGGLE">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f8"/>
