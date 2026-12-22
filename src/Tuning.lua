@@ -1117,6 +1117,178 @@ local function updateInspectPose()
     setWorldTranslation(inspect.camera, wx, wy, wz)
     setWorldDirection(inspect.camera, dx, dy, dz, 0, 1, 0)
 end
+Tuning.updateInspectPose = updateInspectPose
+
+local function getCameraNodeName(node)
+    if node == nil then
+        return "nil"
+    end
+    if type(getName) == "function" then
+        local ok, name = pcall(getName, node)
+        if ok and name ~= nil then
+            return tostring(name)
+        end
+    end
+    return tostring(node)
+end
+
+local function readActiveCameraNodes()
+    local active = nil
+    if g_cameraManager ~= nil and type(g_cameraManager.getActiveCamera) == "function" then
+        local ok, result = pcall(g_cameraManager.getActiveCamera, g_cameraManager)
+        if ok then
+            active = result
+        end
+    end
+    local rawActive = nil
+    if type(getCamera) == "function" then
+        local ok, result = pcall(getCamera)
+        if ok then
+            rawActive = result
+        end
+    end
+    if active == nil then
+        active = rawActive
+    end
+    local field = nil
+    if g_cameraManager ~= nil then
+        local ok, result = pcall(function()
+            return g_cameraManager.activeCameraNode
+        end)
+        if ok then
+            field = result
+        end
+    end
+    return active, field, rawActive
+end
+
+local function isInspectCameraActive(camera, active, field, rawActive)
+    return camera ~= nil and (active == camera or (field ~= nil and field == camera)
+        or (rawActive ~= nil and rawActive == camera))
+end
+
+local function getActiveCameraName(camera, active, field, rawActive)
+    if isInspectCameraActive(camera, active, field, rawActive) then
+        return getCameraNodeName(camera)
+    end
+    if active ~= nil then
+        return getCameraNodeName(active)
+    end
+    if field ~= nil then
+        return getCameraNodeName(field)
+    end
+    if rawActive ~= nil then
+        return getCameraNodeName(rawActive)
+    end
+    return "nil"
+end
+
+local function activateInspectCamera(camera)
+    local active, field, rawActive = readActiveCameraNodes()
+    if isInspectCameraActive(camera, active, field, rawActive) then
+        return true, active, field, rawActive
+    end
+    if g_cameraManager ~= nil and type(g_cameraManager.setActiveCamera) == "function" then
+        pcall(g_cameraManager.setActiveCamera, g_cameraManager, camera)
+    end
+    active, field, rawActive = readActiveCameraNodes()
+    if isInspectCameraActive(camera, active, field, rawActive) then
+        return true, active, field, rawActive
+    end
+    if type(setCamera) == "function" then
+        pcall(setCamera, camera)
+    end
+    active, field, rawActive = readActiveCameraNodes()
+    return isInspectCameraActive(camera, active, field, rawActive), active, field, rawActive
+end
+
+local function nodeExistsForCamera(node)
+    if node == nil or node == 0 then
+        return false
+    end
+    if type(entityExists) == "function" then
+        local ok, exists = pcall(entityExists, node)
+        return ok and exists == true
+    end
+    return true
+end
+
+local function deleteInspectCameraNodes(camera, baseNode)
+    if camera ~= nil and nodeExistsForCamera(camera) then
+        pcall(delete, camera)
+    end
+    if baseNode ~= nil and nodeExistsForCamera(baseNode) then
+        pcall(delete, baseNode)
+    end
+end
+
+local function removeInspectCamera(inspect)
+    if inspect == nil then
+        return
+    end
+    if inspect.added and g_cameraManager ~= nil
+        and type(g_cameraManager.removeCamera) == "function" then
+        pcall(g_cameraManager.removeCamera, g_cameraManager, inspect.camera)
+    end
+    deleteInspectCameraNodes(inspect.camera, inspect.baseNode)
+end
+
+local function logInspectCameraActive(inspect, active, field, rawActive)
+    local cx, cy, cz = getWorldTranslation(inspect.camera)
+    local tx, ty, tz = getWorldTranslation(inspect.seatNode)
+    local camPos = {cx, cy, cz}
+    local seatPos = {tx, ty, tz}
+    local dx, dy, dz = tx - cx, ty - cy, tz - cz
+    local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    local dir = {0, 0, 1}
+    if dist > 0.0001 then
+        dir = {dx / dist, dy / dist, dz / dist}
+    end
+    local activeName = getActiveCameraName(inspect.camera, active, field, rawActive)
+    local expectedName = getCameraNodeName(inspect.camera)
+    if UP.log ~= nil then
+        UP.log(string.format(
+            "TUNE inspect camera active=%s expected=%s ok=true camPos=(%s) seatPos=(%s) dir=(%s) dist=%s",
+            activeName, expectedName, formatVector(camPos), formatVector(seatPos),
+            formatVector(dir), formatNumber(dist)))
+    end
+    local offset = inspect.offset or {0, 0, 0}
+    local expectedDist = math.sqrt(offset[1] * offset[1] + offset[2] * offset[2] + offset[3] * offset[3])
+    if math.abs(dist - expectedDist) > 0.3 and UP.warn ~= nil then
+        UP.warn(string.format(
+            "TUNE inspect camera distance mismatch dist=%s expected=%s (off by %s m)",
+            formatNumber(dist), formatNumber(expectedDist), formatNumber(math.abs(dist - expectedDist))))
+    end
+end
+
+local function refreshInspectInternal()
+    local inspect = Tuning.inspect
+    if inspect == nil then
+        return false, "nil", false
+    end
+    local poseOk, poseErr = pcall(updateInspectPose)
+    if not poseOk then
+        if UP.warn ~= nil then
+            UP.warn("TUNE inspect camera pose update failed: " .. tostring(poseErr))
+        end
+        return false, getCameraNodeName(inspect.camera), false
+    end
+    local active, field, rawActive = readActiveCameraNodes()
+    if isInspectCameraActive(inspect.camera, active, field, rawActive) then
+        return true, getActiveCameraName(inspect.camera, active, field, rawActive), false
+    end
+    local activeOk, activeAfter, fieldAfter, rawAfter = activateInspectCamera(inspect.camera)
+    return activeOk, getActiveCameraName(inspect.camera, activeAfter, fieldAfter, rawAfter), true
+end
+
+---Per-frame inspect camera refresh: update pose and re-assert activation if lost.
+-- @return boolean activeOk, string activeCameraName, boolean reasserted
+function Tuning.refreshInspect()
+    if g_dedicatedServer ~= nil then
+        return false, "nil", false
+    end
+    return refreshInspectInternal()
+end
 
 ---Start the deterministic inspect camera (agent fallback only).
 -- @param table|nil offset Optional vehicle-local offset from the seat anchor
@@ -1133,9 +1305,18 @@ function Tuning.startInspect(offset)
     if Tuning.inspect ~= nil then
         if offset ~= nil then
             Tuning.inspect.offset = copyVector(offset)
-            updateInspectPose()
         end
-        return true, "inspect camera active"
+        local activeOk, activeName = refreshInspectInternal()
+        if activeOk then
+            local active, field, rawActive = readActiveCameraNodes()
+            logInspectCameraActive(Tuning.inspect, active, field, rawActive)
+            return true, "inspect camera active"
+        end
+        if UP.warn ~= nil then
+            UP.warn(string.format("TUNE inspect camera could not be verified active (active=%s)", tostring(activeName)))
+        end
+        Tuning.stopInspect()
+        return false, "inspect camera could not be verified active"
     end
 
     local session = Tuning.session
@@ -1152,29 +1333,42 @@ function Tuning.startInspect(offset)
     local side = sx >= 0 and 1 or -1
     local camOffset = offset ~= nil and copyVector(offset) or {side * 2.2, 0.4, -0.5}
 
+    if type(createTransformGroup) ~= "function" then
+        return false, "could not create inspect camera base node"
+    end
+    local baseNode = createTransformGroup("up_inspect_camera_base")
+    if baseNode == nil or baseNode == 0 then
+        return false, "could not create inspect camera base node"
+    end
     local camera = createCamera("up_inspect_camera", math.rad(50), 0.1, 5000)
     if camera == nil or camera == 0 then
+        deleteInspectCameraNodes(nil, baseNode)
         return false, "could not create inspect camera"
     end
+    link(baseNode, camera)
 
-    local previous = nil
-    if g_cameraManager ~= nil and type(g_cameraManager.getActiveCamera) == "function" then
-        local activeOk, activeCamera = pcall(g_cameraManager.getActiveCamera, g_cameraManager)
-        if activeOk then
-            previous = activeCamera
-        end
+    local previous, previousField, previousRaw = readActiveCameraNodes()
+    if previous == nil then
+        previous = previousField
     end
     if previous == nil then
-        previous = getCamera()
+        previous = previousRaw
     end
 
     local added = false
     if g_cameraManager ~= nil and type(g_cameraManager.addCamera) == "function" then
-        added = pcall(g_cameraManager.addCamera, g_cameraManager, camera, nil, false, false, nil)
+        local addCallOk, addResult = pcall(g_cameraManager.addCamera,
+            g_cameraManager, camera, nil, false, false, nil)
+        added = addCallOk and addResult ~= false
+        if not added and UP.warn ~= nil then
+            UP.warn(string.format("TUNE inspect camera addCamera failed (callOk=%s result=%s)",
+                tostring(addCallOk), tostring(addResult)))
+        end
     end
 
-    Tuning.inspect = {
+    local inspect = {
         camera = camera,
+        baseNode = baseNode,
         previous = previous,
         added = added,
         componentRoot = componentRoot,
@@ -1182,20 +1376,32 @@ function Tuning.startInspect(offset)
         offset = camOffset,
         vehicle = vehicle
     }
-    updateInspectPose()
-
-    if added and g_cameraManager ~= nil and type(g_cameraManager.setActiveCamera) == "function" then
-        local activeOk = pcall(g_cameraManager.setActiveCamera, g_cameraManager, camera)
-        if not activeOk then
-            pcall(setCamera, camera)
+    Tuning.inspect = inspect
+    local poseOk, poseErr = pcall(updateInspectPose)
+    if not poseOk then
+        Tuning.inspect = nil
+        removeInspectCamera(inspect)
+        if UP.warn ~= nil then
+            UP.warn("TUNE inspect camera pose update failed: " .. tostring(poseErr))
         end
-    else
-        pcall(setCamera, camera)
+        return false, "inspect camera could not be verified active"
     end
 
-    if UP.log ~= nil then
-        UP.log(string.format('TUNE inspect camera on (offset="%s")', formatVector(camOffset)))
+    local activeOk, active, field, rawActive = activateInspectCamera(camera)
+    if not activeOk then
+        local activeName = getActiveCameraName(camera, active, field, rawActive)
+        local expectedName = getCameraNodeName(camera)
+        Tuning.inspect = nil
+        removeInspectCamera(inspect)
+        if UP.warn ~= nil then
+            UP.warn(string.format(
+                "TUNE inspect camera could not be verified active (active=%s expected=%s)",
+                activeName, expectedName))
+        end
+        return false, "inspect camera could not be verified active"
     end
+
+    logInspectCameraActive(inspect, active, field, rawActive)
     return true, "inspect camera on"
 end
 
@@ -1208,30 +1414,21 @@ function Tuning.stopInspect()
     end
 
     local camera = inspect.camera
-    local active = nil
-    if g_cameraManager ~= nil and type(g_cameraManager.getActiveCamera) == "function" then
-        local activeOk, activeCamera = pcall(g_cameraManager.getActiveCamera, g_cameraManager)
-        if activeOk then
-            active = activeCamera
-        end
-    end
-    if active == nil then
-        active = getCamera()
-    end
-
-    if active == camera and inspect.previous ~= nil and inspect.previous ~= 0 and entityExists(inspect.previous) then
+    local active, field, rawActive = readActiveCameraNodes()
+    if isInspectCameraActive(camera, active, field, rawActive)
+        and inspect.previous ~= nil and inspect.previous ~= 0
+        and nodeExistsForCamera(inspect.previous) then
         if g_cameraManager ~= nil and type(g_cameraManager.setActiveCamera) == "function" then
             pcall(g_cameraManager.setActiveCamera, g_cameraManager, inspect.previous)
-        else
+        end
+        local restored, restoredField, restoredRaw = readActiveCameraNodes()
+        if not isInspectCameraActive(inspect.previous, restored, restoredField, restoredRaw)
+            and type(setCamera) == "function" then
             pcall(setCamera, inspect.previous)
         end
     end
 
-    if inspect.added and g_cameraManager ~= nil and type(g_cameraManager.removeCamera) == "function" then
-        pcall(g_cameraManager.removeCamera, g_cameraManager, camera)
-    end
-    pcall(delete, camera)
-
+    removeInspectCamera(inspect)
     Tuning.inspect = nil
     if UP.log ~= nil then
         UP.log("TUNE inspect camera off")

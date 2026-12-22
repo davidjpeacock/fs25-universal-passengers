@@ -13,7 +13,7 @@ zero game launches.
 | Profile / savegames | `/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steamuser/Documents/My Games/FarmingSimulator2025/` |
 | Game log | `.../FarmingSimulator2025/log.txt` |
 | Mod zip (`package.sh` target) | `.../FarmingSimulator2025/mods/FS25_UniversalPassengers.zip` |
-| Probe screenshots (best effort) | `.../FarmingSimulator2025/modSettings/UniversalPassengers/probe_<step>.png` |
+| Probe screenshots (user eyeballed after run) | `.../FarmingSimulator2025/modSettings/UniversalPassengers/probe_<step>.png` |
 
 Launch command used in Phase 1:
 
@@ -138,12 +138,29 @@ it is not uniform.
    `V4b` old nested `ALL` control at `1.15`; `V5 perBone` only if all geo*
    variants failed the uniformity ratio test. It forces preview ON for the run,
    restores the pre-probe preview state, and stops the H7 inspect camera it
-   created. Screenshots are best effort (`modSettings/UniversalPassengers/`).
+   created. The probe inspect camera is linked under a base transform node,
+   verified active by active-camera readback (with a raw `setCamera` fallback),
+   and refreshed/re-asserted every probe frame during holds. Activation logs
+   `TUNE inspect camera active=<name> expected=up_inspect_camera ok=true camPos=(...) seatPos=(...) dir=(...) dist=<m>`;
+   a re-assert logs `[UPPROBE] <step> camera reasserted (active=<name>)`.
+   Each capture logs
+   `[UPPROBE] screenshot <step> result=ok|fail size=<n> path=<path> activeCam=<name>`
+   and validates the file exists and is non-empty
+   (`modSettings/UniversalPassengers/probe_<step>.png`). The `summary:` and
+   `done` lines include `screenshots=OK|FAIL (ok=N, failed=M)`. If no valid
+   screenshot succeeded the run is marked `INVALID (no valid visual evidence)`;
+   numeric `[UPPROBE]` lines still print for diagnostics. An INVALID run is
+   **not** a completed verification — fix the test and re-run, do **not**
+   descope from it.
 3. Agent: grep only `[UPPROBE]` from `log.txt`; read the per-step one-liners
    (`bone=` / `rigid=` ratios, `nodes=`, `ancestry=`), node/local/world-scale
-   and identity lines, pivot deltas, the `summary:` line and `winner:` line.
-   No user time needed.
-4. Decision:
+   and identity lines, pivot deltas, `screenshot ... result=... activeCam=...`
+   lines, the `summary:` line, `winner:` line, and `done` / `INVALID` status.
+4. User eyeball pass: open
+   `modSettings/UniversalPassengers/probe_<step>.png` and confirm the character
+   is clearly framed in each variant (the agent's evidence is the log lines;
+   the user judges the pictures by eye).
+5. Decision:
    - **Uniform winner:** user selects the winning recipe with **Ctrl+F6**
      (only the four exactly-once recipes), sweeps 0.9 / 1.1 with
      **Ctrl+F3** /**Ctrl+F2** (`+` must grow the whole character), picks the
@@ -230,12 +247,15 @@ mission:
 ## Inspect camera (agent fallback only)
 
 The user judges visuals by eye; use the inspect camera only when an agent needs
-a deterministic framing. `upTuneInspect` creates a temporary camera on the cab
-side looking at the seat, activates it, and deletes it on toggle-off. It is
-never persisted and is disabled on dedicated servers. Optional `x y z` args
-give a vehicle-local offset from the seat anchor; default is
-`(side * 2.2, 0.4, -0.5)`, FOV 50°. The scale probe uses this camera (if
-available) for its best-effort screenshots.
+a deterministic framing. `upTuneInspect` creates a temporary camera linked
+under a base transform node on the cab side looking at the seat, activates it
+only after active-camera readback verification (raw `setCamera` fallback if
+needed), logs `TUNE inspect camera active=... expected=up_inspect_camera ok=true ...`,
+and deletes camera + base node on toggle-off. It is never persisted and is
+disabled on dedicated servers. Optional `x y z` args give a vehicle-local offset
+from the seat anchor; default is `(side * 2.2, 0.4, -0.5)`, FOV 50°. The scale
+probe uses this camera for its screenshots, refreshing pose/activation each
+probe frame during holds.
 
 ## Troubleshooting
 
@@ -244,7 +264,7 @@ available) for its best-effort screenshots.
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.10.0` and
+- **Old build loaded:** check `log.txt` for `Version: 0.2.11.0` and
   `tuning action registered: UP_SCALE_METHOD`. If you see an older version, you
   copied the stale zip; run `./package.sh` and relaunch.
 - **Character scaling:** `TUNE scale <value> (method=<method>) applied to node
@@ -265,10 +285,18 @@ available) for its best-effort screenshots.
   scale multiple nested levels and are mathematically non-uniform. They remain
   parseable/console-accessible only for compatibility; the validator warns on
   `combined:` in config.
-- **Probe errors / screenshots skipped:** `upScaleProbe` logs `[UPPROBE] aborted`
-  or `screenshots skipped` if loading/style/inspect camera is unavailable; the
-  numeric `[UPPROBE]` lines and `summary:` / `winner:` still suffice. Probe is
-  disabled on dedicated servers and never persists or syncs anything.
+- **Probe errors / screenshots invalid:** `upScaleProbe` logs `[UPPROBE] aborted`
+  if loading/style fails, or `[UPPROBE] screenshots unavailable: inspect camera
+  not verified active (...)` if the inspect camera cannot be verified active.
+  Per-capture lines show `screenshot <step> result=fail size=<n> path=<path>
+  activeCam=<name> reason=...`; the `summary:` and `done` lines report
+  `screenshots=OK|FAIL (ok=N, failed=M)`. If no screenshot succeeded the run is
+  marked `INVALID (no valid visual evidence)` — numeric lines still print for
+  diagnostics, but the run is not a completed verification: fix the test and
+  re-run, do **not** descope from an INVALID run. `TUNE inspect camera active=...
+  ok=true ...` confirms activation; `[UPPROBE] <step> camera reasserted
+  (active=<name>)` means the camera had to be re-activated during the hold.
+  Probe is disabled on dedicated servers and never persists or syncs anything.
 - **Only one direction appears to move:** watch the Help Menu numeric value and
   grep `TUNE nudge` in `log.txt`; both Down and Up log their resulting value.
   Camera offset/rotation changes are synced into the live `VehicleCamera`

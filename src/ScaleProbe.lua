@@ -9,8 +9,9 @@
       failed the uniformity ratio test), each geo* variant also once WITH
       pivot compensation when drift exceeds 2 cm.
 
-    Numeric capture is logged as [UPPROBE] lines; screenshots are best effort
-    via saveScreenshot from the H7 inspect camera. All state is local scene
+    Numeric capture is logged as [UPPROBE] lines; screenshots are captured via
+    saveScreenshot from the verified H7 inspect camera and validated on disk
+    (runs with no valid captures are marked INVALID). All state is local scene
     graph only, pcall-guarded, never persisted, and a no-op on dedicated servers.
 ]]
 
@@ -346,64 +347,173 @@ local function getShotDirectory()
     return dir
 end
 
+local function validateScreenshotFile(path)
+    local exists = nil
+    if type(fileExists) == "function" then
+        local ok, result = pcall(fileExists, path)
+        if ok then
+            exists = result == true
+        end
+    end
+    if exists == false then
+        return false, 0, "missing"
+    end
+    if type(getFileSize) == "function" then
+        local ok, size = pcall(getFileSize, path)
+        if ok and type(size) == "number" then
+            if size <= 0 then
+                return false, 0, "empty"
+            end
+            return true, size, "getFileSize"
+        end
+    end
+    if io ~= nil and type(io.open) == "function" then
+        local openOk, handle = pcall(io.open, path, "rb")
+        if openOk and handle ~= nil then
+            local seekOk, size = pcall(function()
+                local result = handle:seek("end")
+                handle:close()
+                return result
+            end)
+            if not seekOk then
+                pcall(function()
+                    handle:close()
+                end)
+            end
+            if seekOk and type(size) == "number" then
+                if size <= 0 then
+                    return false, 0, "empty"
+                end
+                return true, size, "io.open"
+            end
+        end
+    end
+    if exists == true then
+        return false, 0, "size unknown"
+    end
+    return false, 0, "unverified"
+end
+
 local function takeScreenshot(stepId)
+    local activeName = "nil"
+    local poseOk = false
+    if ScaleProbe.inspectReady and UP.Tuning ~= nil
+        and type(UP.Tuning.refreshInspect) == "function" then
+        local callOk, activeOk, name = pcall(UP.Tuning.refreshInspect)
+        if callOk then
+            poseOk = activeOk == true
+            activeName = tostring(name or "nil")
+        else
+            activeName = "error"
+        end
+    end
+
+    local path = nil
+    local size = 0
+    local okResult = false
+    local reason = nil
     if not ScaleProbe.inspectReady then
-        return
-    end
-    if type(saveScreenshot) ~= "function" then
-        if not ScaleProbe.screenshotWarned then
-            ScaleProbe.screenshotWarned = true
-            log("screenshots skipped: saveScreenshot unavailable")
-        end
-        return
-    end
-    local dir = getShotDirectory()
-    if dir == nil then
-        if not ScaleProbe.screenshotWarned then
-            ScaleProbe.screenshotWarned = true
-            log("screenshots skipped: profile path unavailable")
-        end
-        return
-    end
-    local path = string.format("%sprobe_%s.png", dir, tostring(stepId))
-    local ok, result = pcall(saveScreenshot, path)
-    if not ok then
-        if not ScaleProbe.screenshotWarned then
-            ScaleProbe.screenshotWarned = true
-            log("screenshot failed: " .. tostring(result))
-        end
-    elseif result == false then
-        if not ScaleProbe.screenshotWarned then
-            ScaleProbe.screenshotWarned = true
-            log("screenshot failed: saveScreenshot returned false")
-        end
+        reason = "inspect not ready"
+    elseif not poseOk then
+        reason = "inspect camera not active"
+    elseif type(saveScreenshot) ~= "function" then
+        reason = "saveScreenshot unavailable"
     else
-        log(string.format("screenshot %s -> %s", tostring(stepId), path))
+        local dir = getShotDirectory()
+        if dir == nil then
+            reason = "profile path unavailable"
+        else
+            path = string.format("%sprobe_%s.png", dir, tostring(stepId))
+            local callOk, result = pcall(saveScreenshot, path)
+            if not callOk then
+                reason = "saveScreenshot error: " .. tostring(result)
+            elseif result == false then
+                reason = "saveScreenshot returned false"
+            else
+                local valid, fileSize, how = validateScreenshotFile(path)
+                size = fileSize or 0
+                if valid then
+                    okResult = true
+                else
+                    reason = "file validation failed (" .. tostring(how) .. ")"
+                end
+            end
+        end
     end
+
+    if okResult then
+        ScaleProbe.screenshotsOk = (ScaleProbe.screenshotsOk or 0) + 1
+    else
+        ScaleProbe.screenshotsFailed = (ScaleProbe.screenshotsFailed or 0) + 1
+        if not ScaleProbe.screenshotWarned then
+            ScaleProbe.screenshotWarned = true
+            log("screenshot failed: " .. tostring(reason))
+        end
+    end
+    local pathText = path ~= nil and path or "none"
+    local suffix = ""
+    if not okResult and reason ~= nil then
+        suffix = " reason=" .. tostring(reason)
+    end
+    log(string.format("screenshot %s result=%s size=%d path=%s activeCam=%s%s",
+        tostring(stepId), okResult and "ok" or "fail", size, pathText, activeName, suffix))
+    return okResult
 end
 
 local function prepareInspectCamera()
     if UP.Tuning == nil then
         ScaleProbe.inspectReady = false
-        log("screenshots skipped: Tuning unavailable")
-        return
-    end
-    if UP.Tuning.inspect ~= nil then
-        ScaleProbe.inspectReady = true
+        ScaleProbe.screenshotStatus = "unavailable"
+        log("screenshots unavailable: inspect camera not verified active (Tuning unavailable)")
         return
     end
     local hadSession = UP.Tuning.session ~= nil
-    local ok = pcall(UP.Tuning.startInspect)
-    if ok and UP.Tuning.inspect ~= nil then
+    local callOk, startOk, message = pcall(UP.Tuning.startInspect)
+    if callOk and startOk == true then
         ScaleProbe.inspectReady = true
-        ScaleProbe.startedInspect = true
+        if ScaleProbe.preInspect ~= true then
+            ScaleProbe.startedInspect = true
+        end
         if not hadSession and UP.Tuning.session ~= nil then
             ScaleProbe.createdSession = true
         end
     else
         ScaleProbe.inspectReady = false
-        log("screenshots skipped: inspect camera unavailable")
+        ScaleProbe.screenshotStatus = "unavailable"
+        if not hadSession and UP.Tuning.session ~= nil then
+            ScaleProbe.createdSession = true
+        end
+        local detail = nil
+        if callOk then
+            detail = message
+        else
+            detail = startOk
+        end
+        local suffix = ""
+        if detail ~= nil and tostring(detail) ~= "" then
+            suffix = " (" .. tostring(detail) .. ")"
+        end
+        log("screenshots unavailable: inspect camera not verified active" .. suffix)
     end
+end
+
+local function getScreenshotCounts()
+    return ScaleProbe.screenshotsOk or 0, ScaleProbe.screenshotsFailed or 0
+end
+
+local function formatScreenshotSummary()
+    local okCount, failedCount = getScreenshotCounts()
+    local status = okCount > 0 and "OK" or "FAIL"
+    local extra = ""
+    if ScaleProbe.screenshotStatus == "unavailable" then
+        extra = ", unavailable"
+    end
+    return string.format("screenshots=%s (ok=%d, failed=%d%s)", status, okCount, failedCount, extra)
+end
+
+local function isRunInvalid()
+    local okCount = getScreenshotCounts()
+    return okCount == 0
 end
 
 local function getAnimationInfo(vehicleCharacter, playerModel)
@@ -685,6 +795,8 @@ local function startStep()
     step.pivotDeltas = nil
     step.perFrameReapply = false
     step.parsedSpec = nil
+    step.cameraReassertLogged = false
+    step.screenshotResult = nil
 
     resetProbeScale()
 
@@ -773,6 +885,7 @@ local function startStep()
 
     ScaleProbe.phase = "hold"
     ScaleProbe.holdElapsed = 0
+    ScaleProbe.holdFrames = 0
     ScaleProbe.screenshotDone = false
     if ScaleProbe.inspectReady then
         log(string.format("capture %s in 3..2..1", tostring(step.id)))
@@ -792,11 +905,14 @@ local function logSummary()
             winner = result
         end
     end
-    log("summary: " .. table.concat(parts, "; "))
+    log("summary: " .. table.concat(parts, "; ") .. "; " .. formatScreenshotSummary())
     if winner ~= nil then
         log(string.format("winner: %s %s (s=%s)", winner.id, winner.name, formatNumber(winner.scale)))
     else
         log("winner: none")
+    end
+    if isRunInvalid() then
+        log("INVALID (no valid visual evidence)")
     end
 end
 
@@ -852,6 +968,7 @@ local function updateInternal(dt)
             return
         end
         ScaleProbe.holdElapsed = (ScaleProbe.holdElapsed or 0) + dt
+        ScaleProbe.holdFrames = (ScaleProbe.holdFrames or 0) + 1
 
         if step.perFrameReapply and step.parsedSpec ~= nil and step.scale ~= nil then
             local playerModel = getProbeModel()
@@ -861,10 +978,21 @@ local function updateInternal(dt)
             end
         end
 
-        if not ScaleProbe.screenshotDone and ScaleProbe.holdElapsed >= ScaleProbe.SCREENSHOT_DELAY_MS then
+        if ScaleProbe.inspectReady and UP.Tuning ~= nil
+            and type(UP.Tuning.refreshInspect) == "function" then
+            local callOk, activeOk, activeName, reasserted = pcall(UP.Tuning.refreshInspect)
+            if callOk and reasserted == true and not step.cameraReassertLogged then
+                step.cameraReassertLogged = true
+                log(string.format("%s camera reasserted (active=%s)",
+                    tostring(step.id), tostring(activeName)))
+            end
+        end
+
+        if not ScaleProbe.screenshotDone and ScaleProbe.holdElapsed >= ScaleProbe.SCREENSHOT_DELAY_MS
+            and (ScaleProbe.holdFrames or 0) >= 1 then
             ScaleProbe.screenshotDone = true
             if ScaleProbe.inspectReady then
-                takeScreenshot(step.id)
+                step.screenshotResult = takeScreenshot(step.id)
             end
         end
 
@@ -910,7 +1038,16 @@ function ScaleProbe.finish(success)
     ScaleProbe.running = false
     ScaleProbe.phase = nil
     ScaleProbe.currentStep = nil
-    log(success and "done" or "done (aborted)")
+    local shotSummary = formatScreenshotSummary()
+    if success then
+        if isRunInvalid() then
+            log(string.format("done %s INVALID (no valid visual evidence)", shotSummary))
+        else
+            log(string.format("done %s", shotSummary))
+        end
+    else
+        log(string.format("done (aborted) %s", shotSummary))
+    end
 end
 
 ---Run the probe (console command / Ctrl+F4). One run at a time.
@@ -984,6 +1121,9 @@ function ScaleProbe.run()
     ScaleProbe.createdSession = false
     ScaleProbe.inspectReady = false
     ScaleProbe.screenshotWarned = false
+    ScaleProbe.screenshotStatus = nil
+    ScaleProbe.screenshotsOk = 0
+    ScaleProbe.screenshotsFailed = 0
     ScaleProbe.seatIndex = nil
     ScaleProbe.seat = nil
     ScaleProbe.vehicleCharacter = nil

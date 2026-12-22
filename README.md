@@ -114,9 +114,8 @@ variant does not do that, it is not uniform — do not accept it.
    `upScaleProbe`). Wait for `[UniversalPassengers] [UPPROBE] done` (~30 s;
    up to a couple of minutes if screenshots/loading are slow), then quit.
 2. The probe forces the preview character on for its duration, creates the H7
-   inspect camera for fixed seat-side framing (screenshots go to
-   `modSettings/UniversalPassengers/probe_<step>.png` when `saveScreenshot`
-   works), and runs:
+   inspect camera for fixed seat-side framing (verified active by camera
+   readback; linked under a base transform node), and runs:
    - `V0` baseline;
    - `V1 geo`, `V2 geoRoot`, `V3 geoSkel`, `V4 geoAnchor` at `s=1.15`, each
      held 4 s and captured without and (when chain-origin drift exceeds 2 cm)
@@ -125,16 +124,32 @@ variant does not do that, it is not uniform — do not accept it.
    - `V5 perBone` only if every `geo*` variant failed the uniformity ratio test
      (per-bone proportional local-translation scaling of the skeleton component
      subtree, with per-frame reapply if an idle animation is active).
+   Screenshots go to `modSettings/UniversalPassengers/probe_<step>.png`. Each
+   capture is logged as
+   `[UPPROBE] screenshot <step> result=ok|fail size=<n> path=<path> activeCam=<name>`;
+   the file is validated on disk (missing/empty counts as fail). The inspect
+   camera pose/activation is refreshed every probe frame during holds; if it
+   had to be re-asserted the log shows `<step> camera reasserted (active=<name>)`.
+   Camera activation itself logs
+   `TUNE inspect camera active=<name> expected=up_inspect_camera ok=true camPos=(...) seatPos=(...) dir=(...) dist=<m>`.
 3. Grep `log.txt` only for `[UPPROBE]` lines: each step logs resolved nodes,
    local/world scales, node-identity facts, ancestry pairs, pivot deltas, and a
    one-liner such as
    `[UPPROBE] V2 geoRoot s=1.15: bone=1.150 rigid=1.150 nodes='GEO, playerF' ancestry=none`;
-   a `summary:` and `winner:` line close the run.
-4. If there is a uniform winner, select it with **Ctrl+F6**, sweep 0.9 / 1.1
+   a `summary:` line (including `screenshots=OK|FAIL (ok=N, failed=M)`) and a
+   `winner:` line close the run. If no screenshot succeeded (or the inspect
+   camera could not be verified active), the run is marked
+   `INVALID (no valid visual evidence)` — that is **not** a completed
+   verification: fix the test and re-run, do **not** descope from an INVALID run.
+4. User eyeball pass: open
+   `modSettings/UniversalPassengers/probe_<step>.png` after the run to confirm
+   the character is clearly framed in each variant (the agent's evidence is the
+   log lines; the user judges the pictures by eye).
+5. If there is a uniform winner, select it with **Ctrl+F6**, sweep 0.9 / 1.1
    with **Ctrl+F3** / **Ctrl+F2** (`+` must grow the whole character), press
    **Ctrl+F9**, and transcribe `characterScale="..."` +
    `characterScaleMethod="<winner>"` into `config/vehicles.xml`.
-5. If no variant is uniform: descope `characterScale` (fit seats at scale 1.0
+6. If no variant is uniform: descope `characterScale` (fit seats at scale 1.0
    via `rootOffset`/IK only), per the plan's hard auto-descope exit. No further
    scale iterations after that.
 
