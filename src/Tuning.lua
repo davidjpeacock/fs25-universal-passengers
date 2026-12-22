@@ -100,7 +100,8 @@ local ACTIONS = {
     DOWN = "UP_TUNE_DOWN",
     UP = "UP_TUNE_UP",
     SCALE_METHOD = "UP_SCALE_METHOD",
-    COMBINE_MEMBER = "UP_COMBINE_MEMBER"
+    COMBINE_MEMBER = "UP_COMBINE_MEMBER",
+    PROBE_VIEWS = "UP_PROBE_VIEWS"
 }
 Tuning.ACTIONS = ACTIONS
 
@@ -646,6 +647,7 @@ local function updateHelpInternal()
     end
     UP.InputUtil.setActionVisible(ACTIONS.TOGGLE, true)
     UP.InputUtil.setActionText(ACTIONS.TOGGLE, active and "Tuning: ON" or "Tuning: OFF")
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_VIEWS, true)
 
     local doneText = "Done: dump TUNE values"
     local modeText = "Mode: -"
@@ -655,6 +657,14 @@ local function updateHelpInternal()
     local upText = "+"
     local recipeText = "Recipe 2/4 GEO+ROOT"
     local probeText = "Run Scale Probe"
+    local probeViewsText = "Probe views: all"
+    local scalerMod = UP.ScaleProbe
+    if scalerMod ~= nil and type(scalerMod.getSelectedViewsLabel) == "function" then
+        local labelOk, label = pcall(scalerMod.getSelectedViewsLabel)
+        if labelOk and label ~= nil then
+            probeViewsText = "Probe views: " .. tostring(label)
+        end
+    end
 
     if active and def ~= nil and entry ~= nil then
         if def.kind == "scale" then
@@ -699,6 +709,7 @@ local function updateHelpInternal()
     UP.InputUtil.setActionText(ACTIONS.DOWN, downText)
     UP.InputUtil.setActionText(ACTIONS.SCALE_METHOD, recipeText)
     UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, probeText)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_VIEWS, probeViewsText)
 end
 
 ---Refresh the live Help Menu labels/visibility for the current tuning state.
@@ -1756,6 +1767,25 @@ function Tuning.toggleInspect()
     return Tuning.startInspect()
 end
 
+---Cycle the ScaleProbe inspect-view preset (Help Menu Ctrl+F1 action).
+-- @param integer|nil direction 1 = next (default), -1 = previous
+-- @return boolean ok, string message
+function Tuning.cycleProbeViews(direction)
+    if g_dedicatedServer ~= nil then
+        return false, "unavailable on dedicated server"
+    end
+    if UP.ScaleProbe == nil or type(UP.ScaleProbe.cycleViewPreset) ~= "function" then
+        return false, "ScaleProbe unavailable"
+    end
+    local label, views = UP.ScaleProbe.cycleViewPreset(direction or 1)
+    local viewText = type(views) == "table" and table.concat(views, ",") or tostring(label)
+    if UP.log ~= nil then
+        UP.log(string.format("TUNE probe views: %s (%s)", tostring(label), viewText))
+    end
+    Tuning.updateHelp()
+    return true, label
+end
+
 ---Handle a registered tuning input action.
 function Tuning.onAction(actionName)
     if g_dedicatedServer ~= nil then
@@ -1791,6 +1821,8 @@ function Tuning.onAction(actionName)
         elseif UP.warn ~= nil then
             UP.warn("ScaleProbe unavailable; Ctrl+F4 disabled")
         end
+    elseif key == ACTIONS.PROBE_VIEWS then
+        Tuning.cycleProbeViews(1)
     end
 end
 
@@ -2209,6 +2241,7 @@ if g_dedicatedServer == nil then
         end
 
         addAction(ACTIONS.TOGGLE, "Tuning: OFF", true)
+        addAction(ACTIONS.PROBE_VIEWS, "Probe views: all", true)
         addAction(ACTIONS.DONE, "Done: dump TUNE values", false)
         addAction(ACTIONS.MODE, "Mode: -", false)
         addAction(ACTIONS.AXIS, "Axis: X", false)

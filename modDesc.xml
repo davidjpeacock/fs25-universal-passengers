@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.14.0</version>
+    <version>0.2.15.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.15.0
+- Scale probe view selection in the Help Menu: new Ctrl+F1 Probe views action cycles all -> side+front -> side -> front -> driver -> side+driver -> front+driver (session-only, defaults to all). Ctrl+F4 still runs the probe using the selected views; capture queue/logs/summary follow the enabled view count.
+
 v0.2.14.0
 - Probe v2: multi-view inspect capture (side, front, driver-seat in-cab) with one reused root-linked camera, named view profiles, driver-indoor-camera resolution with fallback logging, and queued per-view async validation (probe_<step>_<view>.png; all 3 views per variant; summary count = variants x 3).
 - Expanded characterScale experiment matrix (V0-V22 + V99 old ALL control, 24 variants): perBone is always run; new selectors/methods geoPerBone, attachments, styleRoots (live HumanModel style nodes), characterLink, skeletonRoot, animationRoot, playerF, and explicit composite:<selectors> combinations. Per-branch diagnostics now include body/style world-scale ratios plus ancestry nested double-scale flags (uniform requires all branches and no nesting), and a compact baseline hierarchy dump.
@@ -75,6 +78,7 @@ v0.1.0.0
         <action name="UP_DEBUG_DUMP_CHAR" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_SCALE_METHOD" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_COMBINE_MEMBER" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_PROBE_VIEWS" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_TUNE_TOGGLE" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_TUNE_DONE" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_TUNE_MODE" category="ONFOOT VEHICLE" axisType="HALF"/>
@@ -96,6 +100,9 @@ v0.1.0.0
         </actionBinding>
         <actionBinding action="UP_COMBINE_MEMBER">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f4"/>
+        </actionBinding>
+        <actionBinding action="UP_PROBE_VIEWS">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f1"/>
         </actionBinding>
         <actionBinding action="UP_TUNE_TOGGLE">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f8"/>

@@ -6,8 +6,9 @@
     action). Runs the expanded v2 matrix in one launch, one step at a time:
       V0 baseline, V1 geo, V2 perBone, V3-V12 combos, V13-V19 singles,
       V20-V22 branch combos, V99 old ALL control. perBone is always run.
-      Every variant captures three inspect views (side, front, driver-seat
-      in-cab) as separate PNGs in a queued async validation flow.
+      Every variant captures the selected inspect views (side, front,
+      driver-seat in-cab; Ctrl+F1 in the Help Menu cycles the subset, default
+      all) as separate PNGs in a queued async validation flow.
 
     Numeric capture is logged as [UPPROBE] lines; screenshots are captured
     from the verified H7 inspect camera (root-linked) via renderScreenshot
@@ -29,12 +30,73 @@ ScaleProbe.HOLD_MS = 3000
 ScaleProbe.SCREENSHOT_DELAY_MS = 1500
 ScaleProbe.SCREENSHOT_VALIDATE_MS = 2500
 ScaleProbe.CAPTURE_VIEWS = {"side", "front", "driver"}
+ScaleProbe.VIEW_PRESETS = {
+    {"side", "front", "driver"},
+    {"side", "front"},
+    {"side"},
+    {"front"},
+    {"driver"},
+    {"side", "driver"},
+    {"front", "driver"}
+}
+ScaleProbe.viewPresetIndex = 1
 ScaleProbe.PREPARE_TIMEOUT_MS = 15000
 ScaleProbe.PREPARE_STYLE_GRACE_MS = 5000
 ScaleProbe.PROBE_SCALE = 1.15
 ScaleProbe.DRIFT_THRESHOLD = 0.02
 ScaleProbe.UNIFORM_REL_TOLERANCE = 0.06
 ScaleProbe.REGISTER_WARNED = false
+
+local function formatViewPresetLabel(views)
+    if views == nil or #views == 0 then
+        return "none"
+    end
+    if #views == #(ScaleProbe.CAPTURE_VIEWS or {}) then
+        return "all"
+    end
+    return table.concat(views, "+")
+end
+
+---Return the currently selected inspect views (canonical order subset).
+-- @return table views
+function ScaleProbe.getSelectedViews()
+    local presets = ScaleProbe.VIEW_PRESETS or {}
+    local index = tonumber(ScaleProbe.viewPresetIndex) or 1
+    if index < 1 or index > #presets then
+        index = 1
+    end
+    return presets[index] or ScaleProbe.CAPTURE_VIEWS or {"side", "front", "driver"}
+end
+
+---Return the Help Menu label for the selected views ("all" or "side+front").
+-- @return string
+function ScaleProbe.getSelectedViewsLabel()
+    return formatViewPresetLabel(ScaleProbe.getSelectedViews())
+end
+
+---Cycle the probe view preset (Ctrl+F1 / UP_PROBE_VIEWS).
+-- @param integer|nil direction 1 = next (default), -1 = previous
+-- @return string label, table views
+function ScaleProbe.cycleViewPreset(direction)
+    local presets = ScaleProbe.VIEW_PRESETS or {}
+    if #presets == 0 then
+        return "all", ScaleProbe.getSelectedViews()
+    end
+    local index = tonumber(ScaleProbe.viewPresetIndex) or 1
+    if index < 1 or index > #presets then
+        index = 1
+    end
+    local step = tonumber(direction) or 1
+    if step < 0 then
+        step = -1
+    else
+        step = 1
+    end
+    index = ((index - 1 + step) % #presets) + 1
+    ScaleProbe.viewPresetIndex = index
+    local views = presets[index]
+    return formatViewPresetLabel(views), views
+end
 
 ScaleProbe.running = false
 ScaleProbe.phase = nil
@@ -1205,7 +1267,9 @@ local function updateInternal(dt)
             updatePendingShot(step, dt)
         end
 
-        local captureViews = ScaleProbe.CAPTURE_VIEWS or {}
+        local captureViews = ScaleProbe.runViews
+            or (ScaleProbe.getSelectedViews and ScaleProbe.getSelectedViews())
+            or ScaleProbe.CAPTURE_VIEWS or {}
         local captureCount = #captureViews
         if ScaleProbe.inspectReady and step.pendingShot == nil
             and ScaleProbe.holdElapsed >= ScaleProbe.SCREENSHOT_DELAY_MS
@@ -1357,6 +1421,12 @@ function ScaleProbe.run()
     ScaleProbe.anchorNode = nil
     ScaleProbe.baseline = nil
     ScaleProbe.measurements = nil
+    local selectedViews = ScaleProbe.getSelectedViews()
+    local runViews = {}
+    for i, view in ipairs(selectedViews) do
+        runViews[i] = view
+    end
+    ScaleProbe.runViews = runViews
     ScaleProbe.stepQueue = buildInitialSteps()
     ScaleProbe.stepIndex = 0
     ScaleProbe.currentStep = nil
@@ -1381,6 +1451,7 @@ function ScaleProbe.run()
 
     log(string.format("start vehicle=%s preview=%s prePreview=%s", getVehicleLabel(vehicle),
         preActive and "already-on" or "turned-on", preActive and "on" or "off"))
+    log(string.format("config views=%s", table.concat(ScaleProbe.runViews, ",")))
     logValidationCapability()
     return true, "scale probe started"
 end

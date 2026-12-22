@@ -110,9 +110,13 @@ variant does not do that, it is not uniform — do not accept it.
 
 #### Scripted probe v2 (one launch, three views per variant)
 
-1. Launch, walk within ~5 m of the Valtra, press **Ctrl+F4** (or run
+1. Optionally press **Ctrl+F1** (`UP_PROBE_VIEWS`) to cycle the probe views
+   in the Help Menu: `all` → `side+front` → `side` → `front` → `driver` →
+   `side+driver` → `front+driver` (session-only; resets to `all` on restart).
+   Launch, walk within ~5 m of the Valtra, press **Ctrl+F4** (or run
    `upScaleProbe`). Wait for `[UniversalPassengers] [UPPROBE] done` (~3–6 min
-   for the 24-variant matrix), then quit. No eyeballing during the matrix.
+   for the 24-variant matrix with all three views), then quit. No eyeballing
+   during the matrix. Probe start logs `[UPPROBE] config views=<side,front,...>`.
 2. The probe forces the preview character on for its duration, creates one H7
    inspect camera (`up_inspect_camera`, linked directly under the scene root,
    verified linked and active by readback), and reuses/repositions it for the
@@ -147,9 +151,9 @@ variant does not do that, it is not uniform — do not accept it.
    `skeletonRoot`, `animationRoot`, `playerF`, `geoPerBone`, and explicit
    `composite:<selector>+...` specs. Pivot compensation is not auto-queued in
    this matrix (no hidden compensation failures).
-4. After the hold delay each variant captures the three views in fixed order
-   (`side`, `front`, `driver`) as separate PNGs
-   `modSettings/UniversalPassengers/probe_<step>_<view>.png`. Each view switches
+4. After the hold delay each variant captures the selected views in canonical
+   order (`side`, `front`, `driver` filtered to the enabled subset) as separate
+   PNGs `modSettings/UniversalPassengers/probe_<step>_<view>.png`. Each view switches
    the inspect camera, verifies active readback, launches `renderScreenshot`
    (1920×1080 png, proven Screenshot Studio editor args) with `saveScreenshot`
    fallback, and waits asynchronously up to 2.5 s before moving to the next
@@ -163,8 +167,9 @@ variant does not do that, it is not uniform — do not accept it.
    remaining views/steps. Probe start logs
    `[UPPROBE] capture validation api: fileExists=<type> getFileSize=<type> io.open=disabled`.
    The `summary:` and `done` lines report `screenshots=OK|FAIL (ok=N, failed=M)`
-   where `N = variants * 3` when all succeed (24 variants = 72 captures). A
-   run with zero valid captures is marked `INVALID (no valid visual evidence)`.
+   where `N = variants * enabled views` when all succeed (24 variants × 3 views
+   = 72 captures; with `side+front`, 48). A run with zero valid captures is
+   marked `INVALID (no valid visual evidence)`.
 5. Grep `log.txt` only for `[UPPROBE]` and `TUNE inspect camera` lines: each
    variant logs resolved nodes, local/world scales, origins, branch metrics
    (`bone=`, `rigid=`, `body=`, `style=`), ancestry plus `nest=` count, and
@@ -197,7 +202,8 @@ behind console/hotkey tooling if `characterScale` is descoped.
 |---|---|
 | **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
 | **Ctrl+F5** | Dump the preview character node tree to log (`DEBUG CHAR`; depth 10; row visible only while preview is active) |
-| **Ctrl+F4** | Run the scripted `characterScale` probe (`upScaleProbe`; one run, logs `[UPPROBE]`) |
+| **Ctrl+F4** | Run the scripted `characterScale` probe (`upScaleProbe`; one run, logs `[UPPROBE]`) using the selected views |
+| **Ctrl+F1** | Cycle probe views in Help Menu: `all` → `side+front` → `side` → `front` → `driver` → `side+driver` → `front+driver` (session-only) |
 | **Ctrl+F6** | Next `characterScale` recipe: GEO → GEO+ROOT → GEO+SKEL → GEO+ANCHOR |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |

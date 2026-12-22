@@ -81,7 +81,8 @@ controls and labels are readable, then restored when tuning stops.
 |---|---|
 | **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
 | **Ctrl+F5** | Dump the preview character node tree to log (`DEBUG CHAR`; depth 10; row visible only while preview is active) |
-| **Ctrl+F4** | Run the scripted `characterScale` probe (`upScaleProbe`; logs `[UPPROBE]`) |
+| **Ctrl+F4** | Run the scripted `characterScale` probe (`upScaleProbe`; logs `[UPPROBE]`) using the selected views |
+| **Ctrl+F1** | Cycle probe views in Help Menu: `all` → `side+front` → `side` → `front` → `driver` → `side+driver` → `front+driver` (session-only) |
 | **Ctrl+F6** | Next `characterScale` recipe: GEO → GEO+ROOT → GEO+SKEL → GEO+ANCHOR |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
@@ -128,10 +129,14 @@ it is not uniform.
 
 ### Scripted `upScaleProbe` v2 workflow (one launch, three views per variant)
 
-1. User (3–6 min): launch save slot 3, walk within ~5 m of the Valtra,
-   press **Ctrl+F4** (or run `upScaleProbe`), wait for
-   `[UniversalPassengers] [UPPROBE] done`, then quit. No eyeballing during the
-   matrix.
+1. User (3–6 min with all views; faster with a subset): optionally press
+   **Ctrl+F1** (`UP_PROBE_VIEWS`) to cycle the Help Menu probe views
+   `all` → `side+front` → `side` → `front` → `driver` → `side+driver` →
+   `front+driver` (session-only; resets to `all` on restart). Launch save slot
+   3, walk within ~5 m of the Valtra, press **Ctrl+F4** (or run
+   `upScaleProbe`), wait for `[UniversalPassengers] [UPPROBE] done`, then quit.
+   No eyeballing during the matrix. Probe start logs
+   `[UPPROBE] config views=<side,front,...>`.
 2. Probe matrix (24 variants at `s=1.15`; `perBone` is forced to always run):
    `V0 baseline`; `V1 geo` (best-so-far control); `V2 perBone`;
    `V3 geoPerBone`; combos `V4 perBone+styleRoots`, `V5 geo+attachments`,
@@ -165,7 +170,8 @@ it is not uniform.
    `look=` = target−camera). A re-assert logs
    `[UPPROBE] <step> camera reasserted (active=<name>)`.
 4. Capture queue: after `SCREENSHOT_DELAY_MS=1500` and `HOLD_MS=3000` hold,
-   each variant captures `side`, `front`, `driver` in fixed order as
+   each variant captures the enabled views in canonical order (`side`, `front`,
+   `driver` filtered to the selected subset) as
    `modSettings/UniversalPassengers/probe_<step>_<view>.png`. Each capture
    uses `renderScreenshot` (1920×1080 png args) with `saveScreenshot` fallback
    and validates asynchronously up to `SCREENSHOT_VALIDATE_MS=2500` before the
@@ -178,8 +184,9 @@ it is not uniform.
    start logs
    `[UPPROBE] capture validation api: fileExists=<type> getFileSize=<type> io.open=disabled`.
    The `summary:` and `done` lines include
-   `screenshots=OK|FAIL (ok=N, failed=M)` where N = steps × 3 (72 for all-OK);
-   `INVALID (no valid visual evidence)` only if zero valid captures overall.
+   `screenshots=OK|FAIL (ok=N, failed=M)` where N = steps × enabled views
+   (72 for all-OK with all three views; 48 with `side+front`); `INVALID (no
+   valid visual evidence)` only if zero valid captures overall.
 5. Agent: grep only `[UPPROBE]` and `TUNE inspect camera` from `log.txt`; read
    the per-variant one-liners (`bone=`, `rigid=`, `body=`, `style=`, `nodes=`,
    `ancestry=`, `nest=`, `uniform=PASS|FAIL|FAIL(nested)`), the nested
