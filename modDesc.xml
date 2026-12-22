@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.11.0</version>
+    <version>0.2.12.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.12.0
+- Probe inspect-camera look direction and screenshot capture repaired: the inspect camera is now linked directly under the scene root (ScreenshotStudio pattern; no intermediate base node) with linkage verification logged as linked=true; setWorldDirection uses the engine convention (camera minus seat) with both dir= (engine argument) and look= (seat-facing direction) logged; probe captures use renderScreenshot (1920x1080 png, proven editor args) with saveScreenshot fallback, asynchronous non-empty file validation (up to 2.5 s), and per-step method=/size= log lines. INVALID semantics unchanged.
+
 v0.2.11.0
 - Probe inspect-camera repair: the inspect camera is now linked under a base transform node, addCamera's real return value is checked, activation is verified by active-camera readback with a raw setCamera fallback, and the pose/activation is refreshed per probe frame (with a camera-reasserted diagnostic). Probe screenshots are validated on disk and logged per step with result/size/active camera; the summary and done lines include screenshots=OK|FAIL counts and runs with no valid screenshots are marked INVALID (no valid visual evidence). Numeric probe diagnostics still print.
 

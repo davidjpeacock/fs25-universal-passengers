@@ -9,10 +9,13 @@
       failed the uniformity ratio test), each geo* variant also once WITH
       pivot compensation when drift exceeds 2 cm.
 
-    Numeric capture is logged as [UPPROBE] lines; screenshots are captured via
-    saveScreenshot from the verified H7 inspect camera and validated on disk
-    (runs with no valid captures are marked INVALID). All state is local scene
-    graph only, pcall-guarded, never persisted, and a no-op on dedicated servers.
+    Numeric capture is logged as [UPPROBE] lines; screenshots are captured
+    from the verified H7 inspect camera (root-linked) via renderScreenshot
+    (1920x1080 png, Screenshot Studio's proven editor args) with saveScreenshot
+    as fallback, validated asynchronously on disk (zero-byte/missing counts as
+    failure; runs with no valid captures are marked INVALID). All state is
+    local scene graph only, pcall-guarded, never persisted, and a no-op on
+    dedicated servers.
 ]]
 
 UP = UP or {}
@@ -22,6 +25,7 @@ local ScaleProbe = UP.ScaleProbe
 
 ScaleProbe.HOLD_MS = 4000
 ScaleProbe.SCREENSHOT_DELAY_MS = 3000
+ScaleProbe.SCREENSHOT_VALIDATE_MS = 2500
 ScaleProbe.PREPARE_TIMEOUT_MS = 15000
 ScaleProbe.PREPARE_STYLE_GRACE_MS = 5000
 ScaleProbe.PROBE_SCALE = 1.15
@@ -394,7 +398,31 @@ local function validateScreenshotFile(path)
     return false, 0, "unverified"
 end
 
-local function takeScreenshot(stepId)
+local function finalizeScreenshot(stepId, okResult, method, size, path, activeName, reason)
+    if okResult then
+        ScaleProbe.screenshotsOk = (ScaleProbe.screenshotsOk or 0) + 1
+    else
+        ScaleProbe.screenshotsFailed = (ScaleProbe.screenshotsFailed or 0) + 1
+        if not ScaleProbe.screenshotWarned then
+            ScaleProbe.screenshotWarned = true
+            log("screenshot failed: " .. tostring(reason))
+        end
+    end
+    local pathText = path ~= nil and path or "none"
+    local methodText = method ~= nil and method or "none"
+    local suffix = ""
+    if not okResult and reason ~= nil then
+        suffix = " reason=" .. tostring(reason)
+    end
+    log(string.format("screenshot %s result=%s method=%s size=%d path=%s activeCam=%s%s",
+        tostring(stepId), okResult and "ok" or "fail", methodText, size or 0,
+        pathText, tostring(activeName or "nil"), suffix))
+    return okResult
+end
+
+-- Two-phase capture start: launch renderScreenshot (saveScreenshot fallback)
+-- and return a pendingShot record; validation happens per frame in update.
+local function startScreenshot(stepId)
     local activeName = "nil"
     local poseOk = false
     if ScaleProbe.inspectReady and UP.Tuning ~= nil
@@ -408,56 +436,93 @@ local function takeScreenshot(stepId)
         end
     end
 
-    local path = nil
-    local size = 0
-    local okResult = false
-    local reason = nil
     if not ScaleProbe.inspectReady then
-        reason = "inspect not ready"
-    elseif not poseOk then
-        reason = "inspect camera not active"
-    elseif type(saveScreenshot) ~= "function" then
-        reason = "saveScreenshot unavailable"
-    else
-        local dir = getShotDirectory()
-        if dir == nil then
-            reason = "profile path unavailable"
-        else
-            path = string.format("%sprobe_%s.png", dir, tostring(stepId))
-            local callOk, result = pcall(saveScreenshot, path)
-            if not callOk then
-                reason = "saveScreenshot error: " .. tostring(result)
-            elseif result == false then
-                reason = "saveScreenshot returned false"
-            else
-                local valid, fileSize, how = validateScreenshotFile(path)
-                size = fileSize or 0
-                if valid then
-                    okResult = true
-                else
-                    reason = "file validation failed (" .. tostring(how) .. ")"
-                end
-            end
+        return {immediateFail = true, reason = "inspect not ready", method = "none",
+            path = nil, activeName = activeName}
+    end
+    if not poseOk then
+        return {immediateFail = true, reason = "inspect camera not active", method = "none",
+            path = nil, activeName = activeName}
+    end
+    local dir = getShotDirectory()
+    if dir == nil then
+        return {immediateFail = true, reason = "profile path unavailable", method = "none",
+            path = nil, activeName = activeName}
+    end
+
+    local path = string.format("%sprobe_%s.png", dir, tostring(stepId))
+    local method = nil
+    local callReason = nil
+
+    if type(renderScreenshot) == "function" then
+        method = "render_png"
+        log(string.format("screenshot %s attempt method=render_png path=%s",
+            tostring(stepId), path))
+        local callOk, result = pcall(renderScreenshot, path, 1920, 1080, 1920 / 1080,
+            "png", 0, 0.0, 0.0, 0.0, 0.0, 3, 12, false)
+        if not callOk then
+            callReason = "renderScreenshot error: " .. tostring(result)
+        elseif result == false then
+            callReason = "renderScreenshot returned false"
+        end
+        if callReason ~= nil then
+            log(string.format("screenshot %s render_png failed (%s), falling back to saveScreenshot",
+                tostring(stepId), tostring(callReason)))
         end
     end
 
-    if okResult then
-        ScaleProbe.screenshotsOk = (ScaleProbe.screenshotsOk or 0) + 1
-    else
-        ScaleProbe.screenshotsFailed = (ScaleProbe.screenshotsFailed or 0) + 1
-        if not ScaleProbe.screenshotWarned then
-            ScaleProbe.screenshotWarned = true
-            log("screenshot failed: " .. tostring(reason))
+    if method == nil or callReason ~= nil then
+        if type(saveScreenshot) ~= "function" then
+            if method == nil then
+                callReason = "renderScreenshot/saveScreenshot unavailable"
+            else
+                callReason = callReason .. "; saveScreenshot unavailable"
+            end
+            return {immediateFail = true, reason = callReason, method = method or "none",
+                path = path, activeName = activeName}
+        end
+        method = "saveScreenshot"
+        log(string.format("screenshot %s attempt method=saveScreenshot path=%s",
+            tostring(stepId), path))
+        local callOk, result = pcall(saveScreenshot, path)
+        if not callOk then
+            callReason = "saveScreenshot error: " .. tostring(result)
+        elseif result == false then
+            callReason = "saveScreenshot returned false"
+        else
+            callReason = nil
         end
     end
-    local pathText = path ~= nil and path or "none"
-    local suffix = ""
-    if not okResult and reason ~= nil then
-        suffix = " reason=" .. tostring(reason)
+
+    return {
+        path = path,
+        method = method,
+        elapsed = 0,
+        activeName = activeName,
+        callReason = callReason
+    }
+end
+
+local function updatePendingShot(step, dt)
+    local pending = step.pendingShot
+    if pending == nil then
+        return
     end
-    log(string.format("screenshot %s result=%s size=%d path=%s activeCam=%s%s",
-        tostring(stepId), okResult and "ok" or "fail", size, pathText, activeName, suffix))
-    return okResult
+    pending.elapsed = (pending.elapsed or 0) + dt
+    local valid, fileSize, how = validateScreenshotFile(pending.path)
+    if valid then
+        step.screenshotResult = finalizeScreenshot(step.id, true, pending.method,
+            fileSize or 0, pending.path, pending.activeName, nil)
+        step.pendingShot = nil
+    elseif pending.elapsed >= ScaleProbe.SCREENSHOT_VALIDATE_MS then
+        local reason = pending.callReason
+        if reason == nil then
+            reason = "file validation failed (" .. tostring(how) .. ")"
+        end
+        step.screenshotResult = finalizeScreenshot(step.id, false, pending.method,
+            0, pending.path, pending.activeName, reason)
+        step.pendingShot = nil
+    end
 end
 
 local function prepareInspectCamera()
@@ -779,7 +844,7 @@ local function advanceStep()
     ScaleProbe.currentStep = nil
     ScaleProbe.phase = "next"
     ScaleProbe.holdElapsed = 0
-    ScaleProbe.screenshotDone = false
+    ScaleProbe.screenshotStarted = false
 end
 
 local function startStep()
@@ -797,6 +862,7 @@ local function startStep()
     step.parsedSpec = nil
     step.cameraReassertLogged = false
     step.screenshotResult = nil
+    step.pendingShot = nil
 
     resetProbeScale()
 
@@ -886,7 +952,7 @@ local function startStep()
     ScaleProbe.phase = "hold"
     ScaleProbe.holdElapsed = 0
     ScaleProbe.holdFrames = 0
-    ScaleProbe.screenshotDone = false
+    ScaleProbe.screenshotStarted = false
     if ScaleProbe.inspectReady then
         log(string.format("capture %s in 3..2..1", tostring(step.id)))
     end
@@ -988,15 +1054,25 @@ local function updateInternal(dt)
             end
         end
 
-        if not ScaleProbe.screenshotDone and ScaleProbe.holdElapsed >= ScaleProbe.SCREENSHOT_DELAY_MS
+        if step.pendingShot ~= nil then
+            updatePendingShot(step, dt)
+        end
+
+        if not ScaleProbe.screenshotStarted and ScaleProbe.holdElapsed >= ScaleProbe.SCREENSHOT_DELAY_MS
             and (ScaleProbe.holdFrames or 0) >= 1 then
-            ScaleProbe.screenshotDone = true
+            ScaleProbe.screenshotStarted = true
             if ScaleProbe.inspectReady then
-                step.screenshotResult = takeScreenshot(step.id)
+                local pending = startScreenshot(step.id)
+                if pending.immediateFail then
+                    step.screenshotResult = finalizeScreenshot(step.id, false, pending.method,
+                        0, pending.path, pending.activeName, pending.reason)
+                else
+                    step.pendingShot = pending
+                end
             end
         end
 
-        if ScaleProbe.holdElapsed >= ScaleProbe.HOLD_MS then
+        if ScaleProbe.holdElapsed >= ScaleProbe.HOLD_MS and step.pendingShot == nil then
             recordStep(step)
             if step.control then
                 maybeScheduleV5()
@@ -1137,7 +1213,7 @@ function ScaleProbe.run()
     ScaleProbe.phase = "prepare"
     ScaleProbe.prepareElapsed = 0
     ScaleProbe.holdElapsed = 0
-    ScaleProbe.screenshotDone = false
+    ScaleProbe.screenshotStarted = false
     ScaleProbe.v5Evaluated = false
     ScaleProbe.summaryLogged = false
     ScaleProbe.results = {}

@@ -138,15 +138,21 @@ it is not uniform.
    `V4b` old nested `ALL` control at `1.15`; `V5 perBone` only if all geo*
    variants failed the uniformity ratio test. It forces preview ON for the run,
    restores the pre-probe preview state, and stops the H7 inspect camera it
-   created. The probe inspect camera is linked under a base transform node,
-   verified active by active-camera readback (with a raw `setCamera` fallback),
-   and refreshed/re-asserted every probe frame during holds. Activation logs
-   `TUNE inspect camera active=<name> expected=up_inspect_camera ok=true camPos=(...) seatPos=(...) dir=(...) dist=<m>`;
+   created. The probe inspect camera is linked directly under the scene root
+   (ScreenshotStudio pattern, no intermediate base node), linkage verified by
+   `getParent(camera) == getRootNode()`, verified active by active-camera
+   readback (with a raw `setCamera` fallback), and refreshed/re-asserted every
+   probe frame during holds. Look direction follows the engine's −Z convention:
+   `setWorldDirection` receives `camera − seat`, logged as `dir=`, while
+   `look=` logs the normalized seat-facing direction (`seat − camera`).
+   Activation logs
+   `TUNE inspect camera active=<name> expected=up_inspect_camera ok=true linked=true camPos=(...) seatPos=(...) dir=(...) look=(...) dist=<m>`;
    a re-assert logs `[UPPROBE] <step> camera reasserted (active=<name>)`.
-   Each capture logs
-   `[UPPROBE] screenshot <step> result=ok|fail size=<n> path=<path> activeCam=<name>`
-   and validates the file exists and is non-empty
-   (`modSettings/UniversalPassengers/probe_<step>.png`). The `summary:` and
+   Each capture uses `renderScreenshot` (1920×1080 png, Screenshot Studio's
+   proven editor args) with `saveScreenshot` fallback, logs
+   `[UPPROBE] screenshot <step> result=ok|fail method=<render_png|saveScreenshot> size=<n> path=<path> activeCam=<name>`,
+   and validates the file asynchronously for up to 2.5 s (exists and non-empty;
+   `modSettings/UniversalPassengers/probe_<step>.png`). The `summary:` and
    `done` lines include `screenshots=OK|FAIL (ok=N, failed=M)`. If no valid
    screenshot succeeded the run is marked `INVALID (no valid visual evidence)`;
    numeric `[UPPROBE]` lines still print for diagnostics. An INVALID run is
@@ -248,14 +254,16 @@ mission:
 
 The user judges visuals by eye; use the inspect camera only when an agent needs
 a deterministic framing. `upTuneInspect` creates a temporary camera linked
-under a base transform node on the cab side looking at the seat, activates it
-only after active-camera readback verification (raw `setCamera` fallback if
-needed), logs `TUNE inspect camera active=... expected=up_inspect_camera ok=true ...`,
-and deletes camera + base node on toggle-off. It is never persisted and is
-disabled on dedicated servers. Optional `x y z` args give a vehicle-local offset
-from the seat anchor; default is `(side * 2.2, 0.4, -0.5)`, FOV 50°. The scale
-probe uses this camera for its screenshots, refreshing pose/activation each
-probe frame during holds.
+directly under the scene root on the cab side looking at the seat (engine −Z
+convention: `setWorldDirection` receives `camera − seat`), verifies the
+scene-root linkage and activates it only after active-camera readback
+verification (raw `setCamera` fallback if needed), logs `TUNE inspect camera
+active=... expected=up_inspect_camera ok=true linked=true ... dir=(...) look=(...) ...`,
+and deletes the camera on toggle-off. It is never persisted and is disabled on
+dedicated servers. Optional `x y z` args give a vehicle-local offset from the
+seat anchor; default is `(side * 2.2, 0.4, -0.5)`, FOV 50°. The scale probe uses
+this camera for its screenshots, refreshing pose/activation each probe frame
+during holds.
 
 ## Troubleshooting
 
@@ -264,7 +272,7 @@ probe frame during holds.
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.11.0` and
+- **Old build loaded:** check `log.txt` for `Version: 0.2.12.0` and
   `tuning action registered: UP_SCALE_METHOD`. If you see an older version, you
   copied the stale zip; run `./package.sh` and relaunch.
 - **Character scaling:** `TUNE scale <value> (method=<method>) applied to node
@@ -288,15 +296,18 @@ probe frame during holds.
 - **Probe errors / screenshots invalid:** `upScaleProbe` logs `[UPPROBE] aborted`
   if loading/style fails, or `[UPPROBE] screenshots unavailable: inspect camera
   not verified active (...)` if the inspect camera cannot be verified active.
-  Per-capture lines show `screenshot <step> result=fail size=<n> path=<path>
-  activeCam=<name> reason=...`; the `summary:` and `done` lines report
+  Per-capture lines show `screenshot <step> result=ok|fail method=<render_png|saveScreenshot>
+  size=<n> path=<path> activeCam=<name> reason=...`; `renderScreenshot` failures
+  fall back to `saveScreenshot`, and a zero-byte/missing file fails after the
+  async validation window. The `summary:` and `done` lines report
   `screenshots=OK|FAIL (ok=N, failed=M)`. If no screenshot succeeded the run is
   marked `INVALID (no valid visual evidence)` — numeric lines still print for
   diagnostics, but the run is not a completed verification: fix the test and
   re-run, do **not** descope from an INVALID run. `TUNE inspect camera active=...
-  ok=true ...` confirms activation; `[UPPROBE] <step> camera reasserted
-  (active=<name>)` means the camera had to be re-activated during the hold.
-  Probe is disabled on dedicated servers and never persists or syncs anything.
+  ok=true linked=true ... dir=(...) look=(...)` confirms root-linkage, pose,
+  and look direction; `[UPPROBE] <step> camera reasserted (active=<name>)`
+  means the camera had to be re-activated during the hold. Probe is disabled
+  on dedicated servers and never persists or syncs anything.
 - **Only one direction appears to move:** watch the Help Menu numeric value and
   grep `TUNE nudge` in `log.txt`; both Down and Up log their resulting value.
   Camera offset/rotation changes are synced into the live `VehicleCamera`

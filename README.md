@@ -114,8 +114,8 @@ variant does not do that, it is not uniform — do not accept it.
    `upScaleProbe`). Wait for `[UniversalPassengers] [UPPROBE] done` (~30 s;
    up to a couple of minutes if screenshots/loading are slow), then quit.
 2. The probe forces the preview character on for its duration, creates the H7
-   inspect camera for fixed seat-side framing (verified active by camera
-   readback; linked under a base transform node), and runs:
+   inspect camera for fixed seat-side framing (linked directly under the scene
+   root, verified linked and active by readback), and runs:
    - `V0` baseline;
    - `V1 geo`, `V2 geoRoot`, `V3 geoSkel`, `V4 geoAnchor` at `s=1.15`, each
      held 4 s and captured without and (when chain-origin drift exceeds 2 cm)
@@ -124,14 +124,19 @@ variant does not do that, it is not uniform — do not accept it.
    - `V5 perBone` only if every `geo*` variant failed the uniformity ratio test
      (per-bone proportional local-translation scaling of the skeleton component
      subtree, with per-frame reapply if an idle animation is active).
-   Screenshots go to `modSettings/UniversalPassengers/probe_<step>.png`. Each
-   capture is logged as
-   `[UPPROBE] screenshot <step> result=ok|fail size=<n> path=<path> activeCam=<name>`;
-   the file is validated on disk (missing/empty counts as fail). The inspect
-   camera pose/activation is refreshed every probe frame during holds; if it
-   had to be re-asserted the log shows `<step> camera reasserted (active=<name>)`.
-   Camera activation itself logs
-   `TUNE inspect camera active=<name> expected=up_inspect_camera ok=true camPos=(...) seatPos=(...) dir=(...) dist=<m>`.
+   Screenshots go to `modSettings/UniversalPassengers/probe_<step>.png`.
+   Capture uses `renderScreenshot` (1920×1080 png, the proven Screenshot
+   Studio editor args) with `saveScreenshot` as fallback, then validates the
+   file asynchronously for up to 2.5 s. Each capture is logged as
+   `[UPPROBE] screenshot <step> result=ok|fail method=<render_png|saveScreenshot> size=<n> path=<path> activeCam=<name>`;
+   a zero-byte or missing file counts as fail. The inspect
+   camera pose/activation is refreshed every probe frame during holds; an
+   engine-direction note: GIANTS cameras look along local **−Z**, so the
+   `setWorldDirection` argument is `camera − seat`; the log shows both
+   `dir=` (engine argument) and `look=` (normalized seat−camera facing
+   direction). If activation had to be re-asserted the log shows
+   `<step> camera reasserted (active=<name>)`. Camera activation itself logs
+   `TUNE inspect camera active=<name> expected=up_inspect_camera ok=true linked=true camPos=(...) seatPos=(...) dir=(...) look=(...) dist=<m>`.
 3. Grep `log.txt` only for `[UPPROBE]` lines: each step logs resolved nodes,
    local/world scales, node-identity facts, ancestry pairs, pivot deltas, and a
    one-liner such as

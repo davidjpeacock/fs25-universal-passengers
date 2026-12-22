@@ -1107,7 +1107,9 @@ local function updateInspectPose()
     local cx, cy, cz = sx + offset[1], sy + offset[2], sz + offset[3]
     local wx, wy, wz = localToWorld(inspect.componentRoot, cx, cy, cz)
     local tx, ty, tz = getWorldTranslation(inspect.seatNode)
-    local dx, dy, dz = tx - wx, ty - wy, tz - wz
+    -- GIANTS cameras look along local -Z: setWorldDirection expects the
+    -- camera-minus-target vector (VehicleCamera / ScreenshotStudio convention).
+    local dx, dy, dz = wx - tx, wy - ty, wz - tz
     local length = math.sqrt(dx * dx + dy * dy + dz * dz)
     if length > 0.0001 then
         dx, dy, dz = dx / length, dy / length, dz / length
@@ -1213,12 +1215,9 @@ local function nodeExistsForCamera(node)
     return true
 end
 
-local function deleteInspectCameraNodes(camera, baseNode)
+local function deleteInspectCamera(camera)
     if camera ~= nil and nodeExistsForCamera(camera) then
         pcall(delete, camera)
-    end
-    if baseNode ~= nil and nodeExistsForCamera(baseNode) then
-        pcall(delete, baseNode)
     end
 end
 
@@ -1230,7 +1229,7 @@ local function removeInspectCamera(inspect)
         and type(g_cameraManager.removeCamera) == "function" then
         pcall(g_cameraManager.removeCamera, g_cameraManager, inspect.camera)
     end
-    deleteInspectCameraNodes(inspect.camera, inspect.baseNode)
+    deleteInspectCamera(inspect.camera)
 end
 
 local function logInspectCameraActive(inspect, active, field, rawActive)
@@ -1240,17 +1239,21 @@ local function logInspectCameraActive(inspect, active, field, rawActive)
     local seatPos = {tx, ty, tz}
     local dx, dy, dz = tx - cx, ty - cy, tz - cz
     local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    -- look = normalized seat - camera (where the camera faces);
+    -- dir = engine setWorldDirection argument (camera - seat).
+    local look = {0, 0, -1}
     local dir = {0, 0, 1}
     if dist > 0.0001 then
-        dir = {dx / dist, dy / dist, dz / dist}
+        look = {dx / dist, dy / dist, dz / dist}
+        dir = {-dx / dist, -dy / dist, -dz / dist}
     end
     local activeName = getActiveCameraName(inspect.camera, active, field, rawActive)
     local expectedName = getCameraNodeName(inspect.camera)
     if UP.log ~= nil then
         UP.log(string.format(
-            "TUNE inspect camera active=%s expected=%s ok=true camPos=(%s) seatPos=(%s) dir=(%s) dist=%s",
-            activeName, expectedName, formatVector(camPos), formatVector(seatPos),
-            formatVector(dir), formatNumber(dist)))
+            "TUNE inspect camera active=%s expected=%s ok=true linked=%s camPos=(%s) seatPos=(%s) dir=(%s) look=(%s) dist=%s",
+            activeName, expectedName, tostring(inspect.linked == true), formatVector(camPos),
+            formatVector(seatPos), formatVector(dir), formatVector(look), formatNumber(dist)))
     end
     local offset = inspect.offset or {0, 0, 0}
     local expectedDist = math.sqrt(offset[1] * offset[1] + offset[2] * offset[2] + offset[3] * offset[3])
@@ -1333,19 +1336,44 @@ function Tuning.startInspect(offset)
     local side = sx >= 0 and 1 or -1
     local camOffset = offset ~= nil and copyVector(offset) or {side * 2.2, 0.4, -0.5}
 
-    if type(createTransformGroup) ~= "function" then
-        return false, "could not create inspect camera base node"
-    end
-    local baseNode = createTransformGroup("up_inspect_camera_base")
-    if baseNode == nil or baseNode == 0 then
-        return false, "could not create inspect camera base node"
-    end
     local camera = createCamera("up_inspect_camera", math.rad(50), 0.1, 5000)
     if camera == nil or camera == 0 then
-        deleteInspectCameraNodes(nil, baseNode)
         return false, "could not create inspect camera"
     end
-    link(baseNode, camera)
+
+    -- Link directly under the scene root (ScreenshotStudio pattern): a bare
+    -- createCamera node is not renderable, and an unlinked intermediate base
+    -- node leaves the camera an orphan.
+    local sceneRoot = nil
+    if type(getRootNode) == "function" then
+        local rootOk, rootNode = pcall(getRootNode)
+        if rootOk then
+            sceneRoot = rootNode
+        end
+    end
+    if sceneRoot == nil or sceneRoot == 0 then
+        deleteInspectCamera(camera)
+        return false, "could not link inspect camera to scene root"
+    end
+    local linkOk, linkErr = pcall(link, sceneRoot, camera)
+    local linked = false
+    local linkedParent = nil
+    if linkOk then
+        local parentOk, parent = pcall(getParent, camera)
+        linked = parentOk and parent == sceneRoot
+        linkedParent = parentOk and parent or nil
+    end
+    if not linked then
+        if UP.warn ~= nil then
+            UP.warn(string.format("TUNE inspect camera link verification failed (linkOk=%s parent=%s err=%s)",
+                tostring(linkOk), tostring(linkedParent), tostring(linkErr)))
+        end
+        deleteInspectCamera(camera)
+        return false, "inspect camera could not be linked to scene root"
+    end
+    if type(setFastShadowUpdate) == "function" then
+        pcall(setFastShadowUpdate, camera, true)
+    end
 
     local previous, previousField, previousRaw = readActiveCameraNodes()
     if previous == nil then
@@ -1368,7 +1396,7 @@ function Tuning.startInspect(offset)
 
     local inspect = {
         camera = camera,
-        baseNode = baseNode,
+        linked = linked,
         previous = previous,
         added = added,
         componentRoot = componentRoot,
