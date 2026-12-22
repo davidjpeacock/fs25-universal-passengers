@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.12.0</version>
+    <version>0.2.13.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.13.0
+- Probe capture validation no longer calls the forbidden io.open(path, "rb") fallback (FS25 rejects read opens; the repeated validation read-open zeroed the rendered PNGs and spammed the log). Validation is now sandbox-safe: missing files fail via fileExists, an optional getFileSize API detects zero-byte files when present, and otherwise a present file is accepted via fileExists-only validation. Added a one-time capture-validation capability diagnostic log; renderScreenshot capture retained.
+
 v0.2.12.0
 - Probe inspect-camera look direction and screenshot capture repaired: the inspect camera is now linked directly under the scene root (ScreenshotStudio pattern; no intermediate base node) with linkage verification logged as linked=true; setWorldDirection uses the engine convention (camera minus seat) with both dir= (engine argument) and look= (seat-facing direction) logged; probe captures use renderScreenshot (1920x1080 png, proven editor args) with saveScreenshot fallback, asynchronous non-empty file validation (up to 2.5 s), and per-step method=/size= log lines. INVALID semantics unchanged.
 

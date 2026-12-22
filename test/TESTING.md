@@ -151,8 +151,15 @@ it is not uniform.
    Each capture uses `renderScreenshot` (1920×1080 png, Screenshot Studio's
    proven editor args) with `saveScreenshot` fallback, logs
    `[UPPROBE] screenshot <step> result=ok|fail method=<render_png|saveScreenshot> size=<n> path=<path> activeCam=<name>`,
-   and validates the file asynchronously for up to 2.5 s (exists and non-empty;
-   `modSettings/UniversalPassengers/probe_<step>.png`). The `summary:` and
+   and validates the file asynchronously for up to 2.5 s without reading it
+   (`io.open` is never called; missing files fail via `fileExists`, an optional
+   `getFileSize` API catches zero-byte files when present, otherwise `fileExists`
+   acceptance is used; `modSettings/UniversalPassengers/probe_<step>.png`).
+   Probe start logs
+   `[UPPROBE] capture validation api: fileExists=<type> getFileSize=<type> io.open=disabled`.
+   Per-capture logs use `size=<n>` (`size=0` when no size API is available).
+   Earlier 0-byte probe PNGs were caused by the old validation read-open
+   clobbering the rendered files, not by the capture itself. The `summary:` and
    `done` lines include `screenshots=OK|FAIL (ok=N, failed=M)`. If no valid
    screenshot succeeded the run is marked `INVALID (no valid visual evidence)`;
    numeric `[UPPROBE]` lines still print for diagnostics. An INVALID run is
@@ -272,7 +279,7 @@ during holds.
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.12.0` and
+- **Old build loaded:** check `log.txt` for `Version: 0.2.13.0` and
   `tuning action registered: UP_SCALE_METHOD`. If you see an older version, you
   copied the stale zip; run `./package.sh` and relaunch.
 - **Character scaling:** `TUNE scale <value> (method=<method>) applied to node
@@ -298,8 +305,10 @@ during holds.
   not verified active (...)` if the inspect camera cannot be verified active.
   Per-capture lines show `screenshot <step> result=ok|fail method=<render_png|saveScreenshot>
   size=<n> path=<path> activeCam=<name> reason=...`; `renderScreenshot` failures
-  fall back to `saveScreenshot`, and a zero-byte/missing file fails after the
-  async validation window. The `summary:` and `done` lines report
+  fall back to `saveScreenshot`; validation never calls `io.open` (missing file
+  fails after the async validation window, and zero-byte is detected only when a
+  `getFileSize` API exists; otherwise `fileExists` acceptance applies and the
+  user's PNG eyeball is the final validation step). The `summary:` and `done` lines report
   `screenshots=OK|FAIL (ok=N, failed=M)`. If no screenshot succeeded the run is
   marked `INVALID (no valid visual evidence)` — numeric lines still print for
   diagnostics, but the run is not a completed verification: fix the test and

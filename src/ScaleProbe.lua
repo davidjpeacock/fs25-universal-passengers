@@ -12,8 +12,10 @@
     Numeric capture is logged as [UPPROBE] lines; screenshots are captured
     from the verified H7 inspect camera (root-linked) via renderScreenshot
     (1920x1080 png, Screenshot Studio's proven editor args) with saveScreenshot
-    as fallback, validated asynchronously on disk (zero-byte/missing counts as
-    failure; runs with no valid captures are marked INVALID). All state is
+    as fallback, validated asynchronously on disk (missing files fail; fileExists
+    is authoritative when no size API is exposed, since FS25's sandbox forbids
+    read modes and io.open is never used; runs with no valid captures are
+    marked INVALID). All state is
     local scene graph only, pcall-guarded, never persisted, and a no-op on
     dedicated servers.
 ]]
@@ -351,6 +353,11 @@ local function getShotDirectory()
     return dir
 end
 
+-- Sandbox-safe screenshot validation. Never calls io.open in any mode
+-- (FS25 rejects non-write opens, and the read-open fallback previously
+-- clobbered capture files). When a real size API exists, use it; otherwise
+-- accept a present file via fileExists-only validation (ScreenshotStudio
+-- precedent).
 local function validateScreenshotFile(path)
     local exists = nil
     if type(fileExists) == "function" then
@@ -371,31 +378,15 @@ local function validateScreenshotFile(path)
             return true, size, "getFileSize"
         end
     end
-    if io ~= nil and type(io.open) == "function" then
-        local openOk, handle = pcall(io.open, path, "rb")
-        if openOk and handle ~= nil then
-            local seekOk, size = pcall(function()
-                local result = handle:seek("end")
-                handle:close()
-                return result
-            end)
-            if not seekOk then
-                pcall(function()
-                    handle:close()
-                end)
-            end
-            if seekOk and type(size) == "number" then
-                if size <= 0 then
-                    return false, 0, "empty"
-                end
-                return true, size, "io.open"
-            end
-        end
-    end
     if exists == true then
-        return false, 0, "size unknown"
+        return true, 0, "fileExists"
     end
     return false, 0, "unverified"
+end
+
+local function logValidationCapability()
+    log(string.format("capture validation api: fileExists=%s getFileSize=%s io.open=disabled",
+        type(fileExists), type(getFileSize)))
 end
 
 local function finalizeScreenshot(stepId, okResult, method, size, path, activeName, reason)
@@ -1233,6 +1224,7 @@ function ScaleProbe.run()
 
     log(string.format("start vehicle=%s preview=%s prePreview=%s", getVehicleLabel(vehicle),
         preActive and "already-on" or "turned-on", preActive and "on" or "off"))
+    logValidationCapability()
     return true, "scale probe started"
 end
 

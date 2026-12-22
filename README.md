@@ -127,9 +127,17 @@ variant does not do that, it is not uniform — do not accept it.
    Screenshots go to `modSettings/UniversalPassengers/probe_<step>.png`.
    Capture uses `renderScreenshot` (1920×1080 png, the proven Screenshot
    Studio editor args) with `saveScreenshot` as fallback, then validates the
-   file asynchronously for up to 2.5 s. Each capture is logged as
+   file asynchronously for up to 2.5 s without reading it (`io.open` is never
+   called; FS25 rejects read modes). Missing files fail via `fileExists`, an
+   optional `getFileSize` API detects zero-byte files when present, and when no
+   size API exists a present file is accepted via `fileExists`-only validation
+   (ScreenshotStudio precedent). Probe start logs
+   `[UPPROBE] capture validation api: fileExists=<type> getFileSize=<type> io.open=disabled`.
+   Each capture is logged as
    `[UPPROBE] screenshot <step> result=ok|fail method=<render_png|saveScreenshot> size=<n> path=<path> activeCam=<name>`;
-   a zero-byte or missing file counts as fail. The inspect
+   when no size API is available `size=0` is logged. Note: earlier 0-byte probe
+   PNGs were caused by the old validation read-open clobbering the files, not by
+   the capture itself. The inspect
    camera pose/activation is refreshed every probe frame during holds; an
    engine-direction note: GIANTS cameras look along local **−Z**, so the
    `setWorldDirection` argument is `camera − seat`; the log shows both
