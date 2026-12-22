@@ -348,14 +348,15 @@ function Tuning.applyState(entry)
             end
             local vehicleCharacter = state.vehicleCharacter
             local playerModel = vehicleCharacter ~= nil and vehicleCharacter.playerModel or nil
-            local applied = {}
+            local lastNode = nil
             if playerModel ~= nil and UP.CharacterScaler ~= nil then
-                local ok, scaleOk, roots = pcall(UP.CharacterScaler.applyScale, playerModel, scale)
-                if ok and scaleOk and roots ~= nil then
-                    applied = roots
+                local anchorNode = state.rig ~= nil and state.rig.nodes ~= nil and state.rig.nodes.character or nil
+                local ok, scaleOk, node = pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
+                if ok and scaleOk and node ~= nil then
+                    lastNode = node
                 end
             end
-            state.lastScaleRoots = applied
+            state.lastScaleNode = lastNode
         end
         if entry.state ~= nil and entry.state.targets ~= nil then
             for _, other in pairs(entry.state.targets) do
@@ -426,8 +427,36 @@ function Tuning.applyStoredScaleToVehicleCharacter(vehicleCharacter)
     end
     local playerModel = vehicleCharacter.playerModel
     if playerModel ~= nil and UP.CharacterScaler ~= nil then
-        pcall(UP.CharacterScaler.applyScale, playerModel, scale)
+        local anchorNode = rig.nodes ~= nil and rig.nodes.character or nil
+        pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
     end
+end
+
+---Re-apply a character scale under the current CharacterScaler method.
+-- Resets any previously scaled node first so switching methods does not leave
+-- the old target scaled.
+-- @param table|nil rig
+-- @param table|nil vehicleCharacter
+-- @param number|nil scale
+-- @return boolean applied
+function Tuning.reapplyScale(rig, vehicleCharacter, scale)
+    if vehicleCharacter == nil or scale == nil then
+        return false
+    end
+    local playerModel = vehicleCharacter.playerModel
+    if playerModel == nil or UP.CharacterScaler == nil then
+        return false
+    end
+    local anchorNode = rig ~= nil and rig.nodes ~= nil and rig.nodes.character or nil
+    local resetOk = pcall(UP.CharacterScaler.resetScale, playerModel)
+    if not resetOk then
+        return false
+    end
+    if math.abs(scale - 1.0) < 0.0001 then
+        return true
+    end
+    local ok, applied = pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
+    return ok and applied == true
 end
 
 local function getSessionRig(session)
@@ -857,13 +886,17 @@ function Tuning.nudgeAttr(attrName, dx, dy, dz)
         UP.log("TUNE nudge " .. message)
         if def.kind == "scale" then
             local state = getSessionState(session)
-            local names = {}
-            for _, node in ipairs(state ~= nil and state.lastScaleRoots or {}) do
+            local node = state ~= nil and state.lastScaleNode or nil
+            local name = "?"
+            if node ~= nil and entityExists(node) and getName ~= nil then
                 local ok, nodeName = pcall(getName, node)
-                names[#names + 1] = ok and tostring(nodeName) or "?"
+                if ok and nodeName ~= nil then
+                    name = tostring(nodeName)
+                end
             end
-            UP.log(string.format("TUNE scale %s applied to %d geometry root(s): %s",
-                formatNumber(getEntryScalar(entry)), #names, table.concat(names, ", ")))
+            local method = UP.CharacterScaler ~= nil and UP.CharacterScaler.method or "?"
+            UP.log(string.format("TUNE scale %s (method=%s) applied to node '%s'",
+                formatNumber(getEntryScalar(entry)), tostring(method), name))
         end
     end
     Tuning.updateHelp()
@@ -1279,6 +1312,72 @@ function Tuning:consoleCommandDone()
     return Tuning:consoleCommandPrint()
 end
 
+function Tuning:consoleCommandScaleMethod(method)
+    if g_dedicatedServer ~= nil then
+        return "unavailable on dedicated server"
+    end
+    if UP.CharacterScaler == nil then
+        return "CharacterScaler unavailable"
+    end
+    if method == nil or method == "" then
+        return "scale method=" .. tostring(UP.CharacterScaler.method or "skeleton")
+    end
+    local normalized = tostring(method):lower()
+    local valid = {skeleton = true, root = true, anchor = true}
+    if not valid[normalized] then
+        return "usage: upScaleMethod [skeleton|root|anchor]"
+    end
+    UP.CharacterScaler.method = normalized
+
+    local currentScale = 1.0
+    local appliedAny = false
+    local session = Tuning.session
+    if session ~= nil and session.rigs ~= nil and session.rigStates ~= nil then
+        for i, rig in ipairs(session.rigs) do
+            local state = session.rigStates[i]
+            local scale = nil
+            if state ~= nil and state.targets ~= nil and state.targets.characterScale ~= nil then
+                scale = getEntryScalar(state.targets.characterScale)
+                currentScale = scale
+            elseif rig ~= nil then
+                scale = rig.characterScale or (rig.seatConfig ~= nil and rig.seatConfig.characterScale) or 1.0
+                currentScale = scale
+            end
+            local vehicleCharacter = state ~= nil and state.vehicleCharacter or nil
+            if Tuning.reapplyScale(rig, vehicleCharacter, scale) then
+                appliedAny = true
+            end
+        end
+    elseif UP.SeatInjector ~= nil then
+        for vehicle, record in pairs(UP.SeatInjector.injectedVehicles) do
+            if vehicle ~= nil and type(record) == "table" and record.rigs ~= nil then
+                local spec = vehicle.spec_enterablePassenger
+                local seats = spec ~= nil and spec.passengerSeats or nil
+                for i, rig in ipairs(record.rigs) do
+                    local scale = rig.characterScale or (rig.seatConfig ~= nil and rig.seatConfig.characterScale) or 1.0
+                    currentScale = scale
+                    local seat = seats ~= nil and seats[i] or nil
+                    local vehicleCharacter = seat ~= nil and seat.vehicleCharacter or nil
+                    if Tuning.reapplyScale(rig, vehicleCharacter, scale) then
+                        appliedAny = true
+                    end
+                end
+            end
+        end
+    end
+
+    if UP.log ~= nil then
+        UP.log(string.format("TUNE scale method switched to %s (current scale %s)",
+            normalized, formatNumber(currentScale)))
+    end
+    local result = string.format("scale method=%s (current scale %s)",
+        normalized, formatNumber(currentScale))
+    if not appliedAny then
+        result = result .. " (no loaded character model to reapply)"
+    end
+    return result
+end
+
 function Tuning:consoleCommandInspect(arg1, arg2, arg3, arg4)
     if g_dedicatedServer ~= nil then
         return "unavailable on dedicated server"
@@ -1398,7 +1497,8 @@ if g_dedicatedServer == nil then
             {"upTuneNudge", "Nudge a live tuning attribute by config-space deltas", "consoleCommandNudge", "attr; dx; dy; dz"},
             {"upTunePrint", "Log the current TUNE DONE attribute line(s)", "consoleCommandPrint"},
             {"upTuneDone", "Log the current TUNE DONE attribute line(s)", "consoleCommandDone"},
-            {"upTuneInspect", "Toggle the deterministic inspect camera", "consoleCommandInspect", "[on|off|toggle]; [x]; [y]; [z]"}
+            {"upTuneInspect", "Toggle the deterministic inspect camera", "consoleCommandInspect", "[on|off|toggle]; [x]; [y]; [z]"},
+            {"upScaleMethod", "Switch characterScale target method (dev-only diagnostic)", "consoleCommandScaleMethod", "[skeleton|root|anchor]"}
         }
         for _, command in ipairs(commands) do
             local ok, err

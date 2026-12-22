@@ -1,15 +1,21 @@
 --[[
     FS25 Universal Passengers
-    CharacterScaler: applies uniform characterScale to the rendered geometry
-    nodes of the HumanModel: the body mesh plus the style part nodes (face,
-    hair, headgear, glasses, facegear, beard, top, gloves, bottom, footwear,
-    onepiece).
+    CharacterScaler: applies uniform characterScale to the character skeleton.
 
-    Geometry-only rationale: scaling the skeleton root moves bone pivots while
-    the skinned mesh scales around a different pivot, which opens seams between
-    limb joints and double-scales bone-attached style nodes. Scaling only the
-    rendered geometry around the same character origin keeps proportions
-    uniform while bones, IK chains and idle animation stay valid.
+    Skeleton-only rationale (see plan section 10.12.1 evidence): skinned
+    body/clothing vertices are driven by bone-skinning. Scaling container
+    nodes (mesh/style nodes) is bypassed for skinned geometry (v0.2.5.0 moved
+    only the rigid hat), while the skeleton node is the only lever that scales
+    the whole skinned body (v0.2.4.0). Scaling rigid style nodes separately
+    double-scales bone-attached parts such as the hat, and scaling the
+    skeleton root moves bone pivots.
+
+    The scaled target is selected by CharacterScaler.method:
+      "skeleton" (default) -> playerModel.skeleton
+      "root"               -> playerModel.rootNode
+      "anchor"             -> context.anchorNode (rig character anchor)
+    The method is a dev-only diagnostic (upScaleMethod console command);
+    "skeleton" is the intended shipping behavior.
 ]]
 
 UP = UP or {}
@@ -17,61 +23,45 @@ UP.CharacterScaler = UP.CharacterScaler or {}
 
 local CharacterScaler = UP.CharacterScaler
 
-CharacterScaler.STYLE_FIELDS = {
-    "faceNode",
-    "hairNode",
-    "headgearNode",
-    "glassesNode",
-    "facegearNode",
-    "beardNode",
-    "topNode",
-    "glovesNode",
-    "bottomNode",
-    "footwearNode",
-    "onepieceNode"
-}
-
+CharacterScaler.method = "skeleton"
 CharacterScaler.modelStates = setmetatable({}, {__mode = "k"})
 
----Collect rendered geometry nodes of a HumanModel.
--- Ordered, deduplicated list: playerModel.mesh followed by every existing
--- style field node. Skeleton/bone nodes and unrelated children are excluded.
+---Resolve the scale target node for the active method.
 -- @param table playerModel
--- @return table roots
-function CharacterScaler.collectGeometryRoots(playerModel)
+-- @param table|nil context {anchorNode = rig character anchor}
+-- @return integer|nil node, string method
+function CharacterScaler.resolveTarget(playerModel, context)
+    local method = CharacterScaler.method or "skeleton"
     if playerModel == nil then
-        return {}
+        return nil, method
     end
-
-    local roots = {}
-    local seen = {}
-    local function add(node)
-        if node ~= nil and node ~= 0 and not seen[node] and entityExists(node) then
-            seen[node] = true
-            table.insert(roots, node)
-        end
+    if method == "skeleton" then
+        return playerModel.skeleton, method
+    elseif method == "root" then
+        return playerModel.rootNode, method
+    elseif method == "anchor" then
+        local anchorNode = context ~= nil and context.anchorNode or nil
+        return anchorNode, method
     end
-
-    add(playerModel.mesh)
-    for _, field in ipairs(CharacterScaler.STYLE_FIELDS) do
-        add(playerModel[field])
-    end
-
-    return roots
+    return nil, method
 end
 
----Apply a uniform scale to all rendered character geometry roots.
+---Apply a uniform scale to the character scale target node.
 -- @param table playerModel
 -- @param number scale
--- @return boolean applied, table roots
-function CharacterScaler.applyScale(playerModel, scale)
+-- @param table|nil context {anchorNode = rig character anchor}
+-- @return boolean applied, integer|nil node
+function CharacterScaler.applyScale(playerModel, scale, context)
     if playerModel == nil or scale == nil then
-        return false, {}
+        return false, nil
     end
 
-    local roots = CharacterScaler.collectGeometryRoots(playerModel)
-    if #roots == 0 then
-        return false, {}
+    local node, method = CharacterScaler.resolveTarget(playerModel, context)
+    if node == nil or node == 0 or not entityExists(node) then
+        if UP.warn ~= nil then
+            UP.warn(string.format("characterScale: target node missing for method '%s'", tostring(method)))
+        end
+        return false, nil
     end
 
     local state = CharacterScaler.modelStates[playerModel]
@@ -80,22 +70,20 @@ function CharacterScaler.applyScale(playerModel, scale)
         CharacterScaler.modelStates[playerModel] = state
     end
 
-    for _, node in ipairs(roots) do
-        local base = state.baseScales[node]
-        if base == nil then
-            local sx, sy, sz = getScale(node)
-            base = {sx or 1, sy or 1, sz or 1}
-            state.baseScales[node] = base
-        end
-        setScale(node, base[1] * scale, base[2] * scale, base[3] * scale)
+    local base = state.baseScales[node]
+    if base == nil then
+        local sx, sy, sz = getScale(node)
+        base = {sx or 1, sy or 1, sz or 1}
+        state.baseScales[node] = base
     end
+    setScale(node, base[1] * scale, base[2] * scale, base[3] * scale)
 
     state.lastScale = scale
-    state.lastRoots = roots
-    return true, roots
+    state.lastNode = node
+    return true, node
 end
 
----Reset a model's geometry roots to their captured base scales.
+---Reset a model's scaled target node(s) to their captured base scales.
 -- @param table playerModel
 function CharacterScaler.resetScale(playerModel)
     if playerModel == nil then

@@ -65,13 +65,14 @@ shrinking/growing the character. While tuning is active the Help Menu is
 temporarily widened and enlarged so the labels and keys are easy to read, then
 restored to normal when tuning stops.
 
-`characterScale` scales the rendered character geometry (body mesh, limbs,
-clothing, and hats — the HumanModel mesh plus style part nodes) uniformly around
-the character origin, and reapplies the scale when a character model/style
-loads. The skeleton/bone chain is left untouched so IK chains and animations stay
-valid and limbs stay connected. IK hand/foot target offsets scale by the same
-factor so limbs stay proportional. Use **Ctrl+F2** (`Up`) to grow (scale +) and
-**Ctrl+F3** (`Down`) to shrink (scale −).
+`characterScale` scales the HumanModel **skeleton** node uniformly and reapplies
+the scale when a character model/style loads. Skinned body and clothing vertices
+are dragged by the bone chain (container-node scale on mesh/style nodes is
+bypassed for skinned geometry; only rigid parts such as hats follow their own
+node transform, so scaling those separately would double-scale them). IK
+hand/foot target offsets scale by the same factor so limbs stay proportional.
+Use **Ctrl+F2** (`Up`) to grow (scale +) and **Ctrl+F3** (`Down`) to shrink
+(scale −).
 
 ### Tuning keys
 
@@ -90,8 +91,10 @@ Console commands (developer console): `upTuneStart [seat]`, `upTuneTarget <mode>
 `upTuneSet <mode> <x> <y> <z>` (or `upTuneSet characterScale <value>`),
 `upTuneNudge <mode> <dx> <dy> <dz>` (or `upTuneNudge characterScale <delta>`),
 `upTunePrint`, `upTuneDone`, `upTuneInspect [on|off|toggle] [x y z]`,
-`upDebugDumpCharacter` (dump the preview character node tree to log), and
-`upTestRun` (fleet self-test).
+`upDebugDumpCharacter` (dump the preview character node tree to log),
+`upTestRun` (fleet self-test), and `upScaleMethod [skeleton|root|anchor]`
+(dev-only diagnostic: switches the characterScale target node and re-applies the
+current scale; never persisted and not a config attribute).
 
 Config `<seat>` supports optional per-chain IK overrides (`ikLeftArmOffset`,
 `ikLeftArmRotation`, `ikRightArmOffset`, `ikRightArmRotation`,

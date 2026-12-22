@@ -227,7 +227,7 @@ local function dumpNodeTree(label, seatIndex, node, depth, state)
     if node == nil or node == 0 or not entityExists(node) then
         return
     end
-    if depth > 6 or state.count >= 120 then
+    if depth > 10 or state.count >= 120 then
         state.truncated = true
         return
     end
@@ -259,7 +259,7 @@ local function dumpNodeTree(label, seatIndex, node, depth, state)
             visibility))
     end
 
-    if depth >= 6 or state.count >= 120 then
+    if depth >= 10 or state.count >= 120 then
         if getNumOfChildren ~= nil and getNumOfChildren(node) > 0 then
             state.truncated = true
         end
