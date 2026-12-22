@@ -466,9 +466,6 @@ function Tuning.reapplyScale(rig, vehicleCharacter, scale)
     if not resetOk then
         return false
     end
-    if math.abs(scale - 1.0) < 0.0001 then
-        return true
-    end
     local ok, applied = pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
     return ok and applied == true
 end
@@ -513,30 +510,30 @@ local function applyExpandedHelpDimensions(instance)
     if instance == nil then
         return
     end
-    local width, height = instance:scalePixelValuesToScreenVector(520, 30)
+    local width, height = instance:scalePixelValuesToScreenVector(800, 34)
     instance.lineBg:setDimension(width, height)
-    instance.helpAnchorOffsetX, instance.helpAnchorOffsetY = instance:scalePixelValuesToScreenVector(530, -30)
+    instance.helpAnchorOffsetX, instance.helpAnchorOffsetY = instance:scalePixelValuesToScreenVector(810, -34)
 
-    local partWidth = instance:scalePixelToScreenWidth(6)
+    local partWidth = instance:scalePixelToScreenWidth(7)
     instance.lineBgLeft:setDimension(partWidth, height)
     instance.lineBgScale:setDimension(0, height)
     instance.lineBgRight:setDimension(partWidth, height)
 
-    local comboWidth, comboHeight = instance:scalePixelValuesToScreenVector(520, 60)
+    local comboWidth, comboHeight = instance:scalePixelValuesToScreenVector(800, 68)
     instance.comboBg:setDimension(comboWidth, comboHeight)
 
-    instance.lineOffsetY = instance:scalePixelToScreenHeight(6)
-    instance.textSize = instance:scalePixelToScreenHeight(16)
-    instance.textOffsetX, instance.textOffsetY = instance:scalePixelValuesToScreenVector(16, 9)
-    instance.comboTextOffsetX, instance.comboTextOffsetY = instance:scalePixelValuesToScreenVector(16, 36)
-    instance.comboSeparatorOffsetX, instance.comboSeparatorOffsetY = instance:scalePixelValuesToScreenVector(0, 30)
-    instance.comboIconWidth, instance.comboIconHeight = instance:scalePixelValuesToScreenVector(28, 28)
+    instance.lineOffsetY = instance:scalePixelToScreenHeight(7)
+    instance.textSize = instance:scalePixelToScreenHeight(18)
+    instance.textOffsetX, instance.textOffsetY = instance:scalePixelValuesToScreenVector(18, 10)
+    instance.comboTextOffsetX, instance.comboTextOffsetY = instance:scalePixelValuesToScreenVector(18, 40)
+    instance.comboSeparatorOffsetX, instance.comboSeparatorOffsetY = instance:scalePixelValuesToScreenVector(0, 34)
+    instance.comboIconWidth, instance.comboIconHeight = instance:scalePixelValuesToScreenVector(32, 32)
     instance.separatorHorizontal:setDimension(width, g_pixelSizeY)
 
-    local verticalSeparatorHeight = instance:scalePixelToScreenHeight(28)
+    local verticalSeparatorHeight = instance:scalePixelToScreenHeight(32)
     instance.separatorVertical:setDimension(g_pixelSizeX, verticalSeparatorHeight)
-    instance.keyButtonOverlay:setMinWidth(instance:scalePixelToScreenWidth(42))
-    instance.glyphButtonOverlay:setMinWidth(instance:scalePixelToScreenWidth(42))
+    instance.keyButtonOverlay:setMinWidth(instance:scalePixelToScreenWidth(47))
+    instance.glyphButtonOverlay:setMinWidth(instance:scalePixelToScreenWidth(47))
 end
 
 local function refreshHelpDimensions()
@@ -583,43 +580,75 @@ local function updateHelpInternal()
         refreshHelpDimensions()
     end
 
+    local def = nil
+    local entry = nil
+    if active then
+        def = Tuning.TARGETS[session.targetIndex]
+        local state = getSessionState(session)
+        entry = state ~= nil and def ~= nil and state.targets[def.name] or nil
+    end
+    local isScaleMode = active and def ~= nil and def.kind == "scale"
+    local isVectorMode = active and def ~= nil and def.kind ~= "scale"
+
     local detailKeys = {
         ACTIONS.DONE, ACTIONS.MODE, ACTIONS.AXIS,
-        ACTIONS.STEP, ACTIONS.DOWN, ACTIONS.UP,
+        ACTIONS.STEP, ACTIONS.UP, ACTIONS.DOWN,
         ACTIONS.SCALE_METHOD, ACTIONS.COMBINE_MEMBER
     }
     for _, key in ipairs(detailKeys) do
-        UP.InputUtil.setActionVisible(key, active)
+        local visible = active
+        if key == ACTIONS.AXIS then
+            visible = visible and isVectorMode
+        elseif key == ACTIONS.SCALE_METHOD or key == ACTIONS.COMBINE_MEMBER then
+            visible = visible and isScaleMode
+        end
+        UP.InputUtil.setActionVisible(key, visible)
     end
     UP.InputUtil.setActionVisible(ACTIONS.TOGGLE, true)
     UP.InputUtil.setActionText(ACTIONS.TOGGLE, active and "Tuning: ON" or "Tuning: OFF")
 
     local doneText = "Done: dump TUNE values"
     local modeText = "Mode: -"
-    local axisText = "Axis: -"
+    local axisText = "Axis: X"
     local stepText = Tuning.stepIndex == 2 and "Step: coarse (0.05 / 5°)" or "Step: fine (0.01 / 1°)"
-    local downText = "Down"
-    local upText = "Up"
+    local downText = "−"
+    local upText = "+"
+    local recipeText = "Recipe 1/7 ALL"
+    local prevRecipeText = "Prev Recipe: 1/7 ALL"
 
-    if active then
-        local def = Tuning.TARGETS[session.targetIndex]
-        local state = getSessionState(session)
-        local entry = state ~= nil and def ~= nil and state.targets[def.name] or nil
-        if def ~= nil and entry ~= nil then
-            if def.kind == "scale" then
-                modeText = string.format("Mode: %s = %s", def.name, formatNumber(getEntryScalar(entry)))
-                axisText = "Axis: n/a (uniform)"
-                downText = "Down: shrink (scale -)"
-                upText = "Up: grow (scale +)"
-            else
-                local axis = session.axisIndex or 1
-                local value = getEntryValue(entry)
-                local axisName = AXIS_NAMES[axis] or "X"
-                modeText = string.format("Mode: %s.%s = %s", def.name, axisName, formatNumber(value[axis]))
-                axisText = "Axis: " .. axisName
-                downText = "Down: -" .. axisName
-                upText = "Up: +" .. axisName
+    if active and def ~= nil and entry ~= nil then
+        if def.kind == "scale" then
+            modeText = string.format("Mode: %s = %s", def.name, formatNumber(getEntryScalar(entry)))
+            upText = "+ bigger"
+            downText = "− smaller"
+            local scaler = UP.CharacterScaler
+            if scaler ~= nil then
+                local recipes = scaler.RECIPES or {}
+                local count = #recipes
+                local index = scaler.recipeIndex or 1
+                if count > 0 then
+                    if index < 1 or index > count then
+                        index = 1
+                    end
+                    local recipe = recipes[index]
+                    local name = recipe ~= nil and recipe.name or "?"
+                    local base = string.format("%d/%d %s", index, count, name)
+                    local suffix = ""
+                    if scaler.lastResolveOk == false then
+                        suffix = " (no live target!)"
+                    end
+                    recipeText = "Recipe " .. base .. suffix
+                    prevRecipeText = "Prev Recipe: " .. base .. suffix
+                end
             end
+        else
+            local axis = session.axisIndex or 1
+            local value = getEntryValue(entry)
+            local axisName = AXIS_NAMES[axis] or "X"
+            modeText = string.format("Mode: %s.%s = %s", def.name, axisName, formatNumber(value[axis]))
+            axisText = "Axis: " .. axisName
+            upText = "+ " .. axisName
+            downText = "− " .. axisName
         end
     end
 
@@ -627,27 +656,10 @@ local function updateHelpInternal()
     UP.InputUtil.setActionText(ACTIONS.MODE, modeText)
     UP.InputUtil.setActionText(ACTIONS.AXIS, axisText)
     UP.InputUtil.setActionText(ACTIONS.STEP, stepText)
-    UP.InputUtil.setActionText(ACTIONS.DOWN, downText)
     UP.InputUtil.setActionText(ACTIONS.UP, upText)
-    local scaleMethod = UP.CharacterScaler ~= nil and UP.CharacterScaler.method or "?"
-    local scaleMethodText = "Scale Method: " .. tostring(scaleMethod)
-    if scaleMethod == "combined" and UP.CharacterScaler ~= nil
-        and type(UP.CharacterScaler.formatCombinedSet) == "function" then
-        scaleMethodText = string.format("Scale Method: combined (%s)",
-            UP.CharacterScaler.formatCombinedSet())
-    end
-    UP.InputUtil.setActionText(ACTIONS.SCALE_METHOD, scaleMethodText)
-
-    local combineText = "Combine set: -"
-    if UP.CharacterScaler ~= nil and type(UP.CharacterScaler.formatCombinedSet) == "function" then
-        local nextMember = "?"
-        if type(UP.CharacterScaler.getNextCombinedMember) == "function" then
-            nextMember = tostring(UP.CharacterScaler.getNextCombinedMember())
-        end
-        combineText = string.format("Combine set: %s (next: %s)",
-            UP.CharacterScaler.formatCombinedSet(), nextMember)
-    end
-    UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, combineText)
+    UP.InputUtil.setActionText(ACTIONS.DOWN, downText)
+    UP.InputUtil.setActionText(ACTIONS.SCALE_METHOD, recipeText)
+    UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, prevRecipeText)
 end
 
 ---Refresh the live Help Menu labels/visibility for the current tuning state.
@@ -1262,9 +1274,9 @@ function Tuning.onAction(actionName)
     elseif key == ACTIONS.UP then
         Tuning.nudgeSelected(1, ACTIONS.UP)
     elseif key == ACTIONS.SCALE_METHOD then
-        Tuning.cycleScaleMethod()
+        Tuning.cycleRecipe(1)
     elseif key == ACTIONS.COMBINE_MEMBER then
-        Tuning.cycleCombinedMember()
+        Tuning.cycleRecipe(-1)
     end
 end
 
@@ -1365,6 +1377,40 @@ function Tuning:consoleCommandDone()
     return Tuning:consoleCommandPrint()
 end
 
+local function formatParsedScaleSpec(parsed)
+    if parsed ~= nil and parsed.method == "combined" then
+        if UP.CharacterScaler ~= nil and type(UP.CharacterScaler.formatCombinedSet) == "function" then
+            return "combined:" .. UP.CharacterScaler.formatCombinedSet()
+        end
+        return "combined"
+    end
+    return parsed ~= nil and parsed.method or "?"
+end
+
+local function applyParsedScaleSpec(parsed)
+    local scaler = UP.CharacterScaler
+    if scaler == nil or parsed == nil then
+        return false, "CharacterScaler unavailable"
+    end
+    if parsed.method == "combined" and parsed.members ~= nil then
+        local ordered = {}
+        for _, member in ipairs(scaler.MEMBER_ORDER or {}) do
+            if parsed.members[member] then
+                table.insert(ordered, member)
+            end
+        end
+        local ok, err = scaler.setCombinedMembers(ordered)
+        if not ok then
+            return false, err
+        end
+    end
+    scaler.method = parsed.method
+    if type(scaler.syncRecipeIndex) == "function" then
+        scaler.syncRecipeIndex()
+    end
+    return true
+end
+
 function Tuning:consoleCommandScaleMethod(method)
     if g_dedicatedServer ~= nil then
         return "unavailable on dedicated server"
@@ -1373,21 +1419,18 @@ function Tuning:consoleCommandScaleMethod(method)
         return "CharacterScaler unavailable"
     end
     if method == nil or method == "" then
-        return "scale method=" .. tostring(UP.CharacterScaler.method or "combined")
+        local parsed = UP.CharacterScaler.parseMethodSpec(UP.CharacterScaler.method or "combined")
+        return "scale method=" .. formatParsedScaleSpec(parsed)
     end
-    local normalized = tostring(method):lower()
-    local valid = {}
-    local names = {}
-    local methods = UP.CharacterScaler.METHODS or {"combined", "skeleton", "components", "root", "anchor", "link"}
-    for _, candidate in ipairs(methods) do
-        valid[candidate] = true
-        table.insert(names, candidate)
+    local parsed, err = UP.CharacterScaler.parseMethodSpec(method)
+    if parsed == nil then
+        local names = {}
+        for _, candidate in ipairs(UP.CharacterScaler.METHODS or {"combined", "skeleton", "components", "root", "anchor", "link"}) do
+            table.insert(names, candidate)
+        end
+        return "usage: upScaleMethod [combined[:members]|" .. table.concat(names, "|") .. "] (" .. tostring(err) .. ")"
     end
-    if not valid[normalized] then
-        return "usage: upScaleMethod [" .. table.concat(names, "|") .. "]"
-    end
-    local result = Tuning.applyScaleMethod(normalized)
-    return result
+    return Tuning.applyScaleMethod(method)
 end
 
 ---Reset all applied character scale targets and re-apply the stored scale
@@ -1433,65 +1476,72 @@ function Tuning.recomposeScale()
     return currentScale, appliedAny
 end
 
----Switch the active characterScale method and re-apply the current stored
--- scale to the bound session (or registry fallback).
--- @param string method Validated method name
+---Switch the active characterScale method/spec and re-apply the current
+-- stored scale to the bound session (or registry fallback).
+-- @param string method Method name or combined:<members> spec
 -- @return string message
 function Tuning.applyScaleMethod(method)
-    local normalized = tostring(method):lower()
-    UP.CharacterScaler.method = normalized
+    if UP.CharacterScaler == nil then
+        return "CharacterScaler unavailable"
+    end
+    local parsed, err = UP.CharacterScaler.parseMethodSpec(method)
+    if parsed == nil then
+        return string.format("invalid scale method spec '%s': %s", tostring(method), tostring(err))
+    end
+    local ok, setErr = applyParsedScaleSpec(parsed)
+    if not ok then
+        return tostring(setErr)
+    end
     local currentScale, appliedAny = Tuning.recomposeScale()
+    local specText = formatParsedScaleSpec(parsed)
 
     if UP.log ~= nil then
         UP.log(string.format("TUNE scale method switched to %s (current scale %s)",
-            normalized, formatNumber(currentScale)))
+            specText, formatNumber(currentScale)))
     end
     Tuning.updateHelp()
     local result = string.format("scale method=%s (current scale %s)",
-        normalized, formatNumber(currentScale))
+        specText, formatNumber(currentScale))
     if not appliedAny then
         result = result .. " (no loaded character model to reapply)"
     end
     return result
 end
 
----Cycle the characterScale method via hotkey (Ctrl+F6).
+---Cycle the named characterScale recipe via hotkey (Ctrl+F6 next / Ctrl+F4
+-- previous) and atomically reset + re-compose the stored scale.
+-- @param integer|nil direction 1 = next (default), -1 = previous
 -- @return boolean ok, string message
-function Tuning.cycleScaleMethod()
+function Tuning.cycleRecipe(direction)
     if g_dedicatedServer ~= nil then
         return false, "unavailable on dedicated server"
     end
-    if UP.CharacterScaler == nil then
-        return false, "CharacterScaler unavailable"
+    local scaler = UP.CharacterScaler
+    if scaler == nil or type(scaler.cycleRecipe) ~= "function" then
+        return false, "CharacterScaler recipes unavailable"
     end
-    local method = UP.CharacterScaler.cycleMethod()
-    local message = Tuning.applyScaleMethod(method)
-    return true, message
-end
-
----Toggle the next combined-member via hotkey (Ctrl+F4) and atomically
--- re-compose the current scale when combined is the active method.
--- @return boolean ok, string message
-function Tuning.cycleCombinedMember()
-    if g_dedicatedServer ~= nil then
-        return false, "unavailable on dedicated server"
+    local index, name, spec, err = scaler.cycleRecipe(direction)
+    if index == nil then
+        local message = tostring(err or "no recipe")
+        if UP.warn ~= nil then
+            UP.warn("TUNE recipe cycle failed: " .. message)
+        end
+        return false, message
     end
-    if UP.CharacterScaler == nil or type(UP.CharacterScaler.cycleCombinedMember) ~= "function" then
-        return false, "CharacterScaler combined membership unavailable"
-    end
-    local toggled, memberNames = UP.CharacterScaler.cycleCombinedMember()
-    local setText = UP.CharacterScaler.formatCombinedSet()
+    local currentScale, appliedAny = Tuning.recomposeScale()
+    local total = #(scaler.RECIPES or {})
+    local message = string.format("TUNE recipe: %d/%d %s (%s) (current scale %s)",
+        index, total, name, spec, formatNumber(currentScale))
     if UP.log ~= nil then
-        UP.log("TUNE combined set = " .. setText)
-    end
-    local currentScale = 1.0
-    if UP.CharacterScaler.method == "combined" then
-        currentScale = Tuning.recomposeScale()
+        UP.log(message)
     end
     Tuning.updateHelp()
-    local message = string.format("combined set = %s (toggled %s, current scale %s)",
-        setText, tostring(toggled), formatNumber(currentScale))
-    return true, message
+    local result = string.format("recipe %d/%d %s (%s) (current scale %s)",
+        index, total, name, spec, formatNumber(currentScale))
+    if not appliedAny then
+        result = result .. " (no loaded character model to reapply)"
+    end
+    return true, result
 end
 
 ---Console command upScaleCombine callback: set exact combined membership.
@@ -1526,6 +1576,9 @@ function Tuning:consoleCommandScaleCombine(...)
     local ok, err = UP.CharacterScaler.setCombinedMembers(memberList)
     if not ok then
         return tostring(err) .. "; " .. usage
+    end
+    if type(UP.CharacterScaler.syncRecipeIndex) == "function" then
+        UP.CharacterScaler.syncRecipeIndex()
     end
 
     local setText = UP.CharacterScaler.formatCombinedSet()
@@ -1626,11 +1679,14 @@ if g_dedicatedServer == nil then
         Tuning.playerTarget = UP.InputUtil.createTarget(playerContext, Tuning.onAction)
         Tuning.vehicleTarget = UP.InputUtil.createTarget(vehicleContext, Tuning.onAction)
 
-        local function addAction(actionKey, text, visible)
+        local downPriority = GS_PRIO_LOW or 0
+        local upPriority = GS_PRIO_NORMAL or (downPriority + 1)
+
+        local function addAction(actionKey, text, visible, priority)
             local options = {
                 text = text,
                 logLabel = "tuning action registered: ",
-                priority = GS_PRIO_LOW,
+                priority = priority or GS_PRIO_LOW,
                 visible = visible == true
             }
             UP.InputUtil.addAction(playerContext, Tuning.playerTarget, actionKey, options)
@@ -1640,12 +1696,12 @@ if g_dedicatedServer == nil then
         addAction(ACTIONS.TOGGLE, "Tuning: OFF", true)
         addAction(ACTIONS.DONE, "Done: dump TUNE values", false)
         addAction(ACTIONS.MODE, "Mode: -", false)
-        addAction(ACTIONS.AXIS, "Axis: -", false)
+        addAction(ACTIONS.AXIS, "Axis: X", false)
         addAction(ACTIONS.STEP, "Step: fine (0.01 / 1°)", false)
-        addAction(ACTIONS.DOWN, "Down", false)
-        addAction(ACTIONS.UP, "Up", false)
-        addAction(ACTIONS.SCALE_METHOD, "Scale Method: combined (skeleton+components)", false)
-        addAction(ACTIONS.COMBINE_MEMBER, "Combine set: skeleton+components (next: root)", false)
+        addAction(ACTIONS.UP, "+ bigger", false, upPriority)
+        addAction(ACTIONS.DOWN, "− smaller", false, downPriority)
+        addAction(ACTIONS.SCALE_METHOD, "Recipe 1/7 ALL", false)
+        addAction(ACTIONS.COMBINE_MEMBER, "Prev Recipe: 1/7 ALL", false)
 
         Tuning.updateHelp()
     elseif UP.warn ~= nil then

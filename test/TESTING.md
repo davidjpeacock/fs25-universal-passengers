@@ -80,39 +80,44 @@ controls and labels are readable, then restored when tuning stops.
 | Keys | Action |
 |---|---|
 | **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
-| **Ctrl+F5** | Dump the preview character node tree to log (`DEBUG CHAR`; depth 10) |
-| **Ctrl+F6** | Cycle `characterScale` method: combined → skeleton → components → root → anchor → link |
-| **Ctrl+F4** | Toggle the next `combined` member (set label shows members + next) |
+| **Ctrl+F5** | Dump the preview character node tree to log (`DEBUG CHAR`; depth 10; row visible only while preview is active) |
+| **Ctrl+F6** | Next `characterScale` recipe: ALL → SKEL+COMP → SKELETON → COMPONENTS → ROOT → ANCHOR → LINK |
+| **Ctrl+F4** | Previous `characterScale` recipe (wraps both ways) |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
 | **Ctrl+F10** | Cycle mode/target |
 | **Ctrl+F11** | Cycle axis X / Y / Z |
 | **Ctrl+F12** | Toggle fine / coarse step |
-| **Ctrl+F2** | Up / plus current mode + axis |
-| **Ctrl+F3** | Down / minus current mode + axis |
+| **Ctrl+F2** | `+ bigger` / `+ <axis>` (grow value) |
+| **Ctrl+F3** | `− smaller` / `− <axis>` (shrink value) |
 
 Steps: translation `0.01 m` fine / `0.05 m` coarse; rotation `1°` fine / `5°`
 coarse; character scale `0.01` fine / `0.05` coarse. Modes cycle through
 `rootOffset`, `characterRotation`, `cameraOffset`, `cameraRotation`, then
 `ikLeftArm`, `ikRightArm`, `ikLeftFoot`, `ikRightFoot` offset and rotation
-attributes, then `characterScale`. `characterScale` method defaults to
-`combined` and cycles via **Ctrl+F6** (`combined` → `skeleton` → `components` →
-`root` → `anchor` → `link`; `link` is an experimental standalone diagnostic).
+attributes, then `characterScale`. `characterScale` uses a fixed recipe cycle
+(**Ctrl+F6** next / **Ctrl+F4** previous, wrapping): `ALL`
+(`combined:skeleton+components+root+anchor`; default) → `SKEL+COMP`
+(`combined:skeleton+components`) → `SKELETON` → `COMPONENTS` → `ROOT` →
+`ANCHOR` → `LINK` (standalone diagnostic). Every recipe change atomically
+resets applied targets and re-composes the stored scale so the visible state
+always equals the current recipe × current value; empty sets are unreachable
+from hotkeys (custom sets remain console-only via `upScaleCombine`). The Help
+Menu shows `Recipe <i>/<n> <NAME>` only in `characterScale` mode, with
+` (no live target!)` appended if the last resolve was empty; the previous-recipe
+row points at the same live recipe. The `Axis` row appears only for vector
+modes; the `+ bigger` / `+ <axis>` row is listed above `− smaller` / `− <axis>`.
 Corrected rationale: mesh/style-node scale is bypassed for skinned geometry
-(0.2.5.0 moved only rigid hats); skeleton-only scale also moves only rigid
+(0.2.5.0 moved only rigid hats); skeleton-only scale moves only rigid
 bone-attached parts such as hat/hair while the skinned body/clothing stays
 frozen (0.2.6.0); `components` scales the player i3d component root nodes
-(isolating the set that moved the skinned body in 0.2.4.0). Since no single
-method is acceptable, `combined` applies several methods' targets
-simultaneously at one consistent scale value (initial set
-`skeleton+components`). **Ctrl+F4** toggles the next member (toggle-then-advance
-over `skeleton` → `components` → `root` → `anchor`); every membership or method
-change atomically resets all applied targets and re-composes the new full set,
-so the visible state always equals `current set × current value`. The Help Menu
-labels show `Scale Method: combined (<members>)` and
-`Combine set: <members> (next: <member>)`. Membership edits still work while a
-single method is active and take effect when you cycle back to `combined`. IK
-target offsets scale proportionally.
+(isolating the set that moved the skinned body in 0.2.4.0); `combined` applies
+several methods' targets simultaneously at one consistent scale value. Because
+the engine composes skinned geometry through scaled containers/bones/components,
+the *visible* direction may appear inverted on some recipes (the character can
+look smaller while the value grows) even though key wiring and labels are
+consistent (`Ctrl+F2` = + grow, `Ctrl+F3` = − shrink); judge by eye per recipe.
+IK target offsets scale proportionally.
 
 ## Console commands (developer console)
 
@@ -138,7 +143,7 @@ console.
 | `upTuneDone` | Alias for `upTunePrint` |
 | `upTuneInspect [on\|off\|toggle] [x y z]` | Toggle deterministic inspect camera, optional vehicle-local seat offset |
 | `upDebugDumpCharacter` | Dump the preview character node tree (name, translation, scale, visibility; depth 10) to log |
-| `upScaleMethod [combined\|skeleton\|components\|root\|anchor\|link]` | Dev-only diagnostic: switch the characterScale target method (never persisted, not a config attribute) |
+| `upScaleMethod [combined[:members]\|skeleton\|components\|root\|anchor\|link]` | Dev-only diagnostic: switch the characterScale target method/spec (never persisted, not a config attribute) |
 | `upScaleCombine [skeleton\|components\|root\|anchor]...` | Dev-only diagnostic: set the exact combined membership (no args prints current set + usage) |
 | `upTestRun` | Run self-test over configured vehicles in the mission |
 
@@ -157,7 +162,7 @@ scalar syntax (`characterScale`), `characterScaleMethod` method/member names,
 `attach` values, redundant vanilla-passenger entries, duplicate filenames, and
 missing `input_<action>` l10n entries. It prints one `[OK]`/`[FAIL]` line per
 check and exits nonzero on any failure; a `characterScale` without
-`characterScaleMethod` prints a `[WARN]` (inherits module default `combined`).
+`characterScaleMethod` prints a `[WARN]` (inherits module default recipe `ALL`).
 
 ## Self-test (`upTestRun`)
 
@@ -189,23 +194,29 @@ give a vehicle-local offset from the seat anchor; default is
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.8.0` and
+- **Old build loaded:** check `log.txt` for `Version: 0.2.9.0` and
   `tuning action registered: UP_TUNE_MODE`. If you see an older version, you
   copied the stale zip; run `./package.sh` and relaunch.
 - **Character scaling:** `TUNE scale <value> (method=<method>) applied to node
-  '<name>'` in the log shows which node(s) were actually scaled (default method
-  `combined`; use **Ctrl+F6** to cycle methods, **Ctrl+F4** to toggle combined
-  membership, or `upScaleCombine` in the console). `TUNE DONE` includes
+  '<name>'` in the log shows which node(s) were actually scaled (default recipe
+  `ALL`; use **Ctrl+F6** next recipe / **Ctrl+F4** previous recipe, or
+  `upScaleMethod` / `upScaleCombine` in the console). `TUNE DONE` includes
   `scaleMethod="combined:<members>"` (or the single method name), and the
   optional `characterScaleMethod` config attribute reproduces it on cold load.
-  If a scale change looks wrong, check that line and the `TUNE key UP_TUNE_...`
+  If a recipe looks wrong, check that line and the `TUNE key UP_TUNE_...`
   direction log; **Ctrl+F5** / `upDebugDumpCharacter` dumps the node
-  hierarchy/scale ground truth.
+  hierarchy/scale ground truth. Remember the visible effect can invert per
+  recipe (judge by eye).
+- **`Recipe i/n NAME (no live target!)`:** the active recipe resolved zero live
+  targets on the last apply (for example a custom console-only set with no
+  matching nodes); `+`/`−` presses have nothing to scale. Cycle to a built-in
+  recipe (**Ctrl+F6** / **Ctrl+F4**) or fix membership with `upScaleCombine`.
 - **Combined ancestry warning:** `TUNE combined ancestry warning: '<A>' is an
   ancestor of '<B>' (possible double-scale — judge visually)` means two
   selected combined targets are in the same parent/child chain (for example
   `anchor` is an ancestor of the model `root`, or the skeleton `root` shares its
-  name with a component `root`). It is logged for visibility only and never
+  name with a component `root`). It is logged once per recipe change
+  (deduplicated by method + sorted node names), never on every nudge, and never
   blocks the combination — judge the result by eye; the warning just flags a
   possible double-scale.
 - **Only one direction appears to move:** watch the Help Menu numeric value and

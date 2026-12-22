@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.8.0</version>
+    <version>0.2.9.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.9.0
+- Replaced the two-key characterScale method/membership controls with one named-recipe cycle: Ctrl+F6 next recipe, Ctrl+F4 previous recipe over ALL (combined all four members; new default) -> SKEL+COMP -> SKELETON -> COMPONENTS -> ROOT -> ANCHOR -> LINK; empty sets are unreachable from hotkeys and custom sets remain console-only via upScaleCombine. Widened and enlarged the tuning Help Menu for readability (800 px lines, larger text) with mode-gated rows: Recipe i/n NAME only in characterScale mode (with a no-live-target warning when applicable), Axis only for vector modes, the + bigger / + axis row listed above - smaller / - axis, and the character dump row visible only while the preview character is active. Combined ancestry warnings now log once per recipe change instead of on every nudge.
+
 v0.2.8.0
 - Added the combined characterScale method (new default) with runtime mix-and-match membership: one consistent scale value applies to all selected members simultaneously (initial set skeleton+components), and every membership/method change atomically resets and re-composes so no stale scaling remains. Ctrl+F4 toggles the next combined member (toggle-then-advance; Help Menu labels show the live set and next member); Ctrl+F6 now cycles combined -> skeleton -> components -> root -> anchor -> link. Added upScaleCombine console command to set the exact member set, and TUNE DONE now includes scaleMethod="combined:..." (or the single method name). Added optional characterScaleMethod config attribute and offline validator checks/warnings.
 

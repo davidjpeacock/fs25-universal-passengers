@@ -1,9 +1,9 @@
 --[[
     FS25 Universal Passengers
     CharacterScaler: applies uniform characterScale to the character using a
-    selectable target method (default "combined"; dev-only diagnostics).
+    selectable target recipe/method (default recipe 1 = ALL).
 
-    Evidence summary (plan sections 10.11-10.14):
+    Evidence summary (plan sections 10.11-10.15):
       - mesh/style container scale is bypassed for skinned geometry
         (v0.2.5.0 moved only the rigid hat)
       - skeleton-only scale moves only rigid bone-attached parts such as
@@ -12,12 +12,20 @@
         (v0.2.7.0; the set that moved skinned geometry in v0.2.4.0)
       - no single method scales the whole character acceptably, so the
         "combined" method applies several methods' targets simultaneously at
-        one consistent scale value with runtime mix-and-match membership.
+        one consistent scale value.
+
+    Recipes (Ctrl+F6 next / Ctrl+F4 previous, wrapping both ways):
+      1 ALL        -> combined:skeleton+components+root+anchor (default)
+      2 SKEL+COMP  -> combined:skeleton+components
+      3 SKELETON   -> skeleton
+      4 COMPONENTS -> components
+      5 ROOT       -> root
+      6 ANCHOR     -> anchor
+      7 LINK       -> link
 
     Methods:
       "combined"   -> deduplicated union of the selected combined members'
-                      resolved target nodes (default membership:
-                      skeleton + components)
+                      resolved target nodes
       "skeleton"   -> playerModel.skeleton
       "components" -> every live playerModel.components[i].node
       "root"       -> playerModel.rootNode
@@ -25,13 +33,13 @@
       "link"       -> parent of playerModel.skeleton (characterLinkNode), with
                       local translation scaled so geometry pivots around the
                       model/rig origin instead of characterLinkNode's offset
-                      (experimental standalone method, not a combined member)
+                      (experimental standalone diagnostic)
 
-    Combined membership is toggled at runtime (Ctrl+F4 / upScaleCombine) and
-    always re-composes atomically: all previously applied targets are reset to
-    base scale before the stored scale is applied to the new full set.
-    METHOD order is the hotkey cycle order (Ctrl+F6 / upScaleMethod). The
-    method/membership are dev-only diagnostics and are never persisted.
+    Every recipe/membership change atomically re-composes: all previously
+    applied targets are reset to base scale before the stored scale is applied
+    to the new full set. Custom combined sets remain console-only via
+    upScaleCombine. Recipe/membership choices are dev-only diagnostics and are
+    never persisted (config characterScaleMethod reproduces them on cold load).
 ]]
 
 UP = UP or {}
@@ -41,10 +49,22 @@ local CharacterScaler = UP.CharacterScaler
 
 CharacterScaler.METHODS = {"combined", "skeleton", "components", "root", "anchor", "link"}
 CharacterScaler.MEMBER_ORDER = {"skeleton", "components", "root", "anchor"}
+CharacterScaler.RECIPES = {
+    {name = "ALL", spec = "combined:skeleton+components+root+anchor"},
+    {name = "SKEL+COMP", spec = "combined:skeleton+components"},
+    {name = "SKELETON", spec = "skeleton"},
+    {name = "COMPONENTS", spec = "components"},
+    {name = "ROOT", spec = "root"},
+    {name = "ANCHOR", spec = "anchor"},
+    {name = "LINK", spec = "link"}
+}
+CharacterScaler.recipeIndex = 1
 CharacterScaler.method = "combined"
-CharacterScaler.combinedMembers = {skeleton = true, components = true, root = false, anchor = false}
-CharacterScaler.combinedMemberCursor = 3 -- initial set skeleton+components -> next is root
+CharacterScaler.combinedMembers = {skeleton = true, components = true, root = true, anchor = true}
+CharacterScaler.combinedMemberCursor = 1
 CharacterScaler.modelStates = setmetatable({}, {__mode = "k"})
+CharacterScaler.lastResolveOk = true
+CharacterScaler.lastAncestryWarnKey = nil
 
 local function isLiveNode(node)
     return node ~= nil and node ~= 0 and entityExists(node)
@@ -188,6 +208,16 @@ local function logCombinedAncestry(nodes)
     if UP.log == nil or nodes == nil or #nodes < 2 then
         return
     end
+    local sortedNames = {}
+    for _, node in ipairs(nodes) do
+        sortedNames[#sortedNames + 1] = getNodeName(node)
+    end
+    table.sort(sortedNames)
+    local warnKey = tostring(CharacterScaler.method or "?") .. "|" .. table.concat(sortedNames, "|")
+    if CharacterScaler.lastAncestryWarnKey == warnKey then
+        return
+    end
+    CharacterScaler.lastAncestryWarnKey = warnKey
     for i = 1, #nodes - 1 do
         for j = i + 1, #nodes do
             local a, b = nodes[i], nodes[j]
@@ -244,6 +274,9 @@ function CharacterScaler.setCombinedMembers(list)
     if type(list) ~= "table" then
         return false, "combined member list must be a table"
     end
+    if #list == 0 then
+        return false, "combined member list must not be empty"
+    end
     local valid = {}
     local order = CharacterScaler.MEMBER_ORDER or {}
     for _, member in ipairs(order) do
@@ -274,6 +307,9 @@ function CharacterScaler.setCombinedMembers(list)
         end
     end
     CharacterScaler.combinedMemberCursor = cursor
+    if CharacterScaler.method == "combined" and type(CharacterScaler.syncRecipeIndex) == "function" then
+        CharacterScaler.syncRecipeIndex()
+    end
     return true
 end
 
@@ -353,6 +389,124 @@ function CharacterScaler.parseMethodSpec(spec)
     return {method = method}
 end
 
+local function orderedMemberList(memberSet)
+    local list = {}
+    for _, member in ipairs(CharacterScaler.MEMBER_ORDER or {}) do
+        if memberSet ~= nil and memberSet[member] then
+            table.insert(list, member)
+        end
+    end
+    return list
+end
+
+---Check whether the active combined membership matches a parsed member set.
+-- @param table memberSet
+-- @return boolean
+function CharacterScaler.membersMatch(memberSet)
+    if type(memberSet) ~= "table" then
+        return false
+    end
+    for _, member in ipairs(CharacterScaler.MEMBER_ORDER or {}) do
+        if (CharacterScaler.combinedMembers[member] == true) ~= (memberSet[member] == true) then
+            return false
+        end
+    end
+    return true
+end
+
+---Find a recipe by 1-based index or case-insensitive name.
+-- @param number|string indexOrName
+-- @return integer|nil index, table|nil recipe
+function CharacterScaler.findRecipe(indexOrName)
+    local recipes = CharacterScaler.RECIPES or {}
+    if type(indexOrName) == "number" then
+        local index = math.floor(indexOrName)
+        if index >= 1 and index <= #recipes then
+            return index, recipes[index]
+        end
+        return nil, nil
+    end
+    if type(indexOrName) == "string" then
+        local wanted = indexOrName:gsub("^%s+", ""):gsub("%s+$", ""):upper()
+        for i, recipe in ipairs(recipes) do
+            if recipe.name:upper() == wanted then
+                return i, recipe
+            end
+        end
+    end
+    return nil, nil
+end
+
+---Apply a named/indexed recipe: set method (and combined membership).
+-- @param number|string indexOrName
+-- @return string|nil name, string|nil spec, string|nil error
+function CharacterScaler.applyRecipe(indexOrName)
+    local index, recipe = CharacterScaler.findRecipe(indexOrName)
+    if recipe == nil then
+        return nil, nil, "unknown recipe '" .. tostring(indexOrName) .. "'"
+    end
+    local parsed, err = CharacterScaler.parseMethodSpec(recipe.spec)
+    if parsed == nil then
+        return nil, nil, err
+    end
+    if parsed.method == "combined" then
+        local ok, setErr = CharacterScaler.setCombinedMembers(orderedMemberList(parsed.members or {}))
+        if not ok then
+            return nil, nil, setErr
+        end
+    end
+    CharacterScaler.method = parsed.method
+    CharacterScaler.recipeIndex = index
+    return recipe.name, recipe.spec
+end
+
+---Point recipeIndex at the recipe matching the current method/membership,
+-- if any (leaves it unchanged for custom console-only sets).
+-- @return integer|nil index
+function CharacterScaler.syncRecipeIndex()
+    local method = CharacterScaler.method
+    for i, recipe in ipairs(CharacterScaler.RECIPES or {}) do
+        local parsed = CharacterScaler.parseMethodSpec(recipe.spec)
+        if parsed ~= nil and parsed.method == method then
+            if method ~= "combined" then
+                CharacterScaler.recipeIndex = i
+                return i
+            elseif parsed.members ~= nil and CharacterScaler.membersMatch(parsed.members) then
+                CharacterScaler.recipeIndex = i
+                return i
+            end
+        end
+    end
+    return nil
+end
+
+---Cycle to the next/previous recipe (wraps both ways) and apply it.
+-- @param integer|nil direction 1 = next (default), -1 = previous
+-- @return integer|nil index, string|nil name, string|nil spec, string|nil error
+function CharacterScaler.cycleRecipe(direction)
+    local recipes = CharacterScaler.RECIPES or {}
+    local count = #recipes
+    if count == 0 then
+        return nil, nil, nil, "no recipes defined"
+    end
+    local step = tonumber(direction) or 1
+    if step < 0 then
+        step = -1
+    else
+        step = 1
+    end
+    local index = CharacterScaler.recipeIndex or 1
+    if index < 1 or index > count then
+        index = 1
+    end
+    index = ((index - 1 + step) % count) + 1
+    local name, spec, err = CharacterScaler.applyRecipe(index)
+    if name == nil then
+        return nil, nil, nil, err
+    end
+    return index, name, spec
+end
+
 ---Resolve the scale target node list for the active method.
 -- @param table playerModel
 -- @param table|nil context {anchorNode = rig character anchor}
@@ -384,6 +538,7 @@ function CharacterScaler.applyScale(playerModel, scale, context, methodSpec)
     elseif type(methodSpec) == "string" then
         local parsed, err = CharacterScaler.parseMethodSpec(methodSpec)
         if parsed == nil then
+            CharacterScaler.lastResolveOk = false
             if UP.warn ~= nil then
                 UP.warn("characterScale: invalid method spec '" .. tostring(methodSpec) .. "': " .. tostring(err))
             end
@@ -401,11 +556,13 @@ function CharacterScaler.applyScale(playerModel, scale, context, methodSpec)
         end
     end
     if #nodes == 0 then
+        CharacterScaler.lastResolveOk = false
         if UP.warn ~= nil then
             UP.warn(string.format("characterScale: target node missing for method '%s'", tostring(method)))
         end
         return false, nil
     end
+    CharacterScaler.lastResolveOk = true
 
     if method == "combined" then
         logCombinedAncestry(nodes)
