@@ -2,5 +2,12 @@
 <l10n>
     <texts>
         <text name="input_UP_TOGGLE_DEBUG_SEATS" text="Toggle Passenger Seat Debug"/>
+        <text name="input_UP_TUNE_TOGGLE" text="Toggle Seat Tuning"/>
+        <text name="input_UP_TUNE_DONE" text="Done - Dump Seat Tuning Values"/>
+        <text name="input_UP_TUNE_MODE" text="Seat Tuning: Next Mode"/>
+        <text name="input_UP_TUNE_AXIS" text="Seat Tuning: Next Axis"/>
+        <text name="input_UP_TUNE_STEP" text="Seat Tuning: Fine/Coarse Step"/>
+        <text name="input_UP_TUNE_DOWN" text="Seat Tuning: Down / Minus"/>
+        <text name="input_UP_TUNE_UP" text="Seat Tuning: Up / Plus"/>
     </texts>
 </l10n>

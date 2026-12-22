@@ -7,8 +7,9 @@ singleplayer.
 ## Status
 
 Phase 1: Valtra T-Series and S-Series runtime seat injection (rig, IK targets,
-indoor camera, exit point) plus singleplayer unlock. Debug seat preview key binding
-is registered.
+indoor camera, exit point) plus singleplayer unlock. Pre-Phase 2 harness
+included: live seat tuning hotkeys/console commands, per-chain IK config
+overrides, offline config validator, self-test sweep, and inspect camera.
 
 ## Build / install
 
@@ -25,9 +26,80 @@ zip -r "/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steam
 
 ## Debug seat preview
 
-Press **Left Ctrl + F7** in-game (on foot or in a vehicle) to toggle the same
-passenger-seat preview character used by the vanilla console command
+Press **Left Ctrl + F7** in-game (on foot or in a vehicle) to toggle
+the same passenger-seat preview character used by the vanilla console command
 `EnterablePassenger.consoleCommandDebugPassengerSeat`.
+
+## Live seat tuning (local-only cosmetics)
+
+Tuning changes only the running vehicle's seat rig in memory; nothing is
+persisted or synced. The shipped `config/vehicles.xml` remains the deterministic
+source. The debug preview and tuning controls appear in the vanilla Help Menu
+when **Show Help Menu** is enabled in game settings.
+
+### How to tune a seat
+
+1. Walk or drive to the configured vehicle and press **Ctrl+F7** to show
+   the preview character.
+2. Press **Ctrl+F8** to start tuning. The Help Menu shows `Tuning: ON` and
+   the current mode/axis/value.
+3. Press **Ctrl+F10** to cycle the mode (what is being adjusted:
+   `rootOffset`, `characterRotation`, `cameraOffset`, `cameraRotation`, each IK
+   arm/foot offset and rotation, or `characterScale`).
+4. For 3-axis modes, press **Ctrl+F11** to cycle the axis X → Y → Z.
+5. Press **Ctrl+F2** (Down / minus) or **Ctrl+F3** (Up / plus) to
+   adjust the selected value. For `characterScale`, Down shrinks and Up grows the
+   character uniformly.
+6. Press **Ctrl+F12** to switch between fine steps (`0.01 m` / `1°` /
+   `0.01` scale) and coarse steps (`0.05 m` / `5°` / `0.05` scale).
+7. When it looks right, press **Ctrl+F9** (**Done**). This writes
+   `[UniversalPassengers] TUNE DONE ...` line(s) to `log.txt` for the agent to
+   transcribe into `config/vehicles.xml`. No save/quit is needed.
+
+The Help Menu labels update live: they show the current mode and numeric value,
+the selected axis, the current step, and whether Down/Up are moving `-X/+X` or
+shrinking/growing the character. While tuning is active the Help Menu is
+temporarily widened and enlarged so the labels and keys are easy to read, then
+restored to normal when tuning stops.
+
+`characterScale` scales the whole character hierarchy — skeleton, body mesh,
+limbs, clothing, and hats — by scaling the HumanModel asset roots directly, and
+reapplies the scale when a character model/style loads. IK hand/foot target
+offsets scale by the same factor so limbs stay proportional. Use `Down`
+(`Ctrl+F2`) to shrink (scale −) and `Up` (`Ctrl+F3`) to grow (scale +).
+
+### Tuning keys
+
+| Keys | Action |
+|---|---|
+| **Ctrl+F7** | Toggle debug preview character(s) |
+| **Ctrl+F8** | Toggle tuning mode on/off |
+| **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
+| **Ctrl+F10** | Cycle mode/target |
+| **Ctrl+F11** | Cycle axis X / Y / Z |
+| **Ctrl+F12** | Toggle fine / coarse step |
+| **Ctrl+F2** | Down / minus current mode + axis |
+| **Ctrl+F3** | Up / plus current mode + axis |
+
+Console commands (developer console): `upTuneStart [seat]`, `upTuneTarget <mode>`,
+`upTuneSet <mode> <x> <y> <z>` (or `upTuneSet characterScale <value>`),
+`upTuneNudge <mode> <dx> <dy> <dz>` (or `upTuneNudge characterScale <delta>`),
+`upTunePrint`, `upTuneDone`, `upTuneInspect [on|off|toggle] [x y z]`, and
+`upTestRun` (fleet self-test).
+
+Config `<seat>` supports optional per-chain IK overrides (`ikLeftArmOffset`,
+`ikLeftArmRotation`, `ikRightArmOffset`, `ikRightArmRotation`,
+`ikLeftFootOffset`, `ikLeftFootRotation`, `ikRightFootOffset`,
+`ikRightFootRotation`) and `characterScale` (default `1.0`).
+
+Validate config offline (no game launch):
+
+```sh
+python3 tools/validate_config.py
+```
+
+See [test/TESTING.md](test/TESTING.md) for the test-save recipe and primary
+Phase 2 tuning loop.
 
 ## Prompts
 
@@ -44,7 +116,7 @@ are not visible, enable **Show Help Menu** in the game settings.
 ### Singleplayer
 1. Load a save with a Valtra T-Series or S-Series.
 2. Enter the tractor.
-3. Press Ctrl + F7 — a second person should appear in the instructor seat.
+3. Press Ctrl+F7 — a second person should appear in the instructor seat.
 4. Press Ctrl + G to switch to the passenger seat.
 5. Press C — you should switch to the passenger cab camera.
 

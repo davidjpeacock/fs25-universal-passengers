@@ -59,6 +59,13 @@ local function getBool(handle, key, attribute, default)
     return value == "true" or value == "1"
 end
 
+local IK_ATTRIBUTES = {
+    "ikLeftArm",
+    "ikRightArm",
+    "ikLeftFoot",
+    "ikRightFoot"
+}
+
 ---Parse a <seat> element.
 -- @param integer handle XML handle
 -- @param string key XML path to the seat element
@@ -82,6 +89,26 @@ local function parseSeat(handle, key, vehicleEntry)
 
     seat.exitPointMapping = getString(handle, key, "exitPointMapping") or "exitPoint"
     seat.exitOffset = parseVector(getString(handle, key, "exitOffset"), {0, 0, 0})
+
+    local characterScaleValue = getString(handle, key, "characterScale")
+    if characterScaleValue ~= nil then
+        seat.characterScale = tonumber(characterScaleValue) or 1.0
+    else
+        seat.characterScale = 1.0
+    end
+
+    -- Optional flat per-chain IK overrides; absent attributes stay nil so
+    -- RigBuilder falls back to the selected ikSet template.
+    for _, attr in ipairs(IK_ATTRIBUTES) do
+        local offsetValue = getString(handle, key, attr .. "Offset")
+        if offsetValue ~= nil then
+            seat[attr .. "Offset"] = parseVector(offsetValue, {0, 0, 0})
+        end
+        local rotationValue = getString(handle, key, attr .. "Rotation")
+        if rotationValue ~= nil then
+            seat[attr .. "Rotation"] = parseVector(rotationValue, {0, 0, 0})
+        end
+    end
 
     seat.vehicleEntry = vehicleEntry
 

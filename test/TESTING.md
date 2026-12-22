@@ -1,0 +1,178 @@
+# Testing & live seat-tuning workflow
+
+This is the low-cost verification workflow for Phase 2+ seat fitting. The goal is
+one user-driven live tuning session per vehicle (or batch), followed by one
+cold-load verification launch. Config authoring errors are caught offline with
+zero game launches.
+
+## Environment
+
+| Item | Path |
+|---|---|
+| Game install | `/games/SteamLibrary/steamapps/common/Farming Simulator 25/` |
+| Profile / savegames | `/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steamuser/Documents/My Games/FarmingSimulator2025/` |
+| Game log | `.../FarmingSimulator2025/log.txt` |
+| Mod zip (`package.sh` target) | `.../FarmingSimulator2025/mods/FS25_UniversalPassengers.zip` |
+
+Launch command used in Phase 1:
+
+```sh
+steam -applaunch 2300320 autoStartSavegameId <slot>
+```
+
+The startup intro video and main menu can require input/click-through before the
+save loads; the game window may appear on a different i3 window/workspace.
+
+## Dedicated test save recipe
+
+1. Pick a small save slot with an open field (e.g. a copy of `savegame2` as a
+   dedicated test slot, not the active play save).
+2. Back up both the test save directory and `gameSettings.xml` before editing.
+3. Place the configured test vehicles in an open field at known coordinates,
+   away from sheds/farm clutter (AI GOTO pathfinding fails in cluttered yards).
+4. Make sure there is a known-good open-field AI GOTO target so SP passenger
+   testing with a hired worker is repeatable.
+5. Restore the save and `gameSettings.xml` from the backups after testing.
+   (`Show Help Menu` must be enabled in `gameSettings.xml` to see the Help Menu
+   and the vanilla passenger prompt.)
+
+## Primary Phase 2 tuning loop
+
+1. Package and drop the mod into `mods/`, launch the test save.
+2. Walk or drive to the configured vehicle and press **Ctrl+F7** to enable
+   the preview character (or enable it before entering; `onEnterVehicle` also
+   poses characters when preview is active).
+3. Press **Ctrl+F8** to start tuning. The Help Menu shows `Tuning: ON`,
+   the current mode, axis, and numeric value.
+4. Press **Ctrl+F10** to cycle the mode (what you are adjusting), and
+   **Ctrl+F11** to cycle the axis X → Y → Z for 3-axis modes.
+5. Use **Ctrl+F2** (Down / minus) and **Ctrl+F3** (Up / plus) to
+   adjust the selected value. For `characterScale`, Down shrinks the character
+   and Up enlarges it. Both directions are logged (`TUNE nudge ...`) and the
+   Help Menu value updates immediately.
+6. Press **Ctrl+F12** to switch between fine and coarse steps.
+7. When it looks right, press **Ctrl+F9** (**Done**). This logs one
+   `[UniversalPassengers] TUNE DONE <file> seat N: ...` line per seat.
+8. Grep only the `TUNE DONE` line(s), transcribe the attributes into
+   `config/vehicles.xml`, and validate offline:
+
+   ```sh
+   python3 tools/validate_config.py
+   ```
+
+9. Package once (`./package.sh`), relaunch once, and run `upTestRun` to verify
+   the cold-loaded fleet. No further tweaks should be needed for that batch.
+
+Tuning writes only local scene-graph state on runtime-created rig nodes. Nothing
+is persisted or synced; `config/vehicles.xml` remains the single deterministic
+source (MP clients still need identical mod/config versions). You do **not** need
+to save and quit to commit tuning values — press **Done** so the agent can read
+the `TUNE DONE` line from `log.txt`.
+
+## Tuning keys
+
+The debug preview and tuning controls are registered as visible action events in
+the vanilla Help Menu; enable **Show Help Menu** in game settings to see them.
+While tuning is active, the Help Menu shows the current mode/value, axis, step,
+and Down/Up direction; it is also temporarily widened and enlarged so all tuning
+controls and labels are readable, then restored when tuning stops.
+
+| Keys | Action |
+|---|---|
+| **Ctrl+F7** | Toggle debug preview character(s) |
+| **Ctrl+F8** | Toggle tuning mode on/off |
+| **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
+| **Ctrl+F10** | Cycle mode/target |
+| **Ctrl+F11** | Cycle axis X / Y / Z |
+| **Ctrl+F12** | Toggle fine / coarse step |
+| **Ctrl+F2** | Down / minus current mode + axis |
+| **Ctrl+F3** | Up / plus current mode + axis |
+
+Steps: translation `0.01 m` fine / `0.05 m` coarse; rotation `1°` fine / `5°`
+coarse; character scale `0.01` fine / `0.05` coarse. Modes cycle through
+`rootOffset`, `characterRotation`, `cameraOffset`, `cameraRotation`, then
+`ikLeftArm`, `ikRightArm`, `ikLeftFoot`, `ikRightFoot` offset and rotation
+attributes, then `characterScale`. `characterScale` scales the whole character
+(body, limbs, clothing, hats) and the IK target offsets proportionally.
+
+## Console commands (developer console)
+
+| Command | Purpose |
+|---|---|
+| `upTuneStart [seatIndex]` | Bind/rebind tuning to occupied or nearest injected vehicle (default seat 1) |
+| `upTuneTarget <mode>` | Select mode by config attribute name (e.g. `rootOffset`, `ikLeftArmOffset`, `characterScale`) |
+| `upTuneSet <mode> <x> <y> <z>` | Set vector mode to absolute config-space values |
+| `upTuneSet characterScale <value>` | Set character uniform scale |
+| `upTuneNudge <mode> <dx> <dy> <dz>` | Add config-space delta (translation m / rotation degrees) |
+| `upTuneNudge characterScale <delta>` | Add uniform scale delta |
+| `upTunePrint` | Log the `TUNE DONE` line(s) |
+| `upTuneDone` | Alias for `upTunePrint` |
+| `upTuneInspect [on\|off\|toggle] [x y z]` | Toggle deterministic inspect camera, optional vehicle-local seat offset |
+| `upTestRun` | Run self-test over configured vehicles in the mission |
+
+Fast path when the user dictates a value: run one `upTuneSet`/`upTuneNudge`
+command and read one console/log line. The tuning session auto-binds if needed.
+
+## Offline config validator
+
+```sh
+FS25_GAME_DIR="/games/SteamLibrary/steamapps/common/Farming Simulator 25" \
+    python3 tools/validate_config.py
+```
+
+It checks vehicle XML existence, mapping ids, `ikSet` template keys, vector and
+scalar syntax (`characterScale`), `attach` values, redundant vanilla-passenger
+entries, duplicate filenames, and missing `input_<action>` l10n entries. It
+prints one `[OK]`/`[FAIL]` line per check and exits nonzero on any failure.
+
+## Self-test (`upTestRun`)
+
+Run `upTestRun` after loading the test save. It prints one compact
+`[UniversalPassengers] [UPTEST]` block per configured vehicle found in the
+mission:
+
+- config entry matched and H1 registry entry exists
+- seat count matches config and `spec.available == true`
+- every rig mapping resolves and `entityExists` (character, camera, exit, IK)
+- camera world position is within 3 m of the component root
+- exit point lies within vehicle bounds + 2 m
+- soft/log-only `interactionHelp` check when preview is active and the player is
+  near the exit point
+
+## Inspect camera (agent fallback only)
+
+The user judges visuals by eye; use the inspect camera only when an agent needs
+a deterministic framing. `upTuneInspect` creates a temporary camera on the cab
+side looking at the seat, activates it, and deletes it on toggle-off. It is
+never persisted and is disabled on dedicated servers. Optional `x y z` args
+give a vehicle-local offset from the seat anchor; default is
+`(side * 2.2, 0.4, -0.5)`, FOV 50°.
+
+## Troubleshooting
+
+- **No Help Menu entries:** enable **Show Help Menu** in game settings. The mod
+  actions are only visible while the game is showing the input help overlay.
+- **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
+  `translations/translation_en.xml`; the validator also checks every mod action
+  has an `input_<action>` entry.
+- **Old build loaded:** check `log.txt` for `Version: 0.2.4.0` and
+  `tuning action registered: UP_TUNE_MODE`. If you see `0.2.0.1`, you copied the
+  stale zip; run `./package.sh` and relaunch.
+- **Character scaling:** `TUNE scale <value> applied to N asset root(s)` in the
+  log shows how many HumanModel asset roots were scaled. If a scale change looks
+  partial, check that line and the `TUNE key UP_TUNE_...` direction log.
+- **Only one direction appears to move:** watch the Help Menu numeric value and
+  grep `TUNE nudge` in `log.txt`; both Down and Up log their resulting value.
+  Camera offset/rotation changes are now synced into the live `VehicleCamera`
+  cache, so they should visibly change the passenger camera view.
+
+## Batch protocol
+
+1. Decide all checks/offsets up front.
+2. Package once and launch once.
+3. Grep `log.txt` for `[UniversalPassengers]`, `[UPTEST]`, `TUNE DONE`, and
+   `TUNE nudge` only; never dump the whole log.
+4. Read screenshots only for agent-fallback verification, cropped to the
+   inspect-camera framing.
+5. Keep temporary probe instrumentation removable; verify the final zip without
+   it.

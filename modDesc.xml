@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.0.1</version>
+    <version>0.2.4.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,18 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.4.0
+- characterScale now scales the actual HumanModel skeleton, mesh, and style/clothing/headgear asset nodes (not just the external anchor), and reapplies when character models/styles load. Added scale asset-root diagnostic logging and explicit scale key-direction logging/help text.
+
+v0.2.3.0
+- Tuning keys are Ctrl-only again; enlarged/wider Help Menu while tuning is active; characterScale now scales IK target offsets proportionally so body, limbs, and hats shrink/grow together.
+
+v0.2.2.0
+- Live seat tuning overhaul: all mod keys now use Ctrl+Shift; two Up/Down keys adjust the current mode/axis; live Help Menu status/counter; Done key dumps TUNE DONE values; camera offset/rotation tuning now updates VehicleCamera cache; add characterScale tuning; add action l10n entries.
+
+v0.2.1.0
+- Add pre-Phase 2 harness: live seat tuning hotkeys/console commands (Ctrl+F8..F12, Ctrl+F2..F6), per-chain IK config overrides, offline config validator, upTestRun self-test, and deterministic inspect camera. Hotkeys are visible in the vanilla Help Menu.
+
 v0.2.0.1
 - Tune Valtra T-Series and S-Series passenger rig inward to stop clipping through the cab side.
 
@@ -28,11 +40,39 @@ v0.1.0.0
 
     <actions>
         <action name="UP_TOGGLE_DEBUG_SEATS" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_TUNE_TOGGLE" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_TUNE_DONE" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_TUNE_MODE" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_TUNE_AXIS" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_TUNE_STEP" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_TUNE_DOWN" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_TUNE_UP" category="ONFOOT VEHICLE" axisType="HALF"/>
     </actions>
 
     <inputBinding>
         <actionBinding action="UP_TOGGLE_DEBUG_SEATS">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f7"/>
+        </actionBinding>
+        <actionBinding action="UP_TUNE_TOGGLE">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f8"/>
+        </actionBinding>
+        <actionBinding action="UP_TUNE_DONE">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f9"/>
+        </actionBinding>
+        <actionBinding action="UP_TUNE_MODE">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f10"/>
+        </actionBinding>
+        <actionBinding action="UP_TUNE_AXIS">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f11"/>
+        </actionBinding>
+        <actionBinding action="UP_TUNE_STEP">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f12"/>
+        </actionBinding>
+        <actionBinding action="UP_TUNE_DOWN">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f2"/>
+        </actionBinding>
+        <actionBinding action="UP_TUNE_UP">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f3"/>
         </actionBinding>
     </inputBinding>
 
@@ -43,6 +83,10 @@ v0.1.0.0
         <sourceFile filename="src/Config.lua"/>
         <sourceFile filename="src/RigBuilder.lua"/>
         <sourceFile filename="src/SeatInjector.lua"/>
+        <sourceFile filename="src/InputUtil.lua"/>
+        <sourceFile filename="src/CharacterScaler.lua"/>
+        <sourceFile filename="src/Tuning.lua"/>
         <sourceFile filename="src/Debug.lua"/>
+        <sourceFile filename="src/SelfTest.lua"/>
     </extraSourceFiles>
 </modDesc>

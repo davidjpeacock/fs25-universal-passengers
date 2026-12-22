@@ -148,7 +148,10 @@ function SeatInjector.injectSeats(vehicle)
         injectSeatXML(vehicle, rig, i - 1)
     end
 
-    SeatInjector.injectedVehicles[vehicle] = true
+    SeatInjector.injectedVehicles[vehicle] = {
+        rigs = rigs,
+        entry = entry
+    }
     SeatInjector.injectedCount = SeatInjector.injectedCount + 1
 
     if UP.log ~= nil then

@@ -41,6 +41,17 @@ local function toRadians(deg)
     return math.rad(deg or 0)
 end
 
+local function copyVector(vector)
+    return {vector[1] or 0, vector[2] or 0, vector[3] or 0}
+end
+
+local IK_CHAINS = {
+    {chain = "leftArm", attr = "ikLeftArm", suffix = "leftHand"},
+    {chain = "rightArm", attr = "ikRightArm", suffix = "rightHand"},
+    {chain = "leftFoot", attr = "ikLeftFoot", suffix = "leftFoot"},
+    {chain = "rightFoot", attr = "ikRightFoot", suffix = "rightFoot"}
+}
+
 ---Resolve an i3dMapping id to a node id.
 -- @param table vehicle
 -- @param string mappingId
@@ -168,7 +179,10 @@ function RigBuilder.buildSeat(vehicle, seatConfig, seatIndex, usedIds)
     local rig = {
         ids = {},
         nodes = {},
-        rootNode = componentRoot
+        rootNode = componentRoot,
+        seatConfig = seatConfig,
+        ikDefaults = {},
+        ikEffective = {}
     }
 
     local rootId = uniqueId("root")
@@ -187,30 +201,43 @@ function RigBuilder.buildSeat(vehicle, seatConfig, seatIndex, usedIds)
         toRadians(seatConfig.characterRotation[1]),
         toRadians(seatConfig.characterRotation[2]),
         toRadians(seatConfig.characterRotation[3]))
+    local characterScale = seatConfig.characterScale or 1.0
+    rig.characterScale = characterScale
     rig.ids.character = charId
     rig.nodes.character = charNode
 
-    -- IK targets.
-    local targets = {
-        leftArm = "leftHand",
-        rightArm = "rightHand",
-        leftFoot = "leftFoot",
-        rightFoot = "rightFoot"
-    }
+    -- IK targets. Template values are applied first, then any per-chain config
+    -- overrides (H4). Effective and default values are kept on the rig for the
+    -- live tuning/dump code.
     rig.targetMappings = {}
-    for chain, suffix in pairs(targets) do
+    for _, chainDef in ipairs(IK_CHAINS) do
+        local chain = chainDef.chain
         local def = template[chain]
-        if def ~= nil then
-            local id = uniqueId(suffix)
+        local overrideOffset = seatConfig[chainDef.attr .. "Offset"]
+        local overrideRotation = seatConfig[chainDef.attr .. "Rotation"]
+        if def ~= nil or overrideOffset ~= nil or overrideRotation ~= nil then
+            local defaultOffset = def ~= nil and copyVector(def.offset or {0, 0, 0}) or {0, 0, 0}
+            local defaultRotation = def ~= nil and copyVector(def.rotation or {0, 0, 0}) or {0, 0, 0}
+            local offset = overrideOffset ~= nil and copyVector(overrideOffset) or copyVector(defaultOffset)
+            local rotation = overrideRotation ~= nil and copyVector(overrideRotation) or copyVector(defaultRotation)
+
+            rig.ikDefaults[chain] = {
+                offset = defaultOffset,
+                rotation = defaultRotation
+            }
+            rig.ikEffective[chain] = {
+                offset = copyVector(offset),
+                rotation = copyVector(rotation)
+            }
+
+            local id = uniqueId(chainDef.suffix)
             local node = createMappedGroup(vehicle, id, rootNode, componentRoot)
-            local offset = def.offset or {0, 0, 0}
-            local rotation = def.rotation or {0, 0, 0}
-            setTranslation(node, offset[1], offset[2], offset[3])
+            setTranslation(node, offset[1] * characterScale, offset[2] * characterScale, offset[3] * characterScale)
             setRotation(node, toRadians(rotation[1]), toRadians(rotation[2]), toRadians(rotation[3]))
             rig.targetMappings[chain] = {
                 id = id,
                 node = node,
-                poseId = def.poseId
+                poseId = def ~= nil and def.poseId or nil
             }
         end
     end
