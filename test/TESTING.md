@@ -46,9 +46,9 @@ save loads; the game window may appear on a different i3 window/workspace.
    the current mode, axis, and numeric value.
 4. Press **Ctrl+F10** to cycle the mode (what you are adjusting), and
    **Ctrl+F11** to cycle the axis X → Y → Z for 3-axis modes.
-5. Use **Ctrl+F2** (Down / minus) and **Ctrl+F3** (Up / plus) to
-   adjust the selected value. For `characterScale`, Down shrinks the character
-   and Up enlarges it. Both directions are logged (`TUNE nudge ...`) and the
+5. Use **Ctrl+F2** (Up / plus) and **Ctrl+F3** (Down / minus) to
+   adjust the selected value. For `characterScale`, Up grows the character and
+   Down shrinks it. Both directions are logged (`TUNE nudge ...`) and the
    Help Menu value updates immediately.
 6. Press **Ctrl+F12** to switch between fine and coarse steps.
 7. When it looks right, press **Ctrl+F9** (**Done**). This logs one
@@ -79,21 +79,22 @@ controls and labels are readable, then restored when tuning stops.
 
 | Keys | Action |
 |---|---|
-| **Ctrl+F7** | Toggle debug preview character(s) |
+| **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
 | **Ctrl+F10** | Cycle mode/target |
 | **Ctrl+F11** | Cycle axis X / Y / Z |
 | **Ctrl+F12** | Toggle fine / coarse step |
-| **Ctrl+F2** | Down / minus current mode + axis |
-| **Ctrl+F3** | Up / plus current mode + axis |
+| **Ctrl+F2** | Up / plus current mode + axis |
+| **Ctrl+F3** | Down / minus current mode + axis |
 
 Steps: translation `0.01 m` fine / `0.05 m` coarse; rotation `1°` fine / `5°`
 coarse; character scale `0.01` fine / `0.05` coarse. Modes cycle through
 `rootOffset`, `characterRotation`, `cameraOffset`, `cameraRotation`, then
 `ikLeftArm`, `ikRightArm`, `ikLeftFoot`, `ikRightFoot` offset and rotation
-attributes, then `characterScale`. `characterScale` scales the whole character
-(body, limbs, clothing, hats) and the IK target offsets proportionally.
+attributes, then `characterScale`. `characterScale` scales the rendered
+character geometry only (mesh + style part nodes, skeleton untouched), keeping
+limbs connected and proportions uniform; IK target offsets scale proportionally.
 
 ## Console commands (developer console)
 
@@ -108,6 +109,7 @@ attributes, then `characterScale`. `characterScale` scales the whole character
 | `upTunePrint` | Log the `TUNE DONE` line(s) |
 | `upTuneDone` | Alias for `upTunePrint` |
 | `upTuneInspect [on\|off\|toggle] [x y z]` | Toggle deterministic inspect camera, optional vehicle-local seat offset |
+| `upDebugDumpCharacter` | Dump the preview character node tree (name, translation, scale, visibility) to log |
 | `upTestRun` | Run self-test over configured vehicles in the mission |
 
 Fast path when the user dictates a value: run one `upTuneSet`/`upTuneNudge`
@@ -155,12 +157,14 @@ give a vehicle-local offset from the seat anchor; default is
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.4.0` and
+- **Old build loaded:** check `log.txt` for `Version: 0.2.5.0` and
   `tuning action registered: UP_TUNE_MODE`. If you see `0.2.0.1`, you copied the
   stale zip; run `./package.sh` and relaunch.
-- **Character scaling:** `TUNE scale <value> applied to N asset root(s)` in the
-  log shows how many HumanModel asset roots were scaled. If a scale change looks
-  partial, check that line and the `TUNE key UP_TUNE_...` direction log.
+- **Character scaling:** `TUNE scale <value> applied to N geometry root(s): <names>`
+  in the log shows which rendered geometry roots (mesh + style nodes) were
+  scaled. If a scale change looks partial, check that line and the
+  `TUNE key UP_TUNE_...` direction log; `upDebugDumpCharacter` dumps the full
+  node tree to identify any missed geometry node.
 - **Only one direction appears to move:** watch the Help Menu numeric value and
   grep `TUNE nudge` in `log.txt`; both Down and Up log their resulting value.
   Camera offset/rotation changes are now synced into the live `VehicleCamera`

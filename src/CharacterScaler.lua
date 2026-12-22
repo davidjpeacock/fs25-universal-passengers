@@ -1,9 +1,15 @@
 --[[
     FS25 Universal Passengers
-    CharacterScaler: applies uniform characterScale to the actual HumanModel
-    asset nodes (skeleton, mesh, style parts such as clothing and headgear).
-    Scaling the external character anchor alone does not reliably reach these
-    nodes, so each top-level asset root is scaled explicitly.
+    CharacterScaler: applies uniform characterScale to the rendered geometry
+    nodes of the HumanModel: the body mesh plus the style part nodes (face,
+    hair, headgear, glasses, facegear, beard, top, gloves, bottom, footwear,
+    onepiece).
+
+    Geometry-only rationale: scaling the skeleton root moves bone pivots while
+    the skinned mesh scales around a different pivot, which opens seams between
+    limb joints and double-scales bone-attached style nodes. Scaling only the
+    rendered geometry around the same character origin keeps proportions
+    uniform while bones, IK chains and idle animation stay valid.
 ]]
 
 UP = UP or {}
@@ -27,89 +33,34 @@ CharacterScaler.STYLE_FIELDS = {
 
 CharacterScaler.modelStates = setmetatable({}, {__mode = "k"})
 
-local function isAncestorOf(ancestor, node)
-    if ancestor == nil or node == nil then
-        return false
-    end
-    local current = node
-    for _ = 1, 100 do
-        if current == nil or current == 0 then
-            return false
-        end
-        local parent = getParent(current)
-        if parent == nil or parent == 0 then
-            return false
-        end
-        if parent == ancestor then
-            return true
-        end
-        current = parent
-    end
-    return false
-end
-
----Collect top-level asset root nodes of a HumanModel.
+---Collect rendered geometry nodes of a HumanModel.
+-- Ordered, deduplicated list: playerModel.mesh followed by every existing
+-- style field node. Skeleton/bone nodes and unrelated children are excluded.
 -- @param table playerModel
 -- @return table roots
-function CharacterScaler.collectAssetRoots(playerModel)
+function CharacterScaler.collectGeometryRoots(playerModel)
     if playerModel == nil then
         return {}
     end
 
-    local candidates = {}
+    local roots = {}
     local seen = {}
     local function add(node)
         if node ~= nil and node ~= 0 and not seen[node] and entityExists(node) then
             seen[node] = true
-            table.insert(candidates, node)
+            table.insert(roots, node)
         end
     end
 
-    add(playerModel.skeleton)
     add(playerModel.mesh)
     for _, field in ipairs(CharacterScaler.STYLE_FIELDS) do
         add(playerModel[field])
     end
 
-    -- Include direct children of the model root (except ancestors of skeleton/mesh)
-    -- to catch any additional body parts not covered by the named style fields.
-    local rootNode = playerModel.rootNode
-    if rootNode ~= nil and rootNode ~= 0 and entityExists(rootNode) then
-        local childCount = getNumOfChildren(rootNode)
-        for i = 0, childCount - 1 do
-            local child = getChildAt(rootNode, i)
-            if child ~= nil and child ~= 0 then
-                if not isAncestorOf(child, playerModel.skeleton)
-                    and not isAncestorOf(child, playerModel.mesh) then
-                    add(child)
-                end
-            end
-        end
-    end
-
-    if #candidates == 0 then
-        add(rootNode)
-        return candidates
-    end
-
-    local roots = {}
-    for _, node in ipairs(candidates) do
-        local hasCandidateAncestor = false
-        for _, other in ipairs(candidates) do
-            if other ~= node and isAncestorOf(other, node) then
-                hasCandidateAncestor = true
-                break
-            end
-        end
-        if not hasCandidateAncestor then
-            table.insert(roots, node)
-        end
-    end
-
     return roots
 end
 
----Apply a uniform scale to all top-level character asset roots.
+---Apply a uniform scale to all rendered character geometry roots.
 -- @param table playerModel
 -- @param number scale
 -- @return boolean applied, table roots
@@ -118,7 +69,7 @@ function CharacterScaler.applyScale(playerModel, scale)
         return false, {}
     end
 
-    local roots = CharacterScaler.collectAssetRoots(playerModel)
+    local roots = CharacterScaler.collectGeometryRoots(playerModel)
     if #roots == 0 then
         return false, {}
     end
@@ -144,7 +95,7 @@ function CharacterScaler.applyScale(playerModel, scale)
     return true, roots
 end
 
----Reset a model's asset roots to their captured base scales.
+---Reset a model's geometry roots to their captured base scales.
 -- @param table playerModel
 function CharacterScaler.resetScale(playerModel)
     if playerModel == nil then

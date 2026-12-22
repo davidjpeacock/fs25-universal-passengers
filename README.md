@@ -26,9 +26,12 @@ zip -r "/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steam
 
 ## Debug seat preview
 
-Press **Left Ctrl + F7** in-game (on foot or in a vehicle) to toggle
-the same passenger-seat preview character used by the vanilla console command
-`EnterablePassenger.consoleCommandDebugPassengerSeat`.
+Press **Left Ctrl + F7** in-game (on foot or in a vehicle) to toggle the
+passenger-seat preview character(s). When you are on foot, it targets the
+nearest vehicle with passenger seats within ~20 m; inside a vehicle with
+passenger seats it toggles that vehicle. The character style falls back through
+the vehicle's user style, the local player's own style, and a random helper
+style.
 
 ## Live seat tuning (local-only cosmetics)
 
@@ -47,8 +50,8 @@ when **Show Help Menu** is enabled in game settings.
    `rootOffset`, `characterRotation`, `cameraOffset`, `cameraRotation`, each IK
    arm/foot offset and rotation, or `characterScale`).
 4. For 3-axis modes, press **Ctrl+F11** to cycle the axis X → Y → Z.
-5. Press **Ctrl+F2** (Down / minus) or **Ctrl+F3** (Up / plus) to
-   adjust the selected value. For `characterScale`, Down shrinks and Up grows the
+5. Press **Ctrl+F2** (Up / plus) or **Ctrl+F3** (Down / minus) to
+   adjust the selected value. For `characterScale`, Up grows and Down shrinks the
    character uniformly.
 6. Press **Ctrl+F12** to switch between fine steps (`0.01 m` / `1°` /
    `0.01` scale) and coarse steps (`0.05 m` / `5°` / `0.05` scale).
@@ -62,29 +65,32 @@ shrinking/growing the character. While tuning is active the Help Menu is
 temporarily widened and enlarged so the labels and keys are easy to read, then
 restored to normal when tuning stops.
 
-`characterScale` scales the whole character hierarchy — skeleton, body mesh,
-limbs, clothing, and hats — by scaling the HumanModel asset roots directly, and
-reapplies the scale when a character model/style loads. IK hand/foot target
-offsets scale by the same factor so limbs stay proportional. Use `Down`
-(`Ctrl+F2`) to shrink (scale −) and `Up` (`Ctrl+F3`) to grow (scale +).
+`characterScale` scales the rendered character geometry (body mesh, limbs,
+clothing, and hats — the HumanModel mesh plus style part nodes) uniformly around
+the character origin, and reapplies the scale when a character model/style
+loads. The skeleton/bone chain is left untouched so IK chains and animations stay
+valid and limbs stay connected. IK hand/foot target offsets scale by the same
+factor so limbs stay proportional. Use **Ctrl+F2** (`Up`) to grow (scale +) and
+**Ctrl+F3** (`Down`) to shrink (scale −).
 
 ### Tuning keys
 
 | Keys | Action |
 |---|---|
-| **Ctrl+F7** | Toggle debug preview character(s) |
+| **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
 | **Ctrl+F10** | Cycle mode/target |
 | **Ctrl+F11** | Cycle axis X / Y / Z |
 | **Ctrl+F12** | Toggle fine / coarse step |
-| **Ctrl+F2** | Down / minus current mode + axis |
-| **Ctrl+F3** | Up / plus current mode + axis |
+| **Ctrl+F2** | Up / plus current mode + axis |
+| **Ctrl+F3** | Down / minus current mode + axis |
 
 Console commands (developer console): `upTuneStart [seat]`, `upTuneTarget <mode>`,
 `upTuneSet <mode> <x> <y> <z>` (or `upTuneSet characterScale <value>`),
 `upTuneNudge <mode> <dx> <dy> <dz>` (or `upTuneNudge characterScale <delta>`),
-`upTunePrint`, `upTuneDone`, `upTuneInspect [on|off|toggle] [x y z]`, and
+`upTunePrint`, `upTuneDone`, `upTuneInspect [on|off|toggle] [x y z]`,
+`upDebugDumpCharacter` (dump the preview character node tree to log), and
 `upTestRun` (fleet self-test).
 
 Config `<seat>` supports optional per-chain IK overrides (`ikLeftArmOffset`,

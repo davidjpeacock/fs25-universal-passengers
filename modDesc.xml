@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.4.0</version>
+    <version>0.2.5.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.5.0
+- Debug seat preview (Ctrl+F7) now works on foot by targeting the nearest vehicle with passenger seats within ~20 m, with user/local-player/helper style fallbacks. Swapped + / - keys: Ctrl+F2 is Up/plus, Ctrl+F3 is Down/minus. characterScale now scales rendered geometry roots only (mesh + style nodes), keeping the skeleton untouched for uniform scaling and connected limbs. Added upDebugDumpCharacter console command to dump the preview character node tree.
+
 v0.2.4.0
 - characterScale now scales the actual HumanModel skeleton, mesh, and style/clothing/headgear asset nodes (not just the external anchor), and reapplies when character models/styles load. Added scale asset-root diagnostic logging and explicit scale key-direction logging/help text.
 
@@ -69,10 +72,10 @@ v0.1.0.0
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f12"/>
         </actionBinding>
         <actionBinding action="UP_TUNE_DOWN">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f2"/>
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f3"/>
         </actionBinding>
         <actionBinding action="UP_TUNE_UP">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f3"/>
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f2"/>
         </actionBinding>
     </inputBinding>
 

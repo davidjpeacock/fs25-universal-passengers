@@ -857,8 +857,13 @@ function Tuning.nudgeAttr(attrName, dx, dy, dz)
         UP.log("TUNE nudge " .. message)
         if def.kind == "scale" then
             local state = getSessionState(session)
-            local count = state ~= nil and state.lastScaleRoots ~= nil and #state.lastScaleRoots or 0
-            UP.log(string.format("TUNE scale %s applied to %d asset root(s)", formatNumber(getEntryScalar(entry)), count))
+            local names = {}
+            for _, node in ipairs(state ~= nil and state.lastScaleRoots or {}) do
+                local ok, nodeName = pcall(getName, node)
+                names[#names + 1] = ok and tostring(nodeName) or "?"
+            end
+            UP.log(string.format("TUNE scale %s applied to %d geometry root(s): %s",
+                formatNumber(getEntryScalar(entry)), #names, table.concat(names, ", ")))
         end
     end
     Tuning.updateHelp()
