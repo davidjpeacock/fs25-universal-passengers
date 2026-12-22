@@ -599,7 +599,7 @@ local function updateHelpInternal()
         local visible = active
         if key == ACTIONS.AXIS then
             visible = visible and isVectorMode
-        elseif key == ACTIONS.SCALE_METHOD or key == ACTIONS.COMBINE_MEMBER then
+        elseif key == ACTIONS.SCALE_METHOD then
             visible = visible and isScaleMode
         end
         UP.InputUtil.setActionVisible(key, visible)
@@ -613,8 +613,8 @@ local function updateHelpInternal()
     local stepText = Tuning.stepIndex == 2 and "Step: coarse (0.05 / 5°)" or "Step: fine (0.01 / 1°)"
     local downText = "−"
     local upText = "+"
-    local recipeText = "Recipe 1/7 ALL"
-    local prevRecipeText = "Prev Recipe: 1/7 ALL"
+    local recipeText = "Recipe 2/4 GEO+ROOT"
+    local probeText = "Run Scale Probe"
 
     if active and def ~= nil and entry ~= nil then
         if def.kind == "scale" then
@@ -638,7 +638,6 @@ local function updateHelpInternal()
                         suffix = " (no live target!)"
                     end
                     recipeText = "Recipe " .. base .. suffix
-                    prevRecipeText = "Prev Recipe: " .. base .. suffix
                 end
             end
         else
@@ -659,7 +658,7 @@ local function updateHelpInternal()
     UP.InputUtil.setActionText(ACTIONS.UP, upText)
     UP.InputUtil.setActionText(ACTIONS.DOWN, downText)
     UP.InputUtil.setActionText(ACTIONS.SCALE_METHOD, recipeText)
-    UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, prevRecipeText)
+    UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, probeText)
 end
 
 ---Refresh the live Help Menu labels/visibility for the current tuning state.
@@ -1276,7 +1275,14 @@ function Tuning.onAction(actionName)
     elseif key == ACTIONS.SCALE_METHOD then
         Tuning.cycleRecipe(1)
     elseif key == ACTIONS.COMBINE_MEMBER then
-        Tuning.cycleRecipe(-1)
+        if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.run) == "function" then
+            local ok, result = pcall(UP.ScaleProbe.run)
+            if not ok and UP.warn ~= nil then
+                UP.warn("scale probe failed: " .. tostring(result))
+            end
+        elseif UP.warn ~= nil then
+            UP.warn("ScaleProbe unavailable; Ctrl+F4 disabled")
+        end
     end
 end
 
@@ -1419,13 +1425,13 @@ function Tuning:consoleCommandScaleMethod(method)
         return "CharacterScaler unavailable"
     end
     if method == nil or method == "" then
-        local parsed = UP.CharacterScaler.parseMethodSpec(UP.CharacterScaler.method or "combined")
+        local parsed = UP.CharacterScaler.parseMethodSpec(UP.CharacterScaler.method or "geoRoot")
         return "scale method=" .. formatParsedScaleSpec(parsed)
     end
     local parsed, err = UP.CharacterScaler.parseMethodSpec(method)
     if parsed == nil then
         local names = {}
-        for _, candidate in ipairs(UP.CharacterScaler.METHODS or {"combined", "skeleton", "components", "root", "anchor", "link"}) do
+        for _, candidate in ipairs(UP.CharacterScaler.METHODS or {"combined", "skeleton", "components", "root", "anchor", "link", "geo", "geoRoot", "geoSkel", "geoAnchor", "perBone"}) do
             table.insert(names, candidate)
         end
         return "usage: upScaleMethod [combined[:members]|" .. table.concat(names, "|") .. "] (" .. tostring(err) .. ")"
@@ -1508,8 +1514,8 @@ function Tuning.applyScaleMethod(method)
     return result
 end
 
----Cycle the named characterScale recipe via hotkey (Ctrl+F6 next / Ctrl+F4
--- previous) and atomically reset + re-compose the stored scale.
+---Cycle the named characterScale recipe via hotkey (Ctrl+F6 next; Ctrl+F4 is
+-- the scale probe) and atomically reset + re-compose the stored scale.
 -- @param integer|nil direction 1 = next (default), -1 = previous
 -- @return boolean ok, string message
 function Tuning.cycleRecipe(direction)
@@ -1700,8 +1706,8 @@ if g_dedicatedServer == nil then
         addAction(ACTIONS.STEP, "Step: fine (0.01 / 1°)", false)
         addAction(ACTIONS.UP, "+ bigger", false, upPriority)
         addAction(ACTIONS.DOWN, "− smaller", false, downPriority)
-        addAction(ACTIONS.SCALE_METHOD, "Recipe 1/7 ALL", false)
-        addAction(ACTIONS.COMBINE_MEMBER, "Prev Recipe: 1/7 ALL", false)
+        addAction(ACTIONS.SCALE_METHOD, "Recipe 2/4 GEO+ROOT", false)
+        addAction(ACTIONS.COMBINE_MEMBER, "Run Scale Probe", false)
 
         Tuning.updateHelp()
     elseif UP.warn ~= nil then
@@ -1717,8 +1723,8 @@ if g_dedicatedServer == nil then
             {"upTunePrint", "Log the current TUNE DONE attribute line(s)", "consoleCommandPrint"},
             {"upTuneDone", "Log the current TUNE DONE attribute line(s)", "consoleCommandDone"},
             {"upTuneInspect", "Toggle the deterministic inspect camera", "consoleCommandInspect", "[on|off|toggle]; [x]; [y]; [z]"},
-            {"upScaleMethod", "Switch characterScale target method (dev-only diagnostic)", "consoleCommandScaleMethod", "[combined|skeleton|components|root|anchor|link]"},
-            {"upScaleCombine", "Set the combined characterScale member set (dev-only diagnostic)", "consoleCommandScaleCombine", "[skeleton|components|root|anchor]..."}
+            {"upScaleMethod", "Switch characterScale target method (dev-only diagnostic)", "consoleCommandScaleMethod", "[combined[:members]|skeleton|components|root|anchor|link|geo|geoRoot|geoSkel|geoAnchor|perBone]"},
+            {"upScaleCombine", "Deprecated dev-only: set the combined characterScale member set", "consoleCommandScaleCombine", "[skeleton|components|root|anchor]..."}
         }
         for _, command in ipairs(commands) do
             local ok, err

@@ -21,7 +21,7 @@ CHARACTER_SCALER = REPO_ROOT / "src" / "CharacterScaler.lua"
 MODDESC_PATH = REPO_ROOT / "modDesc.xml"
 TRANSLATION_PATH = REPO_ROOT / "translations" / "translation_en.xml"
 
-DEFAULT_SCALE_METHODS = ["combined", "skeleton", "components", "root", "anchor", "link"]
+DEFAULT_SCALE_METHODS = ["combined", "skeleton", "components", "root", "anchor", "link", "geo", "geoRoot", "geoSkel", "geoAnchor", "perBone"]
 DEFAULT_COMBINED_MEMBERS = ["skeleton", "components", "root", "anchor"]
 
 MAPPING_ATTRS = [
@@ -425,6 +425,8 @@ def main():
             scale_method_value = seat_el.get("characterScaleMethod")
             if scale_method_value is not None:
                 raw = scale_method_value.strip()
+                known_scale_lower = {m.lower(): m for m in known_scale_methods}
+                known_members_lower = {m.lower(): m for m in known_combined_members}
                 method_valid = True
                 reason = ""
                 if ":" in raw:
@@ -434,28 +436,31 @@ def main():
                     if method_name != "combined":
                         method_valid = False
                         reason = "members are only allowed with combined"
-                    elif method_name not in known_scale_methods:
+                    elif method_name not in known_scale_lower:
                         method_valid = False
                         reason = f"unknown method '{method_name}'"
                     elif not members:
                         method_valid = False
                         reason = "combined requires at least one member"
                     else:
-                        bad_members = [m for m in members if m not in known_combined_members]
+                        bad_members = [m for m in members if m not in known_members_lower]
                         if bad_members:
                             method_valid = False
                             reason = "unknown combined member(s): " + ", ".join(bad_members)
                 else:
                     method_name = raw.lower()
-                    if method_name not in known_scale_methods:
+                    if method_name not in known_scale_lower:
                         method_valid = False
                         reason = f"unknown method '{method_name}'"
                 emit(method_valid, f"{seat_label}: characterScaleMethod "
                                    + (f"valid ({scale_method_value})" if method_valid else f"invalid '{scale_method_value}' ({reason})"))
+                if method_valid and (raw.lower() == "combined" or raw.lower().startswith("combined:")):
+                    print(f"[WARN] {seat_label}: characterScaleMethod uses deprecated combined method "
+                          f"({scale_method_value}); prefer an exactly-once geo* recipe")
 
             if scale_value is not None and scale_method_value is None:
                 print(f"[WARN] {seat_label}: characterScale set without characterScaleMethod "
-                      f"(inherits module default combined)")
+                      f"(inherits module default recipe GEO+ROOT / geoRoot)")
 
     if failures > 0:
         print(f"[FAIL] {failures} check(s) failed")

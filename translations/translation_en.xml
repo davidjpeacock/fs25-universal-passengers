@@ -4,7 +4,7 @@
         <text name="input_UP_TOGGLE_DEBUG_SEATS" text="Toggle Passenger Seat Debug"/>
         <text name="input_UP_DEBUG_DUMP_CHAR" text="Dump Passenger Preview Character Tree"/>
         <text name="input_UP_SCALE_METHOD" text="Next Scale Recipe"/>
-        <text name="input_UP_COMBINE_MEMBER" text="Previous Scale Recipe"/>
+        <text name="input_UP_COMBINE_MEMBER" text="Run Scale Probe"/>
         <text name="input_UP_TUNE_TOGGLE" text="Toggle Seat Tuning"/>
         <text name="input_UP_TUNE_DONE" text="Done - Dump Seat Tuning Values"/>
         <text name="input_UP_TUNE_MODE" text="Seat Tuning: Next Mode"/>

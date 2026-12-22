@@ -9,7 +9,8 @@ singleplayer.
 Phase 1: Valtra T-Series and S-Series runtime seat injection (rig, IK targets,
 indoor camera, exit point) plus singleplayer unlock. Pre-Phase 2 harness
 included: live seat tuning hotkeys/console commands, per-chain IK config
-overrides, offline config validator, self-test sweep, and inspect camera.
+overrides, offline config validator, self-test sweep, inspect camera, and the
+scripted `characterScale` probe.
 
 ## Build / install
 
@@ -51,8 +52,7 @@ when **Show Help Menu** is enabled in game settings.
    arm/foot offset and rotation, or `characterScale`).
 4. For 3-axis modes, press **Ctrl+F11** to cycle the axis X → Y → Z.
 5. Press **Ctrl+F2** (Up / plus) or **Ctrl+F3** (Down / minus) to
-   adjust the selected value. For `characterScale`, Up grows and Down shrinks the
-   character uniformly.
+   adjust the selected value.
 6. Press **Ctrl+F12** to switch between fine steps (`0.01 m` / `1°` /
    `0.01` scale) and coarse steps (`0.05 m` / `5°` / `0.05` scale).
 7. When it looks right, press **Ctrl+F9** (**Done**). This writes
@@ -65,46 +65,83 @@ shrinking/growing the character. While tuning is active the Help Menu is
 temporarily widened and enlarged so the labels and keys are easy to read, then
 restored to normal when tuning stops.
 
-`characterScale` scales the character via the active `CharacterScaler` recipe
-(default recipe 1 = `ALL`: `combined:skeleton+components+root+anchor`). Earlier
-single methods each moved a different partial piece of the character:
-mesh/style-node scale is bypassed for skinned geometry (v0.2.5.0 moved only
-rigid hats); skeleton-only scale moves only rigid bone-attached parts such as
-hats/hair while the skinned body and clothing stay frozen (v0.2.6.0);
-`components` isolates the player i3d component roots that moved the skinned
-body in v0.2.4.0. Because no single method was acceptable and manual layering
-was impossible under reset-on-switch, one hotkey pair now cycles a fixed list
-of seven named recipes:
+### characterScale: exactly-once recipes and the scripted probe
 
-| # | Name | Spec |
-|---|---|---|
-| 1 | `ALL` | `combined:skeleton+components+root+anchor` |
-| 2 | `SKEL+COMP` | `combined:skeleton+components` |
-| 3 | `SKELETON` | `skeleton` |
-| 4 | `COMPONENTS` | `components` |
-| 5 | `ROOT` | `root` |
-| 6 | `ANCHOR` | `anchor` |
-| 7 | `LINK` | `link` |
+Earlier combined recipe attempts could never scale uniformly: scaling several
+nested hierarchy levels at once (`ALL` = model anchor + model root + component
+roots + skeleton) multiplies factors through the chain, so different parts
+receive s, s² or s³ and the visible result contradicts the `+`/`−` label. That
+"consistent scale on every member" rule was a composition math error; the
+corrected rule is **exactly-once-per-chain**.
 
-**Ctrl+F6** selects the next recipe, **Ctrl+F4** the previous recipe (both
-wrap). Every recipe/membership change atomically resets all applied targets to
-base scale and re-composes the stored scale on the new full set, so the visible
-state always equals the current recipe × current value. The Help Menu shows
-`Recipe <i>/<n> <NAME>` (only in `characterScale` mode) and the previous-recipe
-row points at it; if a recipe resolves no live target the row appends
-` (no live target!)`. Custom combined sets remain console-only via
-`upScaleCombine [skeleton|components|root|anchor]...`. The Help Menu is
-temporarily widened/enlarged (800 px lines, larger text) and rows are
-mode-gated: `Axis` appears only for vector modes, and the `+ bigger` / `+ axis`
-row is listed above the `− smaller` / `− axis` row. The character dump row is
-visible only while the preview character is active.
+Engine model (consistent with all earlier observations; tested by the probe):
 
-**Note on visible direction:** the keys and labels are consistent (`Ctrl+F2`
-grows the value, `Ctrl+F3` shrinks it), but due to how the engine composes
-skinned geometry through scaled containers/bones/components, the *visible*
-character may appear to shrink while the value grows under some recipes — judge
-by eye per recipe. The scale reapplies when a character model/style loads, and
-IK hand/foot target offsets scale by the same factor so limbs stay proportional.
+- Skinned body/clothing vertices are computed in skeleton-relative space and
+  drawn through the skinned mesh's **component transform** (`GEO`), so only that
+  component root's scale reaches the skin, exactly once.
+- Rigid bone-attached parts (hat, hair, glasses) are drawn through their
+  bone-chain world transforms, so they follow scale applied to a single node of
+  their parent chain.
+- Scaling a nested ancestor *and* descendant double-scales whatever composes
+  through both; scale must enter each root→leaf render chain exactly once.
+
+The hotkey cycle (**Ctrl+F6**, wrapping) is therefore pruned to the four
+exactly-once candidates:
+
+| # | Name | Spec | Target |
+|---|---|---|---|
+| 1 | `GEO` | `geo` | mesh component root only |
+| 2 | `GEO+ROOT` | `geoRoot` | mesh component root + model `rootNode` (default) |
+| 3 | `GEO+SKEL` | `geoSkel` | mesh component root + skeleton node |
+| 4 | `GEO+ANCHOR` | `geoAnchor` | mesh component root + rig character anchor |
+
+The default recipe is `GEO+ROOT`. Every recipe change atomically resets all
+applied targets to base scale/translation and re-composes the stored scale on
+the new full set. The Help Menu shows `Recipe <i>/<n> <NAME>` only in
+`characterScale` mode (with ` (no live target!)` if the last resolve was empty),
+`+ bigger` above `− smaller`, and `Axis` only for vector modes. The old
+`combined` method and `upScaleCombine` console command remain parseable for
+config/validator compatibility but are **deprecated** and unreachable from
+hotkeys.
+
+**Acceptance expectation for exactly-once recipes:** with these recipes
+**Ctrl+F2 must visibly grow the whole character and Ctrl+F3 shrink it**. If a
+variant does not do that, it is not uniform — do not accept it.
+
+#### Scripted probe (one launch, no eyeballing during the matrix)
+
+1. Launch, walk within ~5 m of the Valtra, press **Ctrl+F4** (or run
+   `upScaleProbe`). Wait for `[UniversalPassengers] [UPPROBE] done` (~30 s;
+   up to a couple of minutes if screenshots/loading are slow), then quit.
+2. The probe forces the preview character on for its duration, creates the H7
+   inspect camera for fixed seat-side framing (screenshots go to
+   `modSettings/UniversalPassengers/probe_<step>.png` when `saveScreenshot`
+   works), and runs:
+   - `V0` baseline;
+   - `V1 geo`, `V2 geoRoot`, `V3 geoSkel`, `V4 geoAnchor` at `s=1.15`, each
+     held 4 s and captured without and (when chain-origin drift exceeds 2 cm)
+     with automatic pivot compensation (`V1c`…`V4c`);
+   - `V4b` control: the old nested `ALL` spec at `1.15`;
+   - `V5 perBone` only if every `geo*` variant failed the uniformity ratio test
+     (per-bone proportional local-translation scaling of the skeleton component
+     subtree, with per-frame reapply if an idle animation is active).
+3. Grep `log.txt` only for `[UPPROBE]` lines: each step logs resolved nodes,
+   local/world scales, node-identity facts, ancestry pairs, pivot deltas, and a
+   one-liner such as
+   `[UPPROBE] V2 geoRoot s=1.15: bone=1.150 rigid=1.150 nodes='GEO, playerF' ancestry=none`;
+   a `summary:` and `winner:` line close the run.
+4. If there is a uniform winner, select it with **Ctrl+F6**, sweep 0.9 / 1.1
+   with **Ctrl+F3** / **Ctrl+F2** (`+` must grow the whole character), press
+   **Ctrl+F9**, and transcribe `characterScale="..."` +
+   `characterScaleMethod="<winner>"` into `config/vehicles.xml`.
+5. If no variant is uniform: descope `characterScale` (fit seats at scale 1.0
+   via `rootOffset`/IK only), per the plan's hard auto-descope exit. No further
+   scale iterations after that.
+
+`upScaleCombine` is deprecated dev-only and kept only for compatibility; use
+the four hotkey recipes or `upScaleMethod geo|geoRoot|geoSkel|geoAnchor|perBone`
+for individual diagnostics. `CharacterScaler` / `upScaleProbe` remain inert
+behind console/hotkey tooling if `characterScale` is descoped.
 
 ### Tuning keys
 
@@ -112,8 +149,8 @@ IK hand/foot target offsets scale by the same factor so limbs stay proportional.
 |---|---|
 | **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
 | **Ctrl+F5** | Dump the preview character node tree to log (`DEBUG CHAR`; depth 10; row visible only while preview is active) |
-| **Ctrl+F6** | Next `characterScale` recipe: ALL → SKEL+COMP → SKELETON → COMPONENTS → ROOT → ANCHOR → LINK |
-| **Ctrl+F4** | Previous `characterScale` recipe (wraps both ways) |
+| **Ctrl+F4** | Run the scripted `characterScale` probe (`upScaleProbe`; one run, logs `[UPPROBE]`) |
+| **Ctrl+F6** | Next `characterScale` recipe: GEO → GEO+ROOT → GEO+SKEL → GEO+ANCHOR |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
 | **Ctrl+F10** | Cycle mode/target |
@@ -128,33 +165,29 @@ Console commands (developer console): `upTuneStart [seat]`, `upTuneTarget <mode>
 `upTunePrint`, `upTuneDone`, `upTuneInspect [on|off|toggle] [x y z]`,
 `upDebugDumpCharacter` (dump the preview character node tree to log),
 `upTestRun` (fleet self-test),
-`upScaleMethod [combined[:members]|skeleton|components|root|anchor|link]`
+`upScaleProbe` (run the scripted `characterScale` probe),
+`upScaleMethod [combined[:members]|skeleton|components|root|anchor|link|geo|geoRoot|geoSkel|geoAnchor|perBone]`
 (dev-only diagnostic: switches the characterScale target method/spec and
-re-applies the current scale; never persisted and not a config attribute), and
-`upScaleCombine [skeleton|components|root|anchor]...` (dev-only diagnostic:
-sets the exact combined membership; no args prints the current set and usage).
-The console is optional — the recipe cycle and dump are available on
-**Ctrl+F6** / **Ctrl+F4** / **Ctrl+F5**. See [test/TESTING.md](test/TESTING.md)
-for how to enable the developer console if you want it.
+re-applies the current scale; never persisted), and
+`upScaleCombine [skeleton|components|root|anchor]...` (**deprecated** dev-only
+combined membership diagnostic; no args prints the current set and usage).
+The console is optional — the probe, recipe cycle, and dump are available on
+**Ctrl+F4** / **Ctrl+F6** / **Ctrl+F5**. See
+[test/TESTING.md](test/TESTING.md) for how to enable the developer console if
+you want it.
 
 Config `<seat>` supports optional per-chain IK overrides (`ikLeftArmOffset`,
 `ikLeftArmRotation`, `ikRightArmOffset`, `ikRightArmRotation`,
 `ikLeftFootOffset`, `ikLeftFootRotation`, `ikRightFootOffset`,
 `ikRightFootRotation`), `characterScale` (default `1.0`), and
-`characterScaleMethod` (optional; a single method name or
-`combined:<member>+<member>...`, e.g. `combined:skeleton+components+root+anchor`;
-absent inherits the module default recipe 1 `ALL`). The config attribute is
-deterministic and shipped with the mod, so cold loads reproduce the tuned scale
-recipe exactly. If `characterScale` is set without `characterScaleMethod`, the
-offline validator prints a warning because the seat inherits the default recipe.
-
-Combined sets containing an ancestor/descendant node pair (for example
-`anchor` and `root`, or the skeleton `root` and a component named `root`) log
-`TUNE combined ancestry warning: '<A>' is an ancestor of '<B>' (possible
-double-scale — judge visually)`. The warning is informational only — it is never
-blocked, because which transforms compose for skinned geometry is exactly what
-the eye test determines. It is logged once per recipe change (deduplicated by
-method + sorted node names), never on every nudge.
+`characterScaleMethod` (optional; a single method name such as `geoRoot`,
+`geoSkel`, `geoAnchor`, `geo`, `perBone`; `combined:<member>+...` remains
+parseable but deprecated; absent inherits the module default recipe
+`GEO+ROOT` / `geoRoot`). The config attribute is deterministic and shipped with
+the mod, so cold loads reproduce the tuned scale recipe exactly. If
+`characterScale` is set without `characterScaleMethod`, the offline validator
+prints a warning because the seat inherits the default recipe; it also warns
+(not fails) on deprecated `combined:` usage.
 
 Validate config offline (no game launch):
 

@@ -1,31 +1,35 @@
 --[[
     FS25 Universal Passengers
-    CharacterScaler: applies uniform characterScale to the character using a
-    selectable target recipe/method (default recipe 1 = ALL).
+    CharacterScaler: applies characterScale to the character using a selectable
+    exactly-once recipe/method (default recipe GEO+ROOT).
 
-    Evidence summary (plan sections 10.11-10.15):
-      - mesh/style container scale is bypassed for skinned geometry
-        (v0.2.5.0 moved only the rigid hat)
-      - skeleton-only scale moves only rigid bone-attached parts such as
-        hat/hair; skinned body/clothing stays frozen (v0.2.6.0)
-      - components scale isolates the player i3d component roots
-        (v0.2.7.0; the set that moved skinned geometry in v0.2.4.0)
-      - no single method scales the whole character acceptably, so the
-        "combined" method applies several methods' targets simultaneously at
-        one consistent scale value.
+    Engine model (plan section 10.16.1, consistent with all six earlier rounds):
+      - skinned vertices are computed in skeleton-relative space and drawn
+        through the skinned mesh's component transform, so the mesh component
+        root's scale reaches the skin (exactly once);
+      - rigid bone-attached parts (hat/hair/glasses) are drawn through their
+        bone-chain world transforms, so they follow scale applied to a single
+        node of their parent chain;
+      - scaling several nested hierarchy levels at once multiplies factors
+        (s^2/s^3), which can never be uniform -- hence the exactly-once rule.
+        This supersedes the earlier "combined consistent-scale" design.
 
-    Recipes (Ctrl+F6 next / Ctrl+F4 previous, wrapping both ways):
-      1 ALL        -> combined:skeleton+components+root+anchor (default)
-      2 SKEL+COMP  -> combined:skeleton+components
-      3 SKELETON   -> skeleton
-      4 COMPONENTS -> components
-      5 ROOT       -> root
-      6 ANCHOR     -> anchor
-      7 LINK       -> link
+    Recipes (Ctrl+F6 next, wrapping; exactly-once candidates only):
+      1 GEO        -> geo        (mesh component root only)
+      2 GEO+ROOT   -> geoRoot    (default; mesh component root + model root)
+      3 GEO+SKEL   -> geoSkel    (mesh component root + skeleton node)
+      4 GEO+ANCHOR -> geoAnchor  (mesh component root + rig character anchor)
 
     Methods:
-      "combined"   -> deduplicated union of the selected combined members'
-                      resolved target nodes
+      "geo"        -> mesh component root
+      "geoRoot"    -> mesh component root + playerModel.rootNode
+      "geoSkel"    -> mesh component root + playerModel.skeleton
+      "geoAnchor"  -> mesh component root + context.anchorNode
+      "perBone"    -> per-bone proportional local-translation scaling of the
+                      skeleton component subtree (translation only; probe V5)
+      "combined"   -> deduplicated union of selected combined members
+                      (deprecated; kept parseable/config-compatible, unreachable
+                      from hotkeys)
       "skeleton"   -> playerModel.skeleton
       "components" -> every live playerModel.components[i].node
       "root"       -> playerModel.rootNode
@@ -36,10 +40,10 @@
                       (experimental standalone diagnostic)
 
     Every recipe/membership change atomically re-composes: all previously
-    applied targets are reset to base scale before the stored scale is applied
-    to the new full set. Custom combined sets remain console-only via
-    upScaleCombine. Recipe/membership choices are dev-only diagnostics and are
-    never persisted (config characterScaleMethod reproduces them on cold load).
+    applied targets are reset to base scale/translation before the stored scale
+    is applied to the new full set. Diagnostics and recipe/method choices are
+    dev-only and never persisted (config characterScaleMethod reproduces them
+    on cold load).
 ]]
 
 UP = UP or {}
@@ -47,19 +51,16 @@ UP.CharacterScaler = UP.CharacterScaler or {}
 
 local CharacterScaler = UP.CharacterScaler
 
-CharacterScaler.METHODS = {"combined", "skeleton", "components", "root", "anchor", "link"}
+CharacterScaler.METHODS = {"combined", "skeleton", "components", "root", "anchor", "link", "geo", "geoRoot", "geoSkel", "geoAnchor", "perBone"}
 CharacterScaler.MEMBER_ORDER = {"skeleton", "components", "root", "anchor"}
 CharacterScaler.RECIPES = {
-    {name = "ALL", spec = "combined:skeleton+components+root+anchor"},
-    {name = "SKEL+COMP", spec = "combined:skeleton+components"},
-    {name = "SKELETON", spec = "skeleton"},
-    {name = "COMPONENTS", spec = "components"},
-    {name = "ROOT", spec = "root"},
-    {name = "ANCHOR", spec = "anchor"},
-    {name = "LINK", spec = "link"}
+    {name = "GEO", spec = "geo"},
+    {name = "GEO+ROOT", spec = "geoRoot"},
+    {name = "GEO+SKEL", spec = "geoSkel"},
+    {name = "GEO+ANCHOR", spec = "geoAnchor"}
 }
-CharacterScaler.recipeIndex = 1
-CharacterScaler.method = "combined"
+CharacterScaler.recipeIndex = 2
+CharacterScaler.method = "geoRoot"
 CharacterScaler.combinedMembers = {skeleton = true, components = true, root = true, anchor = true}
 CharacterScaler.combinedMemberCursor = 1
 CharacterScaler.modelStates = setmetatable({}, {__mode = "k"})
@@ -82,7 +83,22 @@ local function getNodeName(node)
     end
     return "?"
 end
+CharacterScaler.getNodeName = getNodeName
 
+local function getParentSafe(node)
+    if node == nil or node == 0 or type(getParent) ~= "function" then
+        return nil
+    end
+    local ok, parent = pcall(getParent, node)
+    if not ok then
+        return nil
+    end
+    return parent
+end
+
+---Collect all live nodes from playerModel.components (array or dictionary).
+-- @param table playerModel
+-- @return table nodes
 local function collectComponentNodes(playerModel)
     local nodes = {}
     local components = playerModel ~= nil and playerModel.components or nil
@@ -113,17 +129,115 @@ local function collectComponentNodes(playerModel)
     end
     return nodes
 end
+CharacterScaler.collectComponentNodes = collectComponentNodes
+
+---Find the component root ancestor of a node (node itself included).
+-- Walks getParent from node and returns the first node present in the live
+-- playerModel.components node set (node-identity compare); nil-guarded.
+-- @param entityId node
+-- @param table playerModel
+-- @return entityId|nil componentRoot
+function CharacterScaler.findComponentRootOf(node, playerModel)
+    if not isLiveNode(node) or playerModel == nil then
+        return nil
+    end
+    local componentNodes = collectComponentNodes(playerModel)
+    if #componentNodes == 0 then
+        return nil
+    end
+    local componentSet = {}
+    for _, componentNode in ipairs(componentNodes) do
+        componentSet[componentNode] = true
+    end
+
+    local current = node
+    local guard = 0
+    while isLiveNode(current) and guard < 1000 do
+        if componentSet[current] then
+            return current
+        end
+        local parent = getParentSafe(current)
+        if not isLiveNode(parent) or parent == current then
+            return nil
+        end
+        current = parent
+        guard = guard + 1
+    end
+    return nil
+end
+
+---Collect a node's subtree (breadth-first) up to a node cap.
+-- @param entityId rootNode
+-- @param integer cap
+-- @param boolean includeRoot
+-- @return table nodes
+local function collectSubtreeNodes(rootNode, cap, includeRoot)
+    local nodes = {}
+    if not isLiveNode(rootNode) then
+        return nodes
+    end
+    cap = cap or 1000
+    local queue = {}
+    if includeRoot then
+        nodes[1] = rootNode
+        queue[1] = rootNode
+    else
+        if getNumOfChildren ~= nil and getChildAt ~= nil then
+            local childCount = getNumOfChildren(rootNode) or 0
+            for i = 0, childCount - 1 do
+                local child = getChildAt(rootNode, i)
+                if isLiveNode(child) then
+                    table.insert(queue, child)
+                    table.insert(nodes, child)
+                    if #nodes >= cap then
+                        return nodes
+                    end
+                end
+            end
+        end
+    end
+
+    local head = 1
+    while head <= #queue and #nodes < cap do
+        local current = queue[head]
+        head = head + 1
+        if getNumOfChildren ~= nil and getChildAt ~= nil then
+            local childCount = getNumOfChildren(current) or 0
+            for i = 0, childCount - 1 do
+                local child = getChildAt(current, i)
+                if isLiveNode(child) then
+                    table.insert(queue, child)
+                    table.insert(nodes, child)
+                    if #nodes >= cap then
+                        return nodes
+                    end
+                end
+            end
+        end
+    end
+    return nodes
+end
+CharacterScaler.collectSubtreeNodes = collectSubtreeNodes
+
+local function deduplicateNodes(candidates)
+    local result = {}
+    local seen = {}
+    for _, node in ipairs(candidates or {}) do
+        if isLiveNode(node) and not seen[node] then
+            seen[node] = true
+            table.insert(result, node)
+        end
+    end
+    return result
+end
 
 local function getCharacterLinkNode(playerModel)
     local skeleton = playerModel ~= nil and playerModel.skeleton or nil
     if not isLiveNode(skeleton) then
         return nil
     end
-    if type(getParent) ~= "function" then
-        return nil
-    end
-    local ok, parent = pcall(getParent, skeleton)
-    if not ok or not isLiveNode(parent) then
+    local parent = getParentSafe(skeleton)
+    if not isLiveNode(parent) then
         return nil
     end
     -- Only the runtime characterLinkNode counts; if the skeleton is linked
@@ -133,6 +247,46 @@ local function getCharacterLinkNode(playerModel)
         return nil
     end
     return parent
+end
+
+local function resolveGeoTargets(method, playerModel, context)
+    local meshComponentRoot = CharacterScaler.findComponentRootOf(playerModel.mesh, playerModel)
+    if not isLiveNode(meshComponentRoot) then
+        if UP.warn ~= nil then
+            UP.warn(string.format("characterScale: mesh component root not found for method '%s'",
+                tostring(method)))
+        end
+        return {}
+    end
+    if method == "geo" then
+        return {meshComponentRoot}
+    elseif method == "geoRoot" then
+        if not isLiveNode(playerModel.rootNode) then
+            if UP.warn ~= nil then
+                UP.warn("characterScale: model rootNode missing for method 'geoRoot'")
+            end
+            return {}
+        end
+        return deduplicateNodes({meshComponentRoot, playerModel.rootNode})
+    elseif method == "geoSkel" then
+        if not isLiveNode(playerModel.skeleton) then
+            if UP.warn ~= nil then
+                UP.warn("characterScale: skeleton node missing for method 'geoSkel'")
+            end
+            return {}
+        end
+        return deduplicateNodes({meshComponentRoot, playerModel.skeleton})
+    elseif method == "geoAnchor" then
+        local anchorNode = context ~= nil and context.anchorNode or nil
+        if not isLiveNode(anchorNode) then
+            if UP.warn ~= nil then
+                UP.warn("characterScale: rig anchor node missing for method 'geoAnchor'")
+            end
+            return {}
+        end
+        return deduplicateNodes({meshComponentRoot, anchorNode})
+    end
+    return {}
 end
 
 local function resolveTargetForMethod(method, playerModel, context, members)
@@ -150,6 +304,17 @@ local function resolveTargetForMethod(method, playerModel, context, members)
     elseif method == "anchor" then
         local anchorNode = context ~= nil and context.anchorNode or nil
         return {anchorNode}
+    elseif method == "geo" or method == "geoRoot" or method == "geoSkel" or method == "geoAnchor" then
+        return resolveGeoTargets(method, playerModel, context)
+    elseif method == "perBone" then
+        local skeletonComponentRoot = CharacterScaler.findComponentRootOf(playerModel.skeleton, playerModel)
+        if not isLiveNode(skeletonComponentRoot) then
+            if UP.warn ~= nil then
+                UP.warn("characterScale: skeleton component root not found for method 'perBone'")
+            end
+            return {}
+        end
+        return collectSubtreeNodes(skeletonComponentRoot, 1000, true)
     elseif method == "combined" then
         local memberSet = members or CharacterScaler.combinedMembers or {}
         local union = {}
@@ -178,30 +343,54 @@ local function resolveTargetForMethod(method, playerModel, context, members)
     return {}
 end
 
-local function isAncestorOf(ancestor, node)
-    if ancestor == nil or node == nil or ancestor == node then
-        return false
-    end
-    if type(getParent) ~= "function" then
+---Check whether ancestor is a strict ancestor of node in the scene graph.
+-- @param entityId ancestor
+-- @param entityId node
+-- @return boolean
+function CharacterScaler.isAncestorOf(ancestor, node)
+    if not isLiveNode(ancestor) or not isLiveNode(node) or ancestor == node then
         return false
     end
     local current = node
     local guard = 0
-    while current ~= nil and guard < 1000 do
-        local ok, parent = pcall(getParent, current)
-        if not ok then
+    while isLiveNode(current) and guard < 1000 do
+        local parent = getParentSafe(current)
+        if not isLiveNode(parent) then
             return false
         end
         if parent == ancestor then
             return true
         end
-        if parent == nil or parent == 0 or parent == current then
+        if parent == current then
             return false
         end
         current = parent
         guard = guard + 1
     end
     return false
+end
+
+---Return ancestor/descendant pair descriptions for a node list.
+-- @param table nodes
+-- @return table pairs e.g. {"'playerF' is an ancestor of 'GEO'"}
+function CharacterScaler.getAncestryPairs(nodes)
+    local pairs = {}
+    if nodes == nil or #nodes < 2 then
+        return pairs
+    end
+    for i = 1, #nodes - 1 do
+        for j = i + 1, #nodes do
+            local a, b = nodes[i], nodes[j]
+            if CharacterScaler.isAncestorOf(a, b) then
+                table.insert(pairs, string.format("'%s' is an ancestor of '%s'",
+                    getNodeName(a), getNodeName(b)))
+            elseif CharacterScaler.isAncestorOf(b, a) then
+                table.insert(pairs, string.format("'%s' is an ancestor of '%s'",
+                    getNodeName(b), getNodeName(a)))
+            end
+        end
+    end
+    return pairs
 end
 
 local function logCombinedAncestry(nodes)
@@ -218,19 +407,10 @@ local function logCombinedAncestry(nodes)
         return
     end
     CharacterScaler.lastAncestryWarnKey = warnKey
-    for i = 1, #nodes - 1 do
-        for j = i + 1, #nodes do
-            local a, b = nodes[i], nodes[j]
-            if isAncestorOf(a, b) then
-                UP.log(string.format(
-                    "TUNE combined ancestry warning: '%s' is an ancestor of '%s' (possible double-scale — judge visually)",
-                    getNodeName(a), getNodeName(b)))
-            elseif isAncestorOf(b, a) then
-                UP.log(string.format(
-                    "TUNE combined ancestry warning: '%s' is an ancestor of '%s' (possible double-scale — judge visually)",
-                    getNodeName(b), getNodeName(a)))
-            end
-        end
+    for _, pairText in ipairs(CharacterScaler.getAncestryPairs(nodes)) do
+        UP.log(string.format(
+            "TUNE combined ancestry warning: %s (possible double-scale — judge visually)",
+            pairText))
     end
 end
 
@@ -256,7 +436,7 @@ function CharacterScaler.formatCombinedSet()
     return table.concat(names, "+")
 end
 
----Return the next combined member that Ctrl+F4 will toggle.
+---Return the next combined member that Ctrl+F4 used to toggle (legacy).
 -- @return string member
 function CharacterScaler.getNextCombinedMember()
     local order = CharacterScaler.MEMBER_ORDER or {}
@@ -268,6 +448,7 @@ function CharacterScaler.getNextCombinedMember()
 end
 
 ---Replace the combined member set with an exact list of member names.
+-- Deprecated: kept for config/console compatibility (upScaleCombine).
 -- @param table list Array of member names (e.g. {"skeleton", "root"})
 -- @return boolean ok, string|nil error
 function CharacterScaler.setCombinedMembers(list)
@@ -297,8 +478,6 @@ function CharacterScaler.setCombinedMembers(list)
         CharacterScaler.combinedMembers[member] = newSet[member] == true
     end
 
-    -- Point the next-toggle cursor at the first member not currently active
-    -- (wraps to the first member when all are active).
     local cursor = 1
     for i, member in ipairs(order) do
         if not CharacterScaler.combinedMembers[member] then
@@ -313,7 +492,7 @@ function CharacterScaler.setCombinedMembers(list)
     return true
 end
 
----Toggle the next combined member (fixed order) then advance the cursor.
+---Legacy toggle-then-advance combined member helper (unreachable from hotkeys).
 -- @return string toggledMember, table newMemberNames
 function CharacterScaler.cycleCombinedMember()
     local order = CharacterScaler.MEMBER_ORDER or {}
@@ -348,18 +527,18 @@ function CharacterScaler.parseMethodSpec(spec)
         method = text
         rest = nil
     end
-    method = method:lower()
-
-    local validMethod = false
+    local wantedMethod = method:lower()
+    local canonicalMethod = nil
     for _, candidate in ipairs(CharacterScaler.METHODS or {}) do
-        if candidate == method then
-            validMethod = true
+        if tostring(candidate):lower() == wantedMethod then
+            canonicalMethod = candidate
             break
         end
     end
-    if not validMethod then
+    if canonicalMethod == nil then
         return nil, "unknown method '" .. tostring(spec) .. "'"
     end
+    method = canonicalMethod
 
     if method == "combined" then
         local members = nil
@@ -512,7 +691,7 @@ end
 -- @param table|nil context {anchorNode = rig character anchor}
 -- @return table nodes (may be empty), string method
 function CharacterScaler.resolveTarget(playerModel, context)
-    local method = CharacterScaler.method or "combined"
+    local method = CharacterScaler.method or "geoRoot"
     if playerModel == nil then
         return {}, method
     end
@@ -530,7 +709,7 @@ function CharacterScaler.applyScale(playerModel, scale, context, methodSpec)
         return false, nil
     end
 
-    local method = CharacterScaler.method or "combined"
+    local method = CharacterScaler.method or "geoRoot"
     local members = nil
     if type(methodSpec) == "table" then
         method = methodSpec.method or method
@@ -577,27 +756,44 @@ function CharacterScaler.applyScale(playerModel, scale, context, methodSpec)
         state.baseTranslations = {}
     end
 
-    for _, node in ipairs(nodes) do
-        local base = state.baseScales[node]
-        if base == nil then
-            local sx, sy, sz = getScale(node)
-            base = {sx or 1, sy or 1, sz or 1}
-            state.baseScales[node] = base
-        end
-        setScale(node, base[1] * scale, base[2] * scale, base[3] * scale)
-        if method == "link" then
+    if method == "perBone" then
+        -- Per-bone proportional scaling: scale each node's local translation
+        -- only; never touch local scales (bones remain unit-scaled).
+        for _, node in ipairs(nodes) do
             local baseTranslation = state.baseTranslations[node]
             if baseTranslation == nil then
                 local tx, ty, tz = getTranslation(node)
                 baseTranslation = {tx or 0, ty or 0, tz or 0}
                 state.baseTranslations[node] = baseTranslation
             end
-            -- Scale the skeleton subtree around the model/parent origin
-            -- rather than around characterLinkNode's own offset.
             setTranslation(node,
                 baseTranslation[1] * scale,
                 baseTranslation[2] * scale,
                 baseTranslation[3] * scale)
+        end
+    else
+        for _, node in ipairs(nodes) do
+            local base = state.baseScales[node]
+            if base == nil then
+                local sx, sy, sz = getScale(node)
+                base = {sx or 1, sy or 1, sz or 1}
+                state.baseScales[node] = base
+            end
+            setScale(node, base[1] * scale, base[2] * scale, base[3] * scale)
+            if method == "link" then
+                local baseTranslation = state.baseTranslations[node]
+                if baseTranslation == nil then
+                    local tx, ty, tz = getTranslation(node)
+                    baseTranslation = {tx or 0, ty or 0, tz or 0}
+                    state.baseTranslations[node] = baseTranslation
+                end
+                -- Scale the skeleton subtree around the model/parent origin
+                -- rather than around characterLinkNode's own offset.
+                setTranslation(node,
+                    baseTranslation[1] * scale,
+                    baseTranslation[2] * scale,
+                    baseTranslation[3] * scale)
+            end
         end
     end
 
@@ -605,6 +801,196 @@ function CharacterScaler.applyScale(playerModel, scale, context, methodSpec)
     state.lastNodes = nodes
     state.lastNode = #nodes == 1 and nodes[1] or nil
     return true, nodes
+end
+
+local function worldPosSafe(node)
+    if not isLiveNode(node) or type(getWorldTranslation) ~= "function" then
+        return nil
+    end
+    local ok, x, y, z = pcall(getWorldTranslation, node)
+    if ok and x ~= nil and y ~= nil and z ~= nil then
+        return {x, y, z}
+    end
+    return nil
+end
+
+---Return current world positions of the two chain origins for pivot math.
+-- @param table playerModel
+-- @return table|nil {skeletonRoot, meshComponentRoot, skeletonPos, meshPos}
+function CharacterScaler.getOriginPositions(playerModel)
+    if playerModel == nil then
+        return nil
+    end
+    local function worldPos(node)
+        return worldPosSafe(node)
+    end
+
+    local meshRoot = CharacterScaler.findComponentRootOf(playerModel.mesh, playerModel)
+    if not isLiveNode(meshRoot) then
+        meshRoot = playerModel.mesh
+    end
+    local skeletonRoot = playerModel.skeleton
+    return {
+        skeletonRoot = skeletonRoot,
+        meshComponentRoot = meshRoot,
+        skeletonPos = worldPos(skeletonRoot),
+        meshPos = worldPos(meshRoot)
+    }
+end
+
+---Compute world deltas of the chain origins relative to a captured baseline.
+-- @param table playerModel
+-- @param table baseline {skeletonPos, meshPos}
+-- @return table skeletonDelta, table meshDelta
+function CharacterScaler.getOriginDeltas(playerModel, baseline)
+    local zero = {0, 0, 0}
+    if playerModel == nil or baseline == nil then
+        return {0, 0, 0}, {0, 0, 0}
+    end
+    local current = CharacterScaler.getOriginPositions(playerModel)
+    local function delta(currentPos, basePos)
+        if currentPos == nil or basePos == nil then
+            return {0, 0, 0}
+        end
+        return {
+            currentPos[1] - basePos[1],
+            currentPos[2] - basePos[2],
+            currentPos[3] - basePos[3]
+        }
+    end
+    return delta(current.skeletonPos, baseline.skeletonPos),
+        delta(current.meshPos, baseline.meshPos)
+end
+
+---Pin a node's world position by adjusting its local translation (base captured
+-- once for resetScale; reversible).
+local function pinNodeWorld(state, node, targetPos)
+    if state == nil or not isLiveNode(node) or targetPos == nil then
+        return false
+    end
+    if state.baseTranslations[node] == nil then
+        local tx, ty, tz = getTranslation(node)
+        state.baseTranslations[node] = {tx or 0, ty or 0, tz or 0}
+    end
+    local parent = getParentSafe(node)
+    if isLiveNode(parent) and type(worldToLocal) == "function" then
+        local ok, lx, ly, lz = pcall(worldToLocal, parent, targetPos[1], targetPos[2], targetPos[3])
+        if ok and lx ~= nil and ly ~= nil and lz ~= nil then
+            setTranslation(node, lx, ly, lz)
+            return true
+        end
+    end
+    setTranslation(node, targetPos[1], targetPos[2], targetPos[3])
+    return true
+end
+
+local function vectorMagnitude(v)
+    if v == nil then
+        return 0
+    end
+    return math.sqrt((v[1] or 0) ^ 2 + (v[2] or 0) ^ 2 + (v[3] or 0) ^ 2)
+end
+
+local function ancestorDistance(ancestor, node)
+    if not isLiveNode(ancestor) or not isLiveNode(node) then
+        return nil
+    end
+    if ancestor == node then
+        return 0
+    end
+    local current = node
+    local distance = 0
+    local guard = 0
+    while isLiveNode(current) and guard < 1000 do
+        local parent = getParentSafe(current)
+        if not isLiveNode(parent) then
+            return nil
+        end
+        distance = distance + 1
+        if parent == ancestor then
+            return distance
+        end
+        if parent == current then
+            return nil
+        end
+        current = parent
+        guard = guard + 1
+    end
+    return nil
+end
+
+---Pin skeleton and mesh chain origins to their baseline world positions by
+-- adjusting the scaled bone-chain node and the scaled mesh component root.
+-- @param table playerModel
+-- @param table baseline {skeletonPos, meshPos}
+-- @return table|nil info {skelBefore, geoBefore, skelAfter, geoAfter, adjusted}
+function CharacterScaler.applyPivotCompensation(playerModel, baseline)
+    if playerModel == nil or baseline == nil then
+        return nil
+    end
+    local state = CharacterScaler.modelStates[playerModel]
+    if state == nil then
+        return nil
+    end
+    local scaledNodes = state.lastNodes or {}
+    local skeletonRoot = playerModel.skeleton
+    local meshRoot = CharacterScaler.findComponentRootOf(playerModel.mesh, playerModel)
+    if not isLiveNode(meshRoot) then
+        meshRoot = playerModel.mesh
+    end
+
+    local skelBefore, geoBefore = CharacterScaler.getOriginDeltas(playerModel, baseline)
+    local info = {
+        skelBefore = skelBefore,
+        geoBefore = geoBefore,
+        adjusted = {}
+    }
+
+    -- Choose the scaled bone-chain node closest to the skeleton root (it is
+    -- the node whose scale displaced the skeleton chain origin).
+    local bestNode, bestDistance = nil, math.huge
+    if isLiveNode(skeletonRoot) then
+        for _, node in ipairs(scaledNodes) do
+            local distance = ancestorDistance(node, skeletonRoot)
+            if distance ~= nil and distance < bestDistance then
+                bestDistance = distance
+                bestNode = node
+            end
+        end
+    end
+
+    if bestNode ~= nil and baseline.skeletonPos ~= nil
+        and vectorMagnitude(skelBefore) > 0.000001 then
+        -- Shift the scaled bone-chain node by -skelDelta so the skeleton root
+        -- origin returns to its baseline world position.
+        local nodePos = worldPosSafe(bestNode)
+        if nodePos ~= nil then
+            local targetPos = {
+                nodePos[1] - skelBefore[1],
+                nodePos[2] - skelBefore[2],
+                nodePos[3] - skelBefore[3]
+            }
+            if pinNodeWorld(state, bestNode, targetPos) then
+                table.insert(info.adjusted, getNodeName(bestNode))
+            end
+        end
+    end
+
+    -- Pinning the skeleton chain node may also move the mesh component root
+    -- (shared ancestor); pin its final world position afterwards.
+    if isLiveNode(meshRoot) and baseline.meshPos ~= nil then
+        local _, geoRemaining = CharacterScaler.getOriginDeltas(playerModel, baseline)
+        if vectorMagnitude(geoRemaining) > 0.000001 then
+            if pinNodeWorld(state, meshRoot, baseline.meshPos) then
+                table.insert(info.adjusted, getNodeName(meshRoot))
+            end
+        end
+    end
+
+    local skelAfter, geoAfter = CharacterScaler.getOriginDeltas(playerModel, baseline)
+    info.skelAfter = skelAfter
+    info.geoAfter = geoAfter
+    return info
 end
 
 ---Advance to the next scale method (wraps around METHODS order).
@@ -623,7 +1009,8 @@ function CharacterScaler.cycleMethod()
     return CharacterScaler.method
 end
 
----Reset a model's scaled target node(s) to their captured base scales.
+---Reset a model's scaled target node(s) to their captured base scales and
+-- translations (restores all pivot/per-bone/local translation edits).
 -- @param table playerModel
 function CharacterScaler.resetScale(playerModel)
     if playerModel == nil then

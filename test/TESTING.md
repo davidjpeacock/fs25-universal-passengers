@@ -13,6 +13,7 @@ zero game launches.
 | Profile / savegames | `/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steamuser/Documents/My Games/FarmingSimulator2025/` |
 | Game log | `.../FarmingSimulator2025/log.txt` |
 | Mod zip (`package.sh` target) | `.../FarmingSimulator2025/mods/FS25_UniversalPassengers.zip` |
+| Probe screenshots (best effort) | `.../FarmingSimulator2025/modSettings/UniversalPassengers/probe_<step>.png` |
 
 Launch command used in Phase 1:
 
@@ -47,9 +48,8 @@ save loads; the game window may appear on a different i3 window/workspace.
 4. Press **Ctrl+F10** to cycle the mode (what you are adjusting), and
    **Ctrl+F11** to cycle the axis X → Y → Z for 3-axis modes.
 5. Use **Ctrl+F2** (Up / plus) and **Ctrl+F3** (Down / minus) to
-   adjust the selected value. For `characterScale`, Up grows the character and
-   Down shrinks it. Both directions are logged (`TUNE nudge ...`) and the
-   Help Menu value updates immediately.
+   adjust the selected value. Both directions are logged (`TUNE nudge ...`) and
+   the Help Menu value updates immediately.
 6. Press **Ctrl+F12** to switch between fine and coarse steps.
 7. When it looks right, press **Ctrl+F9** (**Done**). This logs one
    `[UniversalPassengers] TUNE DONE <file> seat N: ...` line per seat.
@@ -81,8 +81,8 @@ controls and labels are readable, then restored when tuning stops.
 |---|---|
 | **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
 | **Ctrl+F5** | Dump the preview character node tree to log (`DEBUG CHAR`; depth 10; row visible only while preview is active) |
-| **Ctrl+F6** | Next `characterScale` recipe: ALL → SKEL+COMP → SKELETON → COMPONENTS → ROOT → ANCHOR → LINK |
-| **Ctrl+F4** | Previous `characterScale` recipe (wraps both ways) |
+| **Ctrl+F4** | Run the scripted `characterScale` probe (`upScaleProbe`; logs `[UPPROBE]`) |
+| **Ctrl+F6** | Next `characterScale` recipe: GEO → GEO+ROOT → GEO+SKEL → GEO+ANCHOR |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
 | **Ctrl+F10** | Cycle mode/target |
@@ -95,41 +95,88 @@ Steps: translation `0.01 m` fine / `0.05 m` coarse; rotation `1°` fine / `5°`
 coarse; character scale `0.01` fine / `0.05` coarse. Modes cycle through
 `rootOffset`, `characterRotation`, `cameraOffset`, `cameraRotation`, then
 `ikLeftArm`, `ikRightArm`, `ikLeftFoot`, `ikRightFoot` offset and rotation
-attributes, then `characterScale`. `characterScale` uses a fixed recipe cycle
-(**Ctrl+F6** next / **Ctrl+F4** previous, wrapping): `ALL`
-(`combined:skeleton+components+root+anchor`; default) → `SKEL+COMP`
-(`combined:skeleton+components`) → `SKELETON` → `COMPONENTS` → `ROOT` →
-`ANCHOR` → `LINK` (standalone diagnostic). Every recipe change atomically
-resets applied targets and re-composes the stored scale so the visible state
-always equals the current recipe × current value; empty sets are unreachable
-from hotkeys (custom sets remain console-only via `upScaleCombine`). The Help
-Menu shows `Recipe <i>/<n> <NAME>` only in `characterScale` mode, with
-` (no live target!)` appended if the last resolve was empty; the previous-recipe
-row points at the same live recipe. The `Axis` row appears only for vector
-modes; the `+ bigger` / `+ <axis>` row is listed above `− smaller` / `− <axis>`.
-Corrected rationale: mesh/style-node scale is bypassed for skinned geometry
-(0.2.5.0 moved only rigid hats); skeleton-only scale moves only rigid
-bone-attached parts such as hat/hair while the skinned body/clothing stays
-frozen (0.2.6.0); `components` scales the player i3d component root nodes
-(isolating the set that moved the skinned body in 0.2.4.0); `combined` applies
-several methods' targets simultaneously at one consistent scale value. Because
-the engine composes skinned geometry through scaled containers/bones/components,
-the *visible* direction may appear inverted on some recipes (the character can
-look smaller while the value grows) even though key wiring and labels are
-consistent (`Ctrl+F2` = + grow, `Ctrl+F3` = − shrink); judge by eye per recipe.
-IK target offsets scale proportionally.
+attributes, then `characterScale`.
+
+### characterScale: root cause, engine model, recipes
+
+The earlier `ALL`/combined recipes scaled nested hierarchy levels at once
+(anchor + model root + component roots + skeleton), so different parts received
+s^k factors and no combination containing nested pairs could ever be uniform.
+The corrected rule is **exactly-once-per-chain**:
+
+- Skinned geometry is computed in skeleton-relative space and drawn through the
+  skinned mesh component root (`GEO`), so only that component transform's scale
+  reaches the skin, once.
+- Rigid bone-attached parts (hat/hair/glasses) are drawn through bone-chain
+  world transforms and follow scale on a single node of their parent chain.
+- Container/anchor scale alone is bypassed for skinned vertices.
+
+Hotkey recipes are therefore pruned to the four exactly-once candidates, with
+**Ctrl+F6** cycling and wrapping: `GEO` (`geo`) → `GEO+ROOT` (`geoRoot`,
+default) → `GEO+SKEL` (`geoSkel`) → `GEO+ANCHOR` (`geoAnchor`). Every recipe
+change atomically resets applied targets and re-composes the stored scale so the
+visible state always equals the current recipe × current value. Empty sets are
+unreachable from hotkeys. The Help Menu shows `Recipe <i>/<n> <NAME>` only in
+`characterScale` mode, with ` (no live target!)` appended if the last resolve
+was empty; `+ bigger` is listed above `− smaller`, and `Axis` appears only for
+vector modes. `combined` and `upScaleCombine` remain parseable but are
+deprecated and unreachable from hotkeys.
+
+**Acceptance expectation:** with exactly-once recipes **Ctrl+F2 must visibly
+grow the whole character and Ctrl+F3 shrink it**. If a recipe does not do that,
+it is not uniform.
+
+### Scripted `upScaleProbe` workflow (one launch)
+
+1. User (about a minute): launch save slot 3, walk within ~5 m of the Valtra,
+   press **Ctrl+F4** (or run `upScaleProbe`), wait for
+   `[UniversalPassengers] [UPPROBE] done`, then quit. No eyeballing during the
+   matrix.
+2. Probe steps: `V0` baseline; `V1 geo`, `V2 geoRoot`, `V3 geoSkel`,
+   `V4 geoAnchor` at `s=1.15`; each geo* variant repeated with pivot
+   compensation (`V1c`…`V4c`) if skeleton/mesh origin drift exceeds 2 cm;
+   `V4b` old nested `ALL` control at `1.15`; `V5 perBone` only if all geo*
+   variants failed the uniformity ratio test. It forces preview ON for the run,
+   restores the pre-probe preview state, and stops the H7 inspect camera it
+   created. Screenshots are best effort (`modSettings/UniversalPassengers/`).
+3. Agent: grep only `[UPPROBE]` from `log.txt`; read the per-step one-liners
+   (`bone=` / `rigid=` ratios, `nodes=`, `ancestry=`), node/local/world-scale
+   and identity lines, pivot deltas, the `summary:` line and `winner:` line.
+   No user time needed.
+4. Decision:
+   - **Uniform winner:** user selects the winning recipe with **Ctrl+F6**
+     (only the four exactly-once recipes), sweeps 0.9 / 1.1 with
+     **Ctrl+F3** /**Ctrl+F2** (`+` must grow the whole character), picks the
+     value, and presses **Ctrl+F9**. Agent greps `TUNE DONE`, transcribes
+     `characterScale="..."` + `characterScaleMethod="<winner>"` into
+     `config/vehicles.xml`, validates, packages, and does one cold-load
+     verification launch.
+   - **Uniform but drifting:** use the compensated variant as winner (the probe
+     already captured both).
+   - **No uniform variant:** hard auto-descope — remove `characterScale` from
+     the user-facing tuning modes/hotkeys/Help rows, keep `CharacterScaler` +
+     `upScaleProbe` inert behind dev console tooling with a doc note ("no
+     supported engine path for HumanModel scaling; re-run `upScaleProbe` after
+     game updates"), deprecate `characterScale` / `characterScaleMethod` in the
+     validator with warnings, and fit seats at scale 1.0 via rootOffset/IK
+     (Phase 1 style). No further scale iterations.
+
+`upScaleCombine [skeleton|components|root|anchor]...` is deprecated dev-only
+(set of the old combined method; no args prints current set + usage).
+`upScaleMethod` usage includes the new methods:
+`[combined[:members]|skeleton|components|root|anchor|link|geo|geoRoot|geoSkel|geoAnchor|perBone]`.
 
 ## Console commands (developer console)
 
-The console is optional for verification — **Ctrl+F6** cycles the scale method
-and **Ctrl+F5** dumps the character tree. To enable the developer console:
-quit the game, edit `game.xml` and set
-`<development><controls>true</controls></development>` (leave
-`openDevConsole` alone), launch, then press the key between `Esc` and `1` to open
-the console. Run `upScaleMethod` / `upDebugDumpCharacter` / `upTestRun` there,
-and revert `controls` to `false` afterwards. Note: `<console enable="true"/>`
-under `<logging>` is only the in-game log echo — it is **not** the developer
-console.
+The console is optional for verification — **Ctrl+F4** runs the probe,
+**Ctrl+F6** cycles recipes, and **Ctrl+F5** dumps the character tree. To enable
+the developer console: quit the game, edit `game.xml` and set
+`<development><controls>true</controls></development>` (leave `openDevConsole`
+alone), launch, then press the key between `Esc` and `1` to open the console.
+Run `upScaleProbe` / `upScaleMethod` / `upDebugDumpCharacter` / `upTestRun`
+there, and revert `controls` to `false` afterwards. Note:
+`<console enable="true"/>` under `<logging>` is only the in-game log echo — it
+is **not** the developer console.
 
 | Command | Purpose |
 |---|---|
@@ -143,8 +190,9 @@ console.
 | `upTuneDone` | Alias for `upTunePrint` |
 | `upTuneInspect [on\|off\|toggle] [x y z]` | Toggle deterministic inspect camera, optional vehicle-local seat offset |
 | `upDebugDumpCharacter` | Dump the preview character node tree (name, translation, scale, visibility; depth 10) to log |
-| `upScaleMethod [combined[:members]\|skeleton\|components\|root\|anchor\|link]` | Dev-only diagnostic: switch the characterScale target method/spec (never persisted, not a config attribute) |
-| `upScaleCombine [skeleton\|components\|root\|anchor]...` | Dev-only diagnostic: set the exact combined membership (no args prints current set + usage) |
+| `upScaleProbe` | Run the scripted characterScale probe (one launch; logs `[UPPROBE]` lines) |
+| `upScaleMethod [combined[:members]\|skeleton\|components\|root\|anchor\|link\|geo\|geoRoot\|geoSkel\|geoAnchor\|perBone]` | Dev-only diagnostic: switch the characterScale target method/spec (never persisted, not a config attribute) |
+| `upScaleCombine [skeleton\|components\|root\|anchor]...` | **Deprecated** dev-only diagnostic: set the exact combined membership (no args prints current set + usage) |
 | `upTestRun` | Run self-test over configured vehicles in the mission |
 
 Fast path when the user dictates a value: run one `upTuneSet`/`upTuneNudge`
@@ -162,7 +210,8 @@ scalar syntax (`characterScale`), `characterScaleMethod` method/member names,
 `attach` values, redundant vanilla-passenger entries, duplicate filenames, and
 missing `input_<action>` l10n entries. It prints one `[OK]`/`[FAIL]` line per
 check and exits nonzero on any failure; a `characterScale` without
-`characterScaleMethod` prints a `[WARN]` (inherits module default recipe `ALL`).
+`characterScaleMethod` prints a `[WARN]` (inherits module default `GEO+ROOT`),
+and deprecated `combined:` usage prints a `[WARN]` (still accepted).
 
 ## Self-test (`upTestRun`)
 
@@ -185,7 +234,8 @@ a deterministic framing. `upTuneInspect` creates a temporary camera on the cab
 side looking at the seat, activates it, and deletes it on toggle-off. It is
 never persisted and is disabled on dedicated servers. Optional `x y z` args
 give a vehicle-local offset from the seat anchor; default is
-`(side * 2.2, 0.4, -0.5)`, FOV 50°.
+`(side * 2.2, 0.4, -0.5)`, FOV 50°. The scale probe uses this camera (if
+available) for its best-effort screenshots.
 
 ## Troubleshooting
 
@@ -194,42 +244,42 @@ give a vehicle-local offset from the seat anchor; default is
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.9.0` and
-  `tuning action registered: UP_TUNE_MODE`. If you see an older version, you
+- **Old build loaded:** check `log.txt` for `Version: 0.2.10.0` and
+  `tuning action registered: UP_SCALE_METHOD`. If you see an older version, you
   copied the stale zip; run `./package.sh` and relaunch.
 - **Character scaling:** `TUNE scale <value> (method=<method>) applied to node
   '<name>'` in the log shows which node(s) were actually scaled (default recipe
-  `ALL`; use **Ctrl+F6** next recipe / **Ctrl+F4** previous recipe, or
-  `upScaleMethod` / `upScaleCombine` in the console). `TUNE DONE` includes
-  `scaleMethod="combined:<members>"` (or the single method name), and the
-  optional `characterScaleMethod` config attribute reproduces it on cold load.
-  If a recipe looks wrong, check that line and the `TUNE key UP_TUNE_...`
+  `GEO+ROOT` / `geoRoot`; **Ctrl+F6** cycles the four exactly-once recipes).
+  `TUNE DONE` includes `scaleMethod="<method>"` (or
+  `scaleMethod="combined:<members>"` for the deprecated combined method), and
+  the optional `characterScaleMethod` config attribute reproduces it on cold
+  load. If a recipe looks wrong, check that line and the `TUNE key UP_TUNE_...`
   direction log; **Ctrl+F5** / `upDebugDumpCharacter` dumps the node
-  hierarchy/scale ground truth. Remember the visible effect can invert per
-  recipe (judge by eye).
+  hierarchy/scale ground truth. With exactly-once recipes `+` must grow the
+  whole character; if not, the variant is not uniform.
 - **`Recipe i/n NAME (no live target!)`:** the active recipe resolved zero live
-  targets on the last apply (for example a custom console-only set with no
-  matching nodes); `+`/`−` presses have nothing to scale. Cycle to a built-in
-  recipe (**Ctrl+F6** / **Ctrl+F4**) or fix membership with `upScaleCombine`.
-- **Combined ancestry warning:** `TUNE combined ancestry warning: '<A>' is an
-  ancestor of '<B>' (possible double-scale — judge visually)` means two
-  selected combined targets are in the same parent/child chain (for example
-  `anchor` is an ancestor of the model `root`, or the skeleton `root` shares its
-  name with a component `root`). It is logged once per recipe change
-  (deduplicated by method + sorted node names), never on every nudge, and never
-  blocks the combination — judge the result by eye; the warning just flags a
-  possible double-scale.
+  targets on the last apply (for example a mesh component root could not be
+  resolved); `+`/`−` presses have nothing to scale. Cycle to another recipe
+  (**Ctrl+F6**) or use `upScaleProbe` / `upScaleMethod` diagnostics.
+- **Deprecated combined:** old `ALL`/`SKEL+COMP` recipes and `upScaleCombine`
+  scale multiple nested levels and are mathematically non-uniform. They remain
+  parseable/console-accessible only for compatibility; the validator warns on
+  `combined:` in config.
+- **Probe errors / screenshots skipped:** `upScaleProbe` logs `[UPPROBE] aborted`
+  or `screenshots skipped` if loading/style/inspect camera is unavailable; the
+  numeric `[UPPROBE]` lines and `summary:` / `winner:` still suffice. Probe is
+  disabled on dedicated servers and never persists or syncs anything.
 - **Only one direction appears to move:** watch the Help Menu numeric value and
   grep `TUNE nudge` in `log.txt`; both Down and Up log their resulting value.
-  Camera offset/rotation changes are now synced into the live `VehicleCamera`
-  cache, so they should visibly change the passenger camera view.
+  Camera offset/rotation changes are synced into the live `VehicleCamera`
+  cache, so they visibly change the passenger camera view.
 
 ## Batch protocol
 
 1. Decide all checks/offsets up front.
 2. Package once and launch once.
-3. Grep `log.txt` for `[UniversalPassengers]`, `[UPTEST]`, `TUNE DONE`, and
-   `TUNE nudge` only; never dump the whole log.
+3. Grep `log.txt` for `[UniversalPassengers]`, `[UPTEST]`, `[UPPROBE]`,
+   `TUNE DONE`, and `TUNE nudge` only; never dump the whole log.
 4. Read screenshots only for agent-fallback verification, cropped to the
    inspect-camera framing.
 5. Keep temporary probe instrumentation removable; verify the final zip without

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.9.0</version>
+    <version>0.2.10.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.10.0
+- characterScale experiment hardening: hotkey recipes pruned to exactly-once candidates GEO -> GEO+ROOT (new default) -> GEO+SKEL -> GEO+ANCHOR (nested combined recipes removed as mathematically non-uniform: scaling nested hierarchy levels multiplies factors). Added scripted upScaleProbe / Ctrl+F4 probe (V0 baseline, geo* methods at 1.15 with per-step bone/rigid ratios, node/local/world-scale and ancestry logging, automatic pivot compensation when drift exceeds 2 cm, old ALL control, gated per-bone proportional V5), new geo/geoRoot/geoSkel/geoAnchor/perBone methods, pivot compensation, and deprecated upScaleCombine. Docs record the engine model and one-launch probe workflow.
+
 v0.2.9.0
 - Replaced the two-key characterScale method/membership controls with one named-recipe cycle: Ctrl+F6 next recipe, Ctrl+F4 previous recipe over ALL (combined all four members; new default) -> SKEL+COMP -> SKELETON -> COMPONENTS -> ROOT -> ANCHOR -> LINK; empty sets are unreachable from hotkeys and custom sets remain console-only via upScaleCombine. Widened and enlarged the tuning Help Menu for readability (800 px lines, larger text) with mode-gated rows: Recipe i/n NAME only in characterScale mode (with a no-live-target warning when applicable), Axis only for vector modes, the + bigger / + axis row listed above - smaller / - axis, and the character dump row visible only while the preview character is active. Combined ancestry warnings now log once per recipe change instead of on every nudge.
 
@@ -112,6 +115,7 @@ v0.1.0.0
         <sourceFile filename="src/SeatInjector.lua"/>
         <sourceFile filename="src/InputUtil.lua"/>
         <sourceFile filename="src/CharacterScaler.lua"/>
+        <sourceFile filename="src/ScaleProbe.lua"/>
         <sourceFile filename="src/Tuning.lua"/>
         <sourceFile filename="src/Debug.lua"/>
         <sourceFile filename="src/SelfTest.lua"/>
