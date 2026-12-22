@@ -2,7 +2,8 @@
     FS25 Universal Passengers
     In-mod passenger seat debug preview toggle + character node-tree dump.
 
-    Key binding (modDesc.xml): Left Ctrl + F7 (UP_TOGGLE_DEBUG_SEATS).
+    Key bindings (modDesc.xml): Left Ctrl + F7 (UP_TOGGLE_DEBUG_SEATS,
+    toggle preview), Left Ctrl + F5 (UP_DEBUG_DUMP_CHAR, dump character tree).
     Console command: upDebugDumpCharacter.
 
     The preview works both on foot and in a vehicle. When the local player is
@@ -285,7 +286,11 @@ local function dumpCharacterTree()
     end
     local vehicle = Debug.resolveTargetVehicle()
     if vehicle == nil then
-        return "no vehicle with passenger seats within 20 m"
+        local message = "no vehicle with passenger seats within 20 m"
+        if UP.warn ~= nil then
+            UP.warn("debug character dump: " .. message)
+        end
+        return message
     end
 
     local spec = vehicle.spec_enterablePassenger
@@ -333,8 +338,13 @@ local function dumpCharacterTree()
     return string.format("dumped %d node(s) across %d seat(s)", state.count, seatCount)
 end
 
----Console command upDebugDumpCharacter callback.
-function Debug:consoleCommandDumpCharacter()
+---Dump the targeted preview character node tree to the log.
+-- Shared by the upDebugDumpCharacter console command and Ctrl+F5 hotkey.
+-- @return string result message
+function Debug.dumpCharacter()
+    if g_dedicatedServer ~= nil then
+        return "unavailable on dedicated server"
+    end
     local ok, result = pcall(dumpCharacterTree)
     if not ok then
         if UP.warn ~= nil then
@@ -345,16 +355,41 @@ function Debug:consoleCommandDumpCharacter()
     return tostring(result)
 end
 
-local function onAction()
-    Debug.toggle()
+---Console command upDebugDumpCharacter callback.
+function Debug:consoleCommandDumpCharacter()
+    return Debug.dumpCharacter()
+end
+
+local function onAction(actionName)
+    if g_dedicatedServer ~= nil then
+        return
+    end
+    local key = actionName
+    if UP.InputUtil ~= nil and UP.InputUtil.resolveActionKey ~= nil then
+        key = UP.InputUtil.resolveActionKey(actionName) or actionName
+    end
+    if key == "UP_DEBUG_DUMP_CHAR" then
+        local ok, err = pcall(Debug.dumpCharacter)
+        if not ok and UP.warn ~= nil then
+            UP.warn("debug character dump failed: " .. tostring(err))
+        end
+    else
+        Debug.toggle()
+    end
 end
 
 if g_dedicatedServer == nil then
     if UP.InputUtil ~= nil then
         local playerContext = PlayerInputComponent ~= nil and PlayerInputComponent.INPUT_CONTEXT_NAME or "PLAYER"
         local vehicleContext = Vehicle ~= nil and Vehicle.INPUT_CONTEXT_NAME or "VEHICLE"
-        local options = {
+        local toggleOptions = {
             text = "Toggle passenger seat debug preview",
+            logLabel = "debug action registered: ",
+            priority = GS_PRIO_LOW,
+            visible = true
+        }
+        local dumpOptions = {
+            text = "Dump passenger preview character tree",
             logLabel = "debug action registered: ",
             priority = GS_PRIO_LOW,
             visible = true
@@ -363,8 +398,10 @@ if g_dedicatedServer == nil then
         Debug.playerTarget = UP.InputUtil.createTarget(playerContext, onAction)
         Debug.vehicleTarget = UP.InputUtil.createTarget(vehicleContext, onAction)
 
-        UP.InputUtil.addAction(playerContext, Debug.playerTarget, "UP_TOGGLE_DEBUG_SEATS", options)
-        UP.InputUtil.addAction(vehicleContext, Debug.vehicleTarget, "UP_TOGGLE_DEBUG_SEATS", options)
+        UP.InputUtil.addAction(playerContext, Debug.playerTarget, "UP_TOGGLE_DEBUG_SEATS", toggleOptions)
+        UP.InputUtil.addAction(vehicleContext, Debug.vehicleTarget, "UP_TOGGLE_DEBUG_SEATS", toggleOptions)
+        UP.InputUtil.addAction(playerContext, Debug.playerTarget, "UP_DEBUG_DUMP_CHAR", dumpOptions)
+        UP.InputUtil.addAction(vehicleContext, Debug.vehicleTarget, "UP_DEBUG_DUMP_CHAR", dumpOptions)
     elseif UP.warn ~= nil then
         UP.warn("InputUtil unavailable; debug key disabled")
     end

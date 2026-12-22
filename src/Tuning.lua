@@ -58,7 +58,8 @@ local ACTIONS = {
     AXIS = "UP_TUNE_AXIS",
     STEP = "UP_TUNE_STEP",
     DOWN = "UP_TUNE_DOWN",
-    UP = "UP_TUNE_UP"
+    UP = "UP_TUNE_UP",
+    SCALE_METHOD = "UP_SCALE_METHOD"
 }
 Tuning.ACTIONS = ACTIONS
 
@@ -348,15 +349,15 @@ function Tuning.applyState(entry)
             end
             local vehicleCharacter = state.vehicleCharacter
             local playerModel = vehicleCharacter ~= nil and vehicleCharacter.playerModel or nil
-            local lastNode = nil
+            local lastNodes = nil
             if playerModel ~= nil and UP.CharacterScaler ~= nil then
                 local anchorNode = state.rig ~= nil and state.rig.nodes ~= nil and state.rig.nodes.character or nil
-                local ok, scaleOk, node = pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
-                if ok and scaleOk and node ~= nil then
-                    lastNode = node
+                local ok, scaleOk, nodes = pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
+                if ok and scaleOk and type(nodes) == "table" and #nodes > 0 then
+                    lastNodes = nodes
                 end
             end
-            state.lastScaleNode = lastNode
+            state.lastScaleNodes = lastNodes
         end
         if entry.state ~= nil and entry.state.targets ~= nil then
             for _, other in pairs(entry.state.targets) do
@@ -571,7 +572,7 @@ local function updateHelpInternal()
 
     local detailKeys = {
         ACTIONS.DONE, ACTIONS.MODE, ACTIONS.AXIS,
-        ACTIONS.STEP, ACTIONS.DOWN, ACTIONS.UP
+        ACTIONS.STEP, ACTIONS.DOWN, ACTIONS.UP, ACTIONS.SCALE_METHOD
     }
     for _, key in ipairs(detailKeys) do
         UP.InputUtil.setActionVisible(key, active)
@@ -614,6 +615,8 @@ local function updateHelpInternal()
     UP.InputUtil.setActionText(ACTIONS.STEP, stepText)
     UP.InputUtil.setActionText(ACTIONS.DOWN, downText)
     UP.InputUtil.setActionText(ACTIONS.UP, upText)
+    local scaleMethod = UP.CharacterScaler ~= nil and UP.CharacterScaler.method or "?"
+    UP.InputUtil.setActionText(ACTIONS.SCALE_METHOD, "Scale Method: " .. tostring(scaleMethod))
 end
 
 ---Refresh the live Help Menu labels/visibility for the current tuning state.
@@ -886,17 +889,21 @@ function Tuning.nudgeAttr(attrName, dx, dy, dz)
         UP.log("TUNE nudge " .. message)
         if def.kind == "scale" then
             local state = getSessionState(session)
-            local node = state ~= nil and state.lastScaleNode or nil
-            local name = "?"
-            if node ~= nil and entityExists(node) and getName ~= nil then
-                local ok, nodeName = pcall(getName, node)
-                if ok and nodeName ~= nil then
-                    name = tostring(nodeName)
+            local nodes = state ~= nil and state.lastScaleNodes or nil
+            local names = {}
+            for _, node in ipairs(nodes or {}) do
+                local name = "?"
+                if node ~= nil and entityExists(node) and getName ~= nil then
+                    local ok, nodeName = pcall(getName, node)
+                    if ok and nodeName ~= nil then
+                        name = tostring(nodeName)
+                    end
                 end
+                names[#names + 1] = name
             end
             local method = UP.CharacterScaler ~= nil and UP.CharacterScaler.method or "?"
             UP.log(string.format("TUNE scale %s (method=%s) applied to node '%s'",
-                formatNumber(getEntryScalar(entry)), tostring(method), name))
+                formatNumber(getEntryScalar(entry)), tostring(method), table.concat(names, ", ")))
         end
     end
     Tuning.updateHelp()
@@ -1212,6 +1219,8 @@ function Tuning.onAction(actionName)
         Tuning.nudgeSelected(-1, ACTIONS.DOWN)
     elseif key == ACTIONS.UP then
         Tuning.nudgeSelected(1, ACTIONS.UP)
+    elseif key == ACTIONS.SCALE_METHOD then
+        Tuning.cycleScaleMethod()
     end
 end
 
@@ -1323,10 +1332,25 @@ function Tuning:consoleCommandScaleMethod(method)
         return "scale method=" .. tostring(UP.CharacterScaler.method or "skeleton")
     end
     local normalized = tostring(method):lower()
-    local valid = {skeleton = true, root = true, anchor = true}
-    if not valid[normalized] then
-        return "usage: upScaleMethod [skeleton|root|anchor]"
+    local valid = {}
+    local names = {}
+    for _, candidate in ipairs(UP.CharacterScaler.METHODS or {"skeleton", "components", "root", "anchor"}) do
+        valid[candidate] = true
+        table.insert(names, candidate)
     end
+    if not valid[normalized] then
+        return "usage: upScaleMethod [" .. table.concat(names, "|") .. "]"
+    end
+    local result = Tuning.applyScaleMethod(normalized)
+    return result
+end
+
+---Switch the active characterScale method and re-apply the current stored
+-- scale to the bound session (or registry fallback).
+-- @param string method Validated method name
+-- @return string message
+function Tuning.applyScaleMethod(method)
+    local normalized = tostring(method):lower()
     UP.CharacterScaler.method = normalized
 
     local currentScale = 1.0
@@ -1370,12 +1394,27 @@ function Tuning:consoleCommandScaleMethod(method)
         UP.log(string.format("TUNE scale method switched to %s (current scale %s)",
             normalized, formatNumber(currentScale)))
     end
+    Tuning.updateHelp()
     local result = string.format("scale method=%s (current scale %s)",
         normalized, formatNumber(currentScale))
     if not appliedAny then
         result = result .. " (no loaded character model to reapply)"
     end
     return result
+end
+
+---Cycle the characterScale method via hotkey (Ctrl+F6).
+-- @return boolean ok, string message
+function Tuning.cycleScaleMethod()
+    if g_dedicatedServer ~= nil then
+        return false, "unavailable on dedicated server"
+    end
+    if UP.CharacterScaler == nil then
+        return false, "CharacterScaler unavailable"
+    end
+    local method = UP.CharacterScaler.cycleMethod()
+    local message = Tuning.applyScaleMethod(method)
+    return true, message
 end
 
 function Tuning:consoleCommandInspect(arg1, arg2, arg3, arg4)
@@ -1483,6 +1522,7 @@ if g_dedicatedServer == nil then
         addAction(ACTIONS.STEP, "Step: fine (0.01 / 1°)", false)
         addAction(ACTIONS.DOWN, "Down", false)
         addAction(ACTIONS.UP, "Up", false)
+        addAction(ACTIONS.SCALE_METHOD, "Scale Method: skeleton", false)
 
         Tuning.updateHelp()
     elseif UP.warn ~= nil then
@@ -1498,7 +1538,7 @@ if g_dedicatedServer == nil then
             {"upTunePrint", "Log the current TUNE DONE attribute line(s)", "consoleCommandPrint"},
             {"upTuneDone", "Log the current TUNE DONE attribute line(s)", "consoleCommandDone"},
             {"upTuneInspect", "Toggle the deterministic inspect camera", "consoleCommandInspect", "[on|off|toggle]; [x]; [y]; [z]"},
-            {"upScaleMethod", "Switch characterScale target method (dev-only diagnostic)", "consoleCommandScaleMethod", "[skeleton|root|anchor]"}
+            {"upScaleMethod", "Switch characterScale target method (dev-only diagnostic)", "consoleCommandScaleMethod", "[skeleton|components|root|anchor]"}
         }
         for _, command in ipairs(commands) do
             local ok, err

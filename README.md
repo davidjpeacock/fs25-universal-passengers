@@ -65,20 +65,26 @@ shrinking/growing the character. While tuning is active the Help Menu is
 temporarily widened and enlarged so the labels and keys are easy to read, then
 restored to normal when tuning stops.
 
-`characterScale` scales the HumanModel **skeleton** node uniformly and reapplies
-the scale when a character model/style loads. Skinned body and clothing vertices
-are dragged by the bone chain (container-node scale on mesh/style nodes is
-bypassed for skinned geometry; only rigid parts such as hats follow their own
-node transform, so scaling those separately would double-scale them). IK
-hand/foot target offsets scale by the same factor so limbs stay proportional.
-Use **Ctrl+F2** (`Up`) to grow (scale +) and **Ctrl+F3** (`Down`) to shrink
-(scale −).
+`characterScale` scales the character via the active `CharacterScaler` method
+(default `skeleton`). Container-node scale on mesh/style nodes is bypassed for
+skinned geometry (v0.2.5.0 moved only rigid hats), and skeleton-only scaling
+moves only rigid bone-attached parts such as hats/hair while the skinned body
+and clothing stay frozen (v0.2.6.0). The only build that visibly scaled the
+skinned body was v0.2.4.0, whose catch-all set included the player i3d component
+root nodes; the new `components` method isolates that set. Use **Ctrl+F6** to
+cycle methods (`skeleton` → `components` → `root` → `anchor`) in one launch, or
+`upScaleMethod [skeleton|components|root|anchor]` in the console. The scale
+reapplies when a character model/style loads, and IK hand/foot target offsets
+scale by the same factor so limbs stay proportional. Use **Ctrl+F2** (`Up`) to
+grow (scale +) and **Ctrl+F3** (`Down`) to shrink (scale −).
 
 ### Tuning keys
 
 | Keys | Action |
 |---|---|
 | **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
+| **Ctrl+F5** | Dump the preview character node tree to log (`DEBUG CHAR`; depth 10) |
+| **Ctrl+F6** | Cycle `characterScale` method: skeleton → components → root → anchor |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
 | **Ctrl+F10** | Cycle mode/target |
@@ -92,9 +98,13 @@ Console commands (developer console): `upTuneStart [seat]`, `upTuneTarget <mode>
 `upTuneNudge <mode> <dx> <dy> <dz>` (or `upTuneNudge characterScale <delta>`),
 `upTunePrint`, `upTuneDone`, `upTuneInspect [on|off|toggle] [x y z]`,
 `upDebugDumpCharacter` (dump the preview character node tree to log),
-`upTestRun` (fleet self-test), and `upScaleMethod [skeleton|root|anchor]`
-(dev-only diagnostic: switches the characterScale target node and re-applies the
-current scale; never persisted and not a config attribute).
+`upTestRun` (fleet self-test), and
+`upScaleMethod [skeleton|components|root|anchor]` (dev-only diagnostic: switches
+the characterScale target method and re-applies the current scale; never
+persisted and not a config attribute). The console is optional — the same
+methods and dump are available on **Ctrl+F6** / **Ctrl+F5**. See
+[test/TESTING.md](test/TESTING.md) for how to enable the developer console if
+you want it.
 
 Config `<seat>` supports optional per-chain IK overrides (`ikLeftArmOffset`,
 `ikLeftArmRotation`, `ikRightArmOffset`, `ikRightArmRotation`,

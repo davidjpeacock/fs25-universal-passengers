@@ -80,6 +80,8 @@ controls and labels are readable, then restored when tuning stops.
 | Keys | Action |
 |---|---|
 | **Ctrl+F7** | Toggle debug preview character(s) (on foot or in a vehicle; from outside, nearest vehicle with passenger seats within ~20 m) |
+| **Ctrl+F5** | Dump the preview character node tree to log (`DEBUG CHAR`; depth 10) |
+| **Ctrl+F6** | Cycle `characterScale` method: skeleton → components → root → anchor |
 | **Ctrl+F8** | Toggle tuning mode on/off |
 | **Ctrl+F9** | Done — dump `TUNE DONE` values to log |
 | **Ctrl+F10** | Cycle mode/target |
@@ -92,13 +94,26 @@ Steps: translation `0.01 m` fine / `0.05 m` coarse; rotation `1°` fine / `5°`
 coarse; character scale `0.01` fine / `0.05` coarse. Modes cycle through
 `rootOffset`, `characterRotation`, `cameraOffset`, `cameraRotation`, then
 `ikLeftArm`, `ikRightArm`, `ikLeftFoot`, `ikRightFoot` offset and rotation
-attributes, then `characterScale`. `characterScale` scales the HumanModel
-skeleton node only: skinned body and clothing are dragged by the bone chain
-(container-node scale on mesh/style nodes is bypassed for skinned geometry, and
-scaling rigid parts separately double-scales them). IK target offsets scale
-proportionally.
+attributes, then `characterScale`. `characterScale` method defaults to
+`skeleton` and cycles via **Ctrl+F6** (`skeleton` → `components` → `root` →
+`anchor`). Corrected rationale: mesh/style-node scale is bypassed for skinned
+geometry (0.2.5.0 moved only rigid hats); skeleton-only scale also moves only
+rigid bone-attached parts such as hat/hair while the skinned body/clothing stays
+frozen (0.2.6.0). The new `components` method scales the player i3d component
+root nodes, isolating the set that moved the skinned body in 0.2.4.0. IK target
+offsets scale proportionally.
 
 ## Console commands (developer console)
+
+The console is optional for verification — **Ctrl+F6** cycles the scale method
+and **Ctrl+F5** dumps the character tree. To enable the developer console:
+quit the game, edit `game.xml` and set
+`<development><controls>true</controls></development>` (leave
+`openDevConsole` alone), launch, then press the key between `Esc` and `1` to open
+the console. Run `upScaleMethod` / `upDebugDumpCharacter` / `upTestRun` there,
+and revert `controls` to `false` afterwards. Note: `<console enable="true"/>`
+under `<logging>` is only the in-game log echo — it is **not** the developer
+console.
 
 | Command | Purpose |
 |---|---|
@@ -112,7 +127,7 @@ proportionally.
 | `upTuneDone` | Alias for `upTunePrint` |
 | `upTuneInspect [on\|off\|toggle] [x y z]` | Toggle deterministic inspect camera, optional vehicle-local seat offset |
 | `upDebugDumpCharacter` | Dump the preview character node tree (name, translation, scale, visibility; depth 10) to log |
-| `upScaleMethod [skeleton\|root\|anchor]` | Dev-only diagnostic: switch the characterScale target node and re-apply the current scale (never persisted, not a config attribute) |
+| `upScaleMethod [skeleton\|components\|root\|anchor]` | Dev-only diagnostic: switch the characterScale target method (never persisted, not a config attribute) |
 | `upTestRun` | Run self-test over configured vehicles in the mission |
 
 Fast path when the user dictates a value: run one `upTuneSet`/`upTuneNudge`
@@ -160,15 +175,16 @@ give a vehicle-local offset from the seat anchor; default is
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.6.0` and
-  `tuning action registered: UP_TUNE_MODE`. If you see `0.2.0.1`, you copied the
-  stale zip; run `./package.sh` and relaunch.
+- **Old build loaded:** check `log.txt` for `Version: 0.2.7.0` and
+  `tuning action registered: UP_TUNE_MODE`. If you see an older version, you
+  copied the stale zip; run `./package.sh` and relaunch.
 - **Character scaling:** `TUNE scale <value> (method=<method>) applied to node
-  '<name>'` in the log shows which node was actually scaled (default method
-  `skeleton`, where bones drag the skinned body/clothing). If a scale change
-  looks wrong, check that line and the `TUNE key UP_TUNE_...` direction log;
-  `upDebugDumpCharacter` dumps the node hierarchy/scale ground truth, and
-  `upScaleMethod [skeleton|root|anchor]` compares the dev-only target methods.
+  '<name>'` in the log shows which node(s) were actually scaled (default method
+  `skeleton`; use **Ctrl+F6** to try `components`, `root`, `anchor`). If a scale
+  change looks wrong, check that line and the `TUNE key UP_TUNE_...` direction
+  log; **Ctrl+F5** / `upDebugDumpCharacter` dumps the node hierarchy/scale
+  ground truth, and **Ctrl+F6** / `upScaleMethod` switches the dev-only target
+  methods in one launch.
 - **Only one direction appears to move:** watch the Help Menu numeric value and
   grep `TUNE nudge` in `log.txt`; both Down and Up log their resulting value.
   Camera offset/rotation changes are now synced into the live `VehicleCamera`
