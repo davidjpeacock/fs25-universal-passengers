@@ -51,6 +51,46 @@ end
 
 local AXIS_NAMES = {"X", "Y", "Z"}
 
+local function isLiveNode(node)
+    if node == nil or node == 0 then
+        return false
+    end
+    if type(entityExists) == "function" then
+        local ok, exists = pcall(entityExists, node)
+        return ok and exists == true
+    end
+    return true
+end
+
+-- Named inspect-camera profiles (offset is relative to the passenger seat in
+-- component-root local axes: +X left, +Y up, +Z forward). Driver prefers the
+-- vehicle's own indoor camera and degrades to an opposite-side fallback.
+Tuning.INSPECT_VIEWS = {
+    side = {
+        name = "side",
+        offset = function(side) return {side * 2.2, 0.4, -0.5} end,
+        target = {0, 0, 0},
+        fov = 50,
+        source = "profile:side"
+    },
+    front = {
+        name = "front",
+        offset = function(side) return {0, 0.4, 2.5} end,
+        target = {0, 0, 0},
+        fov = 50,
+        source = "profile:front"
+    },
+    driver = {
+        name = "driver",
+        offset = function(side) return {-side * 0.65, 0.9, -0.1} end,
+        target = {0, 0.35, 0},
+        fov = 68,
+        source = "fallback:offset"
+    }
+}
+Tuning.INSPECT_VIEW_ORDER = {"side", "front", "driver"}
+Tuning.DRIVER_HEAD_OFFSET = {0, 1.2, 0}
+
 local ACTIONS = {
     TOGGLE = "UP_TUNE_TOGGLE",
     DONE = "UP_TUNE_DONE",
@@ -1097,16 +1137,159 @@ function Tuning.printDump()
     return true, table.concat(lines, "\n")
 end
 
+local function worldToComponentLocal(node, componentRoot)
+    if not isLiveNode(node) or not isLiveNode(componentRoot) then
+        return nil
+    end
+    local ok, lx, ly, lz = pcall(localToLocal, node, componentRoot, 0, 0, 0)
+    if ok and lx ~= nil and ly ~= nil and lz ~= nil then
+        return {lx, ly, lz}
+    end
+    return nil
+end
+
+local function resolveMappingNode(vehicle, mappingId)
+    if vehicle == nil or mappingId == nil then
+        return nil
+    end
+    if UP.RigBuilder ~= nil and type(UP.RigBuilder.resolveMapping) == "function" then
+        local ok, node = pcall(UP.RigBuilder.resolveMapping, vehicle, mappingId)
+        if ok and isLiveNode(node) then
+            return node
+        end
+    end
+    local mappings = vehicle.i3dMappings
+    local mapping = type(mappings) == "table" and mappings[mappingId] or nil
+    if type(mapping) == "table" then
+        mapping = mapping.nodeId
+    end
+    if isLiveNode(mapping) then
+        return mapping
+    end
+    return nil
+end
+
+local function findDriverEyeLocal(vehicle, rig, componentRoot, seatNode)
+    -- 1) Live enterable camera nodes (prefer an indoor/isInside camera).
+    local spec = vehicle ~= nil and vehicle.spec_enterable or nil
+    local cameras = spec ~= nil and spec.cameras or nil
+    if type(cameras) == "table" then
+        for pass = 1, 2 do
+            for index, camera in ipairs(cameras) do
+                if camera ~= nil and ((pass == 1 and camera.isInside == true)
+                    or (pass == 2 and camera.isInside ~= true)) then
+                    local node = camera.cameraPositionNode or camera.cameraNode or camera.node
+                    local localPos = worldToComponentLocal(node, componentRoot)
+                    if localPos ~= nil then
+                        local kind = camera.isInside == true and "indoor" or "camera"
+                        return localPos, string.format("spec_enterable.cameras[%d]:%s", index, kind)
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2) Named vehicle i3dMappings for indoor driver cameras.
+    for _, mappingId in ipairs({"indoorCamera1", "indoorCamera", "indoorCamera2"}) do
+        local node = resolveMappingNode(vehicle, mappingId)
+        local localPos = worldToComponentLocal(node, componentRoot)
+        if localPos ~= nil then
+            return localPos, "i3dMappings:" .. mappingId
+        end
+    end
+
+    -- 3) Driver character anchor mapping (playerSkin) plus an eye/head offset.
+    local driverAnchor = resolveMappingNode(vehicle, "playerSkin")
+    local anchorLocal = worldToComponentLocal(driverAnchor, componentRoot)
+    if anchorLocal ~= nil then
+        local head = Tuning.DRIVER_HEAD_OFFSET
+        return {anchorLocal[1] + head[1], anchorLocal[2] + head[2], anchorLocal[3] + head[3]},
+            "i3dMappings:playerSkin+head"
+    end
+    return nil, nil
+end
+
+---Resolve a named inspect-camera view to concrete component-root-local framing.
+-- @param string viewName "side" | "front" | "driver"
+-- @param table vehicle
+-- @param table rig
+-- @return table|nil resolved, string|nil error
+function Tuning.resolveInspectView(viewName, vehicle, rig)
+    local name = tostring(viewName or "side"):lower()
+    local profile = Tuning.INSPECT_VIEWS[name]
+    if profile == nil then
+        return nil, "unknown inspect view '" .. tostring(viewName) .. "'"
+    end
+    local componentRoot = vehicle ~= nil and vehicle.components ~= nil
+        and vehicle.components[1] ~= nil and vehicle.components[1].node or nil
+    local seatNode = rig ~= nil and rig.nodes ~= nil and rig.nodes.root or nil
+    if not isLiveNode(componentRoot) or not isLiveNode(seatNode) then
+        return nil, "missing vehicle/rig nodes for inspect view"
+    end
+
+    local sx, sy, sz = localToLocal(seatNode, componentRoot, 0, 0, 0)
+    local side = sx >= 0 and 1 or -1
+    local resolved = {
+        name = name,
+        componentRoot = componentRoot,
+        seatNode = seatNode,
+        rig = rig,
+        vehicle = vehicle,
+        side = side,
+        seatLocal = {sx, sy, sz},
+        offset = copyVector(profile.offset(side)),
+        targetOffset = copyVector(profile.target or {0, 0, 0}),
+        fov = profile.fov,
+        source = profile.source,
+        absoluteLocal = nil
+    }
+
+    if name == "driver" then
+        local driverLocal, source = findDriverEyeLocal(vehicle, rig, componentRoot, seatNode)
+        if driverLocal ~= nil then
+            resolved.absoluteLocal = driverLocal
+            resolved.source = source
+        end
+    end
+    return resolved
+end
+
+local function getInspectCameraLocal(inspect)
+    local sx, sy, sz = localToLocal(inspect.seatNode, inspect.componentRoot, 0, 0, 0)
+    local seatLocal = {sx, sy, sz}
+    inspect.seatLocal = seatLocal
+    local offset = inspect.offset or {0, 0, 0}
+    if inspect.absoluteLocal ~= nil then
+        return inspect.absoluteLocal, seatLocal
+    end
+    return {
+        seatLocal[1] + offset[1],
+        seatLocal[2] + offset[2],
+        seatLocal[3] + offset[3]
+    }, seatLocal
+end
+
+local function getInspectTargetWorld(inspect, seatLocal)
+    local targetOffset = inspect.targetOffset or {0, 0, 0}
+    if (targetOffset[1] or 0) == 0 and (targetOffset[2] or 0) == 0
+        and (targetOffset[3] or 0) == 0 then
+        return getWorldTranslation(inspect.seatNode)
+    end
+    return localToWorld(inspect.componentRoot,
+        seatLocal[1] + targetOffset[1],
+        seatLocal[2] + targetOffset[2],
+        seatLocal[3] + targetOffset[3])
+end
+
 local function updateInspectPose()
     local inspect = Tuning.inspect
     if inspect == nil then
         return
     end
-    local sx, sy, sz = localToLocal(inspect.seatNode, inspect.componentRoot, 0, 0, 0)
-    local offset = inspect.offset
-    local cx, cy, cz = sx + offset[1], sy + offset[2], sz + offset[3]
-    local wx, wy, wz = localToWorld(inspect.componentRoot, cx, cy, cz)
-    local tx, ty, tz = getWorldTranslation(inspect.seatNode)
+    local camLocal, seatLocal = getInspectCameraLocal(inspect)
+    local wx, wy, wz = localToWorld(inspect.componentRoot,
+        camLocal[1], camLocal[2], camLocal[3])
+    local tx, ty, tz = getInspectTargetWorld(inspect, seatLocal)
     -- GIANTS cameras look along local -Z: setWorldDirection expects the
     -- camera-minus-target vector (VehicleCamera / ScreenshotStudio convention).
     local dx, dy, dz = wx - tx, wy - ty, wz - tz
@@ -1234,13 +1417,15 @@ end
 
 local function logInspectCameraActive(inspect, active, field, rawActive)
     local cx, cy, cz = getWorldTranslation(inspect.camera)
-    local tx, ty, tz = getWorldTranslation(inspect.seatNode)
+    local seatX, seatY, seatZ = getWorldTranslation(inspect.seatNode)
+    local camLocal, seatLocal = getInspectCameraLocal(inspect)
+    local targetX, targetY, targetZ = getInspectTargetWorld(inspect, seatLocal)
     local camPos = {cx, cy, cz}
-    local seatPos = {tx, ty, tz}
-    local dx, dy, dz = tx - cx, ty - cy, tz - cz
+    local seatPos = {seatX, seatY, seatZ}
+    local dx, dy, dz = targetX - cx, targetY - cy, targetZ - cz
     local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
-    -- look = normalized seat - camera (where the camera faces);
-    -- dir = engine setWorldDirection argument (camera - seat).
+    -- look = normalized target - camera (where the camera faces);
+    -- dir = engine setWorldDirection argument (camera - target).
     local look = {0, 0, -1}
     local dir = {0, 0, 1}
     if dist > 0.0001 then
@@ -1251,12 +1436,18 @@ local function logInspectCameraActive(inspect, active, field, rawActive)
     local expectedName = getCameraNodeName(inspect.camera)
     if UP.log ~= nil then
         UP.log(string.format(
-            "TUNE inspect camera active=%s expected=%s ok=true linked=%s camPos=(%s) seatPos=(%s) dir=(%s) look=(%s) dist=%s",
-            activeName, expectedName, tostring(inspect.linked == true), formatVector(camPos),
-            formatVector(seatPos), formatVector(dir), formatVector(look), formatNumber(dist)))
+            "TUNE inspect camera view=%s active=%s expected=%s ok=true linked=%s camPos=(%s) seatPos=(%s) dir=(%s) look=(%s) dist=%s source=%s fov=%s",
+            tostring(inspect.view or "side"), activeName, expectedName,
+            tostring(inspect.linked == true), formatVector(camPos),
+            formatVector(seatPos), formatVector(dir), formatVector(look), formatNumber(dist),
+            tostring(inspect.source or "?"), formatNumber(inspect.fov or 50)))
     end
-    local offset = inspect.offset or {0, 0, 0}
-    local expectedDist = math.sqrt(offset[1] * offset[1] + offset[2] * offset[2] + offset[3] * offset[3])
+    local targetOffset = inspect.targetOffset or {0, 0, 0}
+    local expectedX = seatLocal[1] + (targetOffset[1] or 0)
+    local expectedY = seatLocal[2] + (targetOffset[2] or 0)
+    local expectedZ = seatLocal[3] + (targetOffset[3] or 0)
+    local ex, ey, ez = camLocal[1] - expectedX, camLocal[2] - expectedY, camLocal[3] - expectedZ
+    local expectedDist = math.sqrt(ex * ex + ey * ey + ez * ez)
     if math.abs(dist - expectedDist) > 0.3 and UP.warn ~= nil then
         UP.warn(string.format(
             "TUNE inspect camera distance mismatch dist=%s expected=%s (off by %s m)",
@@ -1293,10 +1484,78 @@ function Tuning.refreshInspect()
     return refreshInspectInternal()
 end
 
+local function applyInspectFov(camera, fov)
+    if camera == nil or fov == nil then
+        return
+    end
+    if type(setFovY) == "function" then
+        pcall(setFovY, camera, math.rad(fov))
+    end
+end
+
+local function applyResolvedInspectView(inspect, resolved)
+    inspect.view = resolved.name
+    inspect.viewDef = resolved
+    inspect.rig = resolved.rig or inspect.rig
+    inspect.offset = copyVector(resolved.offset)
+    inspect.targetOffset = copyVector(resolved.targetOffset or {0, 0, 0})
+    inspect.seatLocal = copyVector(resolved.seatLocal or {0, 0, 0})
+    inspect.absoluteLocal = resolved.absoluteLocal ~= nil and copyVector(resolved.absoluteLocal) or nil
+    inspect.fov = resolved.fov
+    inspect.source = resolved.source
+    applyInspectFov(inspect.camera, inspect.fov)
+end
+
+local function applyCustomInspectOffset(inspect, offset)
+    inspect.view = "custom"
+    inspect.viewDef = nil
+    inspect.offset = copyVector(offset)
+    inspect.targetOffset = {0, 0, 0}
+    inspect.absoluteLocal = nil
+    inspect.fov = 50
+    inspect.source = "custom"
+    local sx, sy, sz = localToLocal(inspect.seatNode, inspect.componentRoot, 0, 0, 0)
+    inspect.seatLocal = {sx, sy, sz}
+    applyInspectFov(inspect.camera, inspect.fov)
+end
+
+---Switch the active inspect camera to a named view (side/front/driver).
+-- @param string viewName
+-- @return boolean ok, string message
+function Tuning.setInspectView(viewName)
+    if g_dedicatedServer ~= nil then
+        return false, "unavailable on dedicated server"
+    end
+    if Tuning.inspect == nil then
+        return Tuning.startInspect(nil, viewName)
+    end
+    local inspect = Tuning.inspect
+    local resolved, err = Tuning.resolveInspectView(viewName, inspect.vehicle, inspect.rig)
+    if resolved == nil then
+        if UP.warn ~= nil then
+            UP.warn("TUNE inspect view unavailable: " .. tostring(err))
+        end
+        return false, tostring(err or "unknown inspect view")
+    end
+    applyResolvedInspectView(inspect, resolved)
+    local activeOk, activeName = refreshInspectInternal()
+    if not activeOk then
+        if UP.warn ~= nil then
+            UP.warn(string.format("TUNE inspect view=%s could not be verified active (active=%s)",
+                tostring(resolved.name), tostring(activeName)))
+        end
+        return false, "inspect camera not active"
+    end
+    local active, field, rawActive = readActiveCameraNodes()
+    logInspectCameraActive(inspect, active, field, rawActive)
+    return true, "inspect view=" .. tostring(resolved.name)
+end
+
 ---Start the deterministic inspect camera (agent fallback only).
 -- @param table|nil offset Optional vehicle-local offset from the seat anchor
+-- @param string|nil viewName Optional named view (side/front/driver)
 -- @return boolean ok, string message
-function Tuning.startInspect(offset)
+function Tuning.startInspect(offset, viewName)
     if g_dedicatedServer ~= nil then
         return false, "unavailable on dedicated server"
     end
@@ -1306,13 +1565,23 @@ function Tuning.startInspect(offset)
     end
 
     if Tuning.inspect ~= nil then
+        local inspect = Tuning.inspect
         if offset ~= nil then
-            Tuning.inspect.offset = copyVector(offset)
+            applyCustomInspectOffset(inspect, offset)
+        elseif viewName ~= nil then
+            local resolved, err = Tuning.resolveInspectView(viewName, inspect.vehicle, inspect.rig)
+            if resolved == nil then
+                if UP.warn ~= nil then
+                    UP.warn("TUNE inspect view unavailable: " .. tostring(err))
+                end
+                return false, tostring(err or "unknown inspect view")
+            end
+            applyResolvedInspectView(inspect, resolved)
         end
         local activeOk, activeName = refreshInspectInternal()
         if activeOk then
             local active, field, rawActive = readActiveCameraNodes()
-            logInspectCameraActive(Tuning.inspect, active, field, rawActive)
+            logInspectCameraActive(inspect, active, field, rawActive)
             return true, "inspect camera active"
         end
         if UP.warn ~= nil then
@@ -1332,11 +1601,17 @@ function Tuning.startInspect(offset)
         return false, "missing vehicle/rig nodes for inspect camera"
     end
 
-    local sx = localToLocal(seatNode, componentRoot, 0, 0, 0)
-    local side = sx >= 0 and 1 or -1
-    local camOffset = offset ~= nil and copyVector(offset) or {side * 2.2, 0.4, -0.5}
+    local resolved = nil
+    if offset == nil then
+        local resolveErr = nil
+        resolved, resolveErr = Tuning.resolveInspectView(viewName or "side", vehicle, rig)
+        if resolved == nil then
+            return false, tostring(resolveErr or "unknown inspect view")
+        end
+    end
+    local initialFov = resolved ~= nil and resolved.fov or 50
 
-    local camera = createCamera("up_inspect_camera", math.rad(50), 0.1, 5000)
+    local camera = createCamera("up_inspect_camera", math.rad(initialFov), 0.1, 5000)
     if camera == nil or camera == 0 then
         return false, "could not create inspect camera"
     end
@@ -1394,6 +1669,7 @@ function Tuning.startInspect(offset)
         end
     end
 
+    local sx, sy, sz = localToLocal(seatNode, componentRoot, 0, 0, 0)
     local inspect = {
         camera = camera,
         linked = linked,
@@ -1401,9 +1677,16 @@ function Tuning.startInspect(offset)
         added = added,
         componentRoot = componentRoot,
         seatNode = seatNode,
-        offset = camOffset,
-        vehicle = vehicle
+        vehicle = vehicle,
+        rig = rig,
+        seatLocal = {sx, sy, sz}
     }
+    if resolved ~= nil then
+        applyResolvedInspectView(inspect, resolved)
+    else
+        inspect.camera = camera
+        applyCustomInspectOffset(inspect, offset)
+    end
     Tuning.inspect = inspect
     local poseOk, poseErr = pcall(updateInspectPose)
     if not poseOk then
@@ -1636,6 +1919,7 @@ local function applyParsedScaleSpec(parsed)
         end
     end
     scaler.method = parsed.method
+    scaler.currentSpec = parsed
     if type(scaler.syncRecipeIndex) == "function" then
         scaler.syncRecipeIndex()
     end

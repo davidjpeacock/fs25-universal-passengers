@@ -3,11 +3,11 @@
     ScaleProbe: bounded, self-driven characterScale experiment (plan §10.16).
 
     Console command: upScaleProbe (hotkey Ctrl+F4 via the UP_COMBINE_MEMBER
-    action). Runs the whole matrix in one launch, one step at a time:
-      V0 baseline -> V1 geo -> V2 geoRoot -> V3 geoSkel -> V4 geoAnchor
-      -> V4b control (old ALL spec) -> V5 perBone (only if all geo* variants
-      failed the uniformity ratio test), each geo* variant also once WITH
-      pivot compensation when drift exceeds 2 cm.
+    action). Runs the expanded v2 matrix in one launch, one step at a time:
+      V0 baseline, V1 geo, V2 perBone, V3-V12 combos, V13-V19 singles,
+      V20-V22 branch combos, V99 old ALL control. perBone is always run.
+      Every variant captures three inspect views (side, front, driver-seat
+      in-cab) as separate PNGs in a queued async validation flow.
 
     Numeric capture is logged as [UPPROBE] lines; screenshots are captured
     from the verified H7 inspect camera (root-linked) via renderScreenshot
@@ -25,9 +25,10 @@ UP.ScaleProbe = UP.ScaleProbe or {}
 
 local ScaleProbe = UP.ScaleProbe
 
-ScaleProbe.HOLD_MS = 4000
-ScaleProbe.SCREENSHOT_DELAY_MS = 3000
+ScaleProbe.HOLD_MS = 3000
+ScaleProbe.SCREENSHOT_DELAY_MS = 1500
 ScaleProbe.SCREENSHOT_VALIDATE_MS = 2500
+ScaleProbe.CAPTURE_VIEWS = {"side", "front", "driver"}
 ScaleProbe.PREPARE_TIMEOUT_MS = 15000
 ScaleProbe.PREPARE_STYLE_GRACE_MS = 5000
 ScaleProbe.PROBE_SCALE = 1.15
@@ -162,6 +163,13 @@ local function getWorldScale(node)
     return {sx, sy, sz}
 end
 
+local function averageScale(scaleVec)
+    if scaleVec == nil then
+        return nil
+    end
+    return ((scaleVec[1] or 1) + (scaleVec[2] or 1) + (scaleVec[3] or 1)) / 3
+end
+
 local function getChildren(node)
     local children = {}
     if not isLiveNode(node) or getNumOfChildren == nil or getChildAt == nil then
@@ -248,24 +256,8 @@ local function meanDistance(nodes, referencePos)
 end
 
 local function findAttachmentsBranch(playerModel)
-    local roots = {}
-    if isLiveNode(playerModel.rootNode) then
-        table.insert(roots, playerModel.rootNode)
-    end
-    if UP.CharacterScaler ~= nil then
-        local meshRoot = UP.CharacterScaler.findComponentRootOf(playerModel.mesh, playerModel)
-        if isLiveNode(meshRoot) then
-            table.insert(roots, meshRoot)
-        end
-    end
-    if isLiveNode(playerModel.mesh) and #roots == 0 then
-        table.insert(roots, playerModel.mesh)
-    end
-    for _, root in ipairs(roots) do
-        local found = findNodeByName(root, "attachments", 10, 600)
-        if found ~= nil then
-            return found
-        end
+    if UP.CharacterScaler ~= nil and type(UP.CharacterScaler.findAttachmentsBranch) == "function" then
+        return UP.CharacterScaler.findAttachmentsBranch(playerModel)
     end
     return nil
 end
@@ -314,14 +306,33 @@ local function findProbeTarget(vehicle, requireStyleReady)
 end
 
 local function buildInitialSteps()
+    local s = ScaleProbe.PROBE_SCALE
     return {
         {id = "V0", name = "baseline", kind = "baseline", scale = 1.0},
-        {id = "V1", name = "geo", spec = "geo", scale = ScaleProbe.PROBE_SCALE, geoFamily = true},
-        {id = "V2", name = "geoRoot", spec = "geoRoot", scale = ScaleProbe.PROBE_SCALE, geoFamily = true},
-        {id = "V3", name = "geoSkel", spec = "geoSkel", scale = ScaleProbe.PROBE_SCALE, geoFamily = true},
-        {id = "V4", name = "geoAnchor", spec = "geoAnchor", scale = ScaleProbe.PROBE_SCALE, geoFamily = true},
-        {id = "V4b", name = "ALL", spec = "combined:skeleton+components+root+anchor",
-            scale = ScaleProbe.PROBE_SCALE, control = true}
+        {id = "V1", name = "geo", spec = "geo", scale = s},
+        {id = "V2", name = "perBone", spec = "perBone", scale = s},
+        {id = "V3", name = "geoPerBone", spec = "geoPerBone", scale = s},
+        {id = "V4", name = "perBone+styleRoots", spec = "composite:perBone+styleRoots", scale = s},
+        {id = "V5", name = "geo+attachments", spec = "composite:geo+attachments", scale = s},
+        {id = "V6", name = "geo+styleRoots", spec = "composite:geo+styleRoots", scale = s},
+        {id = "V7", name = "geo+styleRoots+perBone", spec = "composite:geo+styleRoots+perBone", scale = s},
+        {id = "V8", name = "geo+characterLink", spec = "composite:geo+characterLink", scale = s},
+        {id = "V9", name = "geo+skeletonRoot", spec = "composite:geo+skeletonRoot", scale = s},
+        {id = "V10", name = "geo+animationRoot", spec = "composite:geo+animationRoot", scale = s},
+        {id = "V11", name = "geo+playerF", spec = "composite:geo+playerF", scale = s},
+        {id = "V12", name = "geo+anchor", spec = "composite:geo+anchor", scale = s},
+        {id = "V13", name = "attachments", spec = "attachments", scale = s},
+        {id = "V14", name = "styleRoots", spec = "styleRoots", scale = s},
+        {id = "V15", name = "characterLink", spec = "characterLink", scale = s},
+        {id = "V16", name = "animationRoot", spec = "animationRoot", scale = s},
+        {id = "V17", name = "playerF", spec = "playerF", scale = s},
+        {id = "V18", name = "skeletonRoot", spec = "skeletonRoot", scale = s},
+        {id = "V19", name = "anchor", spec = "anchor", scale = s},
+        {id = "V20", name = "styleRoots+characterLink", spec = "composite:styleRoots+characterLink", scale = s},
+        {id = "V21", name = "geo+attachments+styleRoots", spec = "composite:geo+attachments+styleRoots", scale = s},
+        {id = "V22", name = "geo+perBone+animationRoot", spec = "composite:geo+perBone+animationRoot", scale = s},
+        {id = "V99", name = "ALL", spec = "combined:skeleton+components+root+anchor",
+            scale = s, control = true}
     }
 end
 
@@ -389,7 +400,7 @@ local function logValidationCapability()
         type(fileExists), type(getFileSize)))
 end
 
-local function finalizeScreenshot(stepId, okResult, method, size, path, activeName, reason)
+local function finalizeScreenshot(stepId, view, okResult, method, size, path, activeName, reason)
     if okResult then
         ScaleProbe.screenshotsOk = (ScaleProbe.screenshotsOk or 0) + 1
     else
@@ -405,50 +416,73 @@ local function finalizeScreenshot(stepId, okResult, method, size, path, activeNa
     if not okResult and reason ~= nil then
         suffix = " reason=" .. tostring(reason)
     end
-    log(string.format("screenshot %s result=%s method=%s size=%d path=%s activeCam=%s%s",
-        tostring(stepId), okResult and "ok" or "fail", methodText, size or 0,
+    log(string.format("screenshot %s view=%s result=%s method=%s size=%d path=%s activeCam=%s%s",
+        tostring(stepId), tostring(view or "?"), okResult and "ok" or "fail", methodText, size or 0,
         pathText, tostring(activeName or "nil"), suffix))
     return okResult
 end
 
--- Two-phase capture start: launch renderScreenshot (saveScreenshot fallback)
--- and return a pendingShot record; validation happens per frame in update.
-local function startScreenshot(stepId)
+-- Two-phase capture start: switch inspect view, launch renderScreenshot
+-- (saveScreenshot fallback) and return a pendingShot record; validation happens
+-- per frame in update.
+local function startScreenshot(stepId, view)
     local activeName = "nil"
     local poseOk = false
-    if ScaleProbe.inspectReady and UP.Tuning ~= nil
-        and type(UP.Tuning.refreshInspect) == "function" then
-        local callOk, activeOk, name = pcall(UP.Tuning.refreshInspect)
-        if callOk then
-            poseOk = activeOk == true
-            activeName = tostring(name or "nil")
+    local viewReason = nil
+    if ScaleProbe.inspectReady and UP.Tuning ~= nil then
+        if type(UP.Tuning.setInspectView) == "function" then
+            local switchCallOk, switched, switchMessage = pcall(UP.Tuning.setInspectView, view)
+            if not switchCallOk then
+                viewReason = "inspect view switch error: " .. tostring(switched)
+            elseif switched ~= true then
+                viewReason = string.format("inspect view '%s' unavailable: %s",
+                    tostring(view), tostring(switchMessage))
+            end
         else
-            activeName = "error"
+            viewReason = "inspect view switching unavailable"
+        end
+        if viewReason == nil and type(UP.Tuning.refreshInspect) == "function" then
+            local callOk, activeOk, name = pcall(UP.Tuning.refreshInspect)
+            if callOk then
+                poseOk = activeOk == true
+                activeName = tostring(name or "nil")
+            else
+                activeName = "error"
+            end
+        elseif type(UP.Tuning.refreshInspect) == "function" then
+            local callOk, _, name = pcall(UP.Tuning.refreshInspect)
+            if callOk then
+                activeName = tostring(name or "nil")
+            end
         end
     end
 
     if not ScaleProbe.inspectReady then
-        return {immediateFail = true, reason = "inspect not ready", method = "none",
+        return {immediateFail = true, view = view, reason = "inspect not ready", method = "none",
+            path = nil, activeName = activeName}
+    end
+    if viewReason ~= nil then
+        return {immediateFail = true, view = view, reason = viewReason, method = "none",
             path = nil, activeName = activeName}
     end
     if not poseOk then
-        return {immediateFail = true, reason = "inspect camera not active", method = "none",
+        return {immediateFail = true, view = view, reason = "inspect camera not active", method = "none",
             path = nil, activeName = activeName}
     end
     local dir = getShotDirectory()
     if dir == nil then
-        return {immediateFail = true, reason = "profile path unavailable", method = "none",
+        return {immediateFail = true, view = view, reason = "profile path unavailable", method = "none",
             path = nil, activeName = activeName}
     end
 
-    local path = string.format("%sprobe_%s.png", dir, tostring(stepId))
+    local path = string.format("%sprobe_%s_%s.png", dir, tostring(stepId), tostring(view))
     local method = nil
     local callReason = nil
 
     if type(renderScreenshot) == "function" then
         method = "render_png"
-        log(string.format("screenshot %s attempt method=render_png path=%s",
-            tostring(stepId), path))
+        log(string.format("screenshot %s view=%s attempt method=render_png path=%s",
+            tostring(stepId), tostring(view), path))
         local callOk, result = pcall(renderScreenshot, path, 1920, 1080, 1920 / 1080,
             "png", 0, 0.0, 0.0, 0.0, 0.0, 3, 12, false)
         if not callOk then
@@ -457,8 +491,8 @@ local function startScreenshot(stepId)
             callReason = "renderScreenshot returned false"
         end
         if callReason ~= nil then
-            log(string.format("screenshot %s render_png failed (%s), falling back to saveScreenshot",
-                tostring(stepId), tostring(callReason)))
+            log(string.format("screenshot %s view=%s render_png failed (%s), falling back to saveScreenshot",
+                tostring(stepId), tostring(view), tostring(callReason)))
         end
     end
 
@@ -469,12 +503,12 @@ local function startScreenshot(stepId)
             else
                 callReason = callReason .. "; saveScreenshot unavailable"
             end
-            return {immediateFail = true, reason = callReason, method = method or "none",
+            return {immediateFail = true, view = view, reason = callReason, method = method or "none",
                 path = path, activeName = activeName}
         end
         method = "saveScreenshot"
-        log(string.format("screenshot %s attempt method=saveScreenshot path=%s",
-            tostring(stepId), path))
+        log(string.format("screenshot %s view=%s attempt method=saveScreenshot path=%s",
+            tostring(stepId), tostring(view), path))
         local callOk, result = pcall(saveScreenshot, path)
         if not callOk then
             callReason = "saveScreenshot error: " .. tostring(result)
@@ -486,6 +520,7 @@ local function startScreenshot(stepId)
     end
 
     return {
+        view = view,
         path = path,
         method = method,
         elapsed = 0,
@@ -502,17 +537,19 @@ local function updatePendingShot(step, dt)
     pending.elapsed = (pending.elapsed or 0) + dt
     local valid, fileSize, how = validateScreenshotFile(pending.path)
     if valid then
-        step.screenshotResult = finalizeScreenshot(step.id, true, pending.method,
+        step.screenshotResult = finalizeScreenshot(step.id, pending.view, true, pending.method,
             fileSize or 0, pending.path, pending.activeName, nil)
         step.pendingShot = nil
+        step.captureIndex = (step.captureIndex or 0) + 1
     elseif pending.elapsed >= ScaleProbe.SCREENSHOT_VALIDATE_MS then
         local reason = pending.callReason
         if reason == nil then
             reason = "file validation failed (" .. tostring(how) .. ")"
         end
-        step.screenshotResult = finalizeScreenshot(step.id, false, pending.method,
+        step.screenshotResult = finalizeScreenshot(step.id, pending.view, false, pending.method,
             0, pending.path, pending.activeName, reason)
         step.pendingShot = nil
+        step.captureIndex = (step.captureIndex or 0) + 1
     end
 end
 
@@ -662,17 +699,64 @@ local function captureBaseline(playerModel)
         end
     end
 
+    local bodyRoot = UP.CharacterScaler.findComponentRootOf(playerModel.mesh, playerModel)
+    if not isLiveNode(bodyRoot) then
+        bodyRoot = playerModel.mesh
+    end
+    local bodyBaseWorld = isLiveNode(bodyRoot) and averageScale(getWorldScale(bodyRoot)) or nil
+    local styleNodes, styleEntries = UP.CharacterScaler.collectStyleRoots(playerModel)
+    local styleBaseWorld = {}
+    for _, node in ipairs(styleNodes) do
+        styleBaseWorld[node] = averageScale(getWorldScale(node)) or 1
+    end
+
     local boneBaseMean = meanDistance(skeletonLandmarks, baseline.skeletonPos)
     local rigidBaseMean = meanDistance(rigidNodes, baseline.skeletonPos)
     ScaleProbe.measurements = {
         skeletonLandmarks = skeletonLandmarks,
         rigidNodes = rigidNodes,
         boneBaseMean = boneBaseMean,
-        rigidBaseMean = rigidBaseMean
+        rigidBaseMean = rigidBaseMean,
+        bodyRoot = bodyRoot,
+        bodyBaseWorld = bodyBaseWorld,
+        styleNodes = styleNodes,
+        styleEntries = styleEntries,
+        styleBaseWorld = styleBaseWorld
     }
-    log(string.format("measure: skeletonLandmarks=%d rigidNodes=%d rigidBranch='%s' boneBaseMean=%s rigidBaseMean=%s",
+    log(string.format("measure: skeletonLandmarks=%d rigidNodes=%d rigidBranch='%s' boneBaseMean=%s rigidBaseMean=%s bodyRoot='%s' bodyBase=%s styleNodes=%d",
         #skeletonLandmarks, #rigidNodes, tostring(rigidBranch),
-        formatNumber(boneBaseMean), formatNumber(rigidBaseMean)))
+        formatNumber(boneBaseMean), formatNumber(rigidBaseMean),
+        getNodeName(bodyRoot), formatNumber(bodyBaseWorld), #styleNodes))
+
+    local hierarchyParts = {}
+    local function addHierarchy(label, node)
+        if isLiveNode(node) then
+            hierarchyParts[#hierarchyParts + 1] = string.format("%s='%s' parent='%s'",
+                label, getNodeName(node), getParentName(node))
+        end
+    end
+    addHierarchy("anchor", ScaleProbe.anchorNode)
+    addHierarchy("playerF", playerModel.rootNode)
+    addHierarchy("GEO", bodyRoot)
+    addHierarchy("skeleton", playerModel.skeleton)
+    addHierarchy("characterLink", UP.CharacterScaler.getCharacterLinkNode(playerModel))
+    local animRoot = UP.CharacterScaler.resolveAnimationRoot(playerModel)
+    addHierarchy("animationRoot", animRoot)
+    addHierarchy("attachments", attachmentsBranch)
+    if #hierarchyParts == 0 then
+        hierarchyParts[1] = "none"
+    end
+    log("hierarchy: " .. table.concat(hierarchyParts, "; "))
+
+    local styleParts = {}
+    for _, entry in ipairs(styleEntries) do
+        styleParts[#styleParts + 1] = string.format("%s='%s' parent='%s'",
+            entry.field, getNodeName(entry.node), getParentName(entry.node))
+    end
+    if #styleParts == 0 then
+        styleParts[1] = "none"
+    end
+    log(string.format("hierarchy style(%d): %s", #styleNodes, table.concat(styleParts, "; ")))
 end
 
 local function computeRatio(nodes, baseMean, referencePos)
@@ -684,6 +768,48 @@ local function computeRatio(nodes, baseMean, referencePos)
         return nil
     end
     return currentMean / baseMean
+end
+
+local function computeBodyRatio(measurements)
+    if measurements == nil or not isLiveNode(measurements.bodyRoot) then
+        return nil
+    end
+    local base = measurements.bodyBaseWorld
+    if base == nil or base < 0.000001 then
+        return nil
+    end
+    local current = averageScale(getWorldScale(measurements.bodyRoot))
+    if current == nil then
+        return nil
+    end
+    return current / base
+end
+
+local function computeStyleRatio(measurements)
+    if measurements == nil then
+        return nil
+    end
+    local nodes = measurements.styleNodes or {}
+    local baseMap = measurements.styleBaseWorld or {}
+    local total = 0
+    local count = 0
+    for _, node in ipairs(nodes) do
+        if isLiveNode(node) then
+            local base = baseMap[node] or 1
+            if base < 0.000001 then
+                base = 1
+            end
+            local current = averageScale(getWorldScale(node))
+            if current ~= nil then
+                total = total + current / base
+                count = count + 1
+            end
+        end
+    end
+    if count == 0 then
+        return nil
+    end
+    return total / count
 end
 
 local function identityText(playerModel)
@@ -742,16 +868,32 @@ local function recordStep(step)
         id = stepId,
         name = step.name,
         scale = step.scale,
-        geoFamily = step.geoFamily == true,
         control = step.control == true,
         compensated = step.compensate == true,
         applyFailed = step.applyFailed == true,
         boneRatio = nil,
         rigidRatio = nil,
+        bodyRatio = nil,
+        styleRatio = nil,
+        nested = false,
         uniformPass = false,
         drift = step.drift == true,
         pivotDeltas = step.pivotDeltas
     }
+
+    local state = playerModel ~= nil and UP.CharacterScaler.modelStates[playerModel] or nil
+    local nodes = step.resolvedNodes or (state ~= nil and state.lastNodes) or {}
+    local scaledNodes = nil
+    if state ~= nil and state.lastScaledNodes ~= nil then
+        scaledNodes = state.lastScaledNodes
+    elseif step.kind ~= "baseline" and state == nil and nodes ~= nil and #nodes > 0 then
+        scaledNodes = nodes
+    else
+        scaledNodes = {}
+    end
+    local ancestryPairs = UP.CharacterScaler.getAncestryPairs(scaledNodes)
+    local nestCount = #ancestryPairs
+    result.nested = nestCount > 0
 
     if not step.applyFailed and playerModel ~= nil then
         local origins = UP.CharacterScaler.getOriginPositions(playerModel)
@@ -763,33 +905,49 @@ local function recordStep(step)
                     measurements.boneBaseMean, skeletonPos)
                 result.rigidRatio = computeRatio(measurements.rigidNodes,
                     measurements.rigidBaseMean, skeletonPos)
+                result.bodyRatio = computeBodyRatio(measurements)
+                result.styleRatio = computeStyleRatio(measurements)
             end
         else
             result.boneRatio = 1.0
             result.rigidRatio = 1.0
+            result.bodyRatio = 1.0
+            local measurements = ScaleProbe.measurements
+            if measurements ~= nil and #(measurements.styleNodes or {}) > 0 then
+                result.styleRatio = 1.0
+            end
         end
 
         if step.kind ~= "baseline" and step.scale ~= nil then
             local tolerance = step.scale * ScaleProbe.UNIFORM_REL_TOLERANCE
-            result.uniformPass = result.boneRatio ~= nil and result.rigidRatio ~= nil
-                and math.abs(result.boneRatio - step.scale) <= tolerance
-                and math.abs(result.rigidRatio - step.scale) <= tolerance
+            local function near(value)
+                return value ~= nil and math.abs(value - step.scale) <= tolerance
+            end
+            local styleOk = result.styleRatio == nil or near(result.styleRatio)
+            result.uniformPass = near(result.boneRatio) and near(result.rigidRatio)
+                and near(result.bodyRatio) and styleOk and not result.nested
         end
 
         logResolvedNodes(step, playerModel)
     end
 
     local nodeNames = {}
-    local state = playerModel ~= nil and UP.CharacterScaler.modelStates[playerModel] or nil
-    local nodes = step.resolvedNodes or (state ~= nil and state.lastNodes) or {}
     for _, node in ipairs(nodes) do
         nodeNames[#nodeNames + 1] = getNodeName(node)
     end
     if #nodeNames == 0 then
         nodeNames[1] = "none"
     end
-    local ancestryPairs = UP.CharacterScaler.getAncestryPairs(nodes)
-    local ancestryText = #ancestryPairs > 0 and table.concat(ancestryPairs, "; ") or "none"
+    local ancestryText = nestCount > 0 and table.concat(ancestryPairs, "; ") or "none"
+    if nestCount > 0 then
+        local scaledNames = {}
+        for _, node in ipairs(scaledNodes) do
+            scaledNames[#scaledNames + 1] = string.format("%s world=(%s)",
+                getNodeName(node), formatVector(getWorldScale(node)))
+        end
+        log(string.format("%s double-scale candidate: %s; scaledNodes='%s'",
+            tostring(stepId), ancestryText, table.concat(scaledNames, ", ")))
+    end
 
     local ratioSuffix = ""
     if result.applyFailed then
@@ -797,37 +955,38 @@ local function recordStep(step)
     elseif result.compensated then
         ratioSuffix = " comp=1"
     end
-    log(string.format("%s %s s=%s: bone=%s rigid=%s nodes='%s' ancestry=%s uniform=%s%s",
+    local uniformText = "FAIL"
+    if result.uniformPass then
+        uniformText = "PASS"
+    elseif result.nested then
+        uniformText = "FAIL(nested)"
+    end
+    log(string.format("%s %s s=%s: bone=%s rigid=%s body=%s style=%s nodes='%s' ancestry=%s nest=%s uniform=%s%s",
         tostring(stepId), tostring(step.name), formatNumber(step.scale),
         formatNumber(result.boneRatio), formatNumber(result.rigidRatio),
+        formatNumber(result.bodyRatio), formatNumber(result.styleRatio),
         table.concat(nodeNames, ", "), ancestryText,
-        result.uniformPass and "PASS" or "FAIL", ratioSuffix))
+        nestCount > 0 and tostring(nestCount) or "none",
+        uniformText, ratioSuffix))
 
     table.insert(ScaleProbe.results, result)
     return result
 end
 
-local function maybeScheduleV5()
-    if ScaleProbe.v5Evaluated then
-        return
+
+local function specUsesPerBone(parsed)
+    if parsed == nil then
+        return false
     end
-    ScaleProbe.v5Evaluated = true
-    local anyGeoPass = false
-    for _, result in ipairs(ScaleProbe.results) do
-        if result.geoFamily and result.uniformPass then
-            anyGeoPass = true
-            break
+    if parsed.method == "perBone" or parsed.method == "geoPerBone" then
+        return true
+    end
+    for _, selector in ipairs(parsed.selectors or {}) do
+        if selector == "perBone" then
+            return true
         end
     end
-    if anyGeoPass then
-        log("V5 perBone skipped: a geo* variant passed the uniformity ratio test")
-    else
-        table.insert(ScaleProbe.stepQueue, {
-            id = "V5", name = "perBone", spec = "perBone",
-            scale = ScaleProbe.PROBE_SCALE
-        })
-        log("V5 perBone scheduled: all geo* variants failed the uniformity ratio test")
-    end
+    return false
 end
 
 local function advanceStep()
@@ -835,7 +994,6 @@ local function advanceStep()
     ScaleProbe.currentStep = nil
     ScaleProbe.phase = "next"
     ScaleProbe.holdElapsed = 0
-    ScaleProbe.screenshotStarted = false
 end
 
 local function startStep()
@@ -850,10 +1008,12 @@ local function startStep()
     step.drift = false
     step.pivotDeltas = nil
     step.perFrameReapply = false
+    step.usesPerBone = false
     step.parsedSpec = nil
     step.cameraReassertLogged = false
     step.screenshotResult = nil
     step.pendingShot = nil
+    step.captureIndex = 0
 
     resetProbeScale()
 
@@ -872,12 +1032,17 @@ local function startStep()
             log(string.format("%s apply failed: %s", tostring(step.id), tostring(parseErr)))
         else
             step.parsedSpec = parsed
+            step.usesPerBone = specUsesPerBone(parsed)
             local context = {anchorNode = ScaleProbe.anchorNode}
             local ok, applied, nodes = pcall(UP.CharacterScaler.applyScale,
                 playerModel, step.scale, context, parsed)
             if not ok or applied ~= true then
                 step.applyFailed = true
-                log(string.format("%s apply failed: %s", tostring(step.id), tostring(nodes or "no target")))
+                local detail = nodes
+                if not ok or detail == nil then
+                    detail = UP.CharacterScaler.lastResolveError or detail or "no target"
+                end
+                log(string.format("%s apply failed: %s", tostring(step.id), tostring(detail)))
             else
                 step.resolvedNodes = nodes
             end
@@ -907,20 +1072,7 @@ local function startStep()
         log(string.format("%s pivot: skelRoot delta=%s geoRoot delta=%s",
             tostring(step.id), formatVector(skelDelta), formatVector(geoDelta)))
 
-        if step.geoFamily and not step.compensate and step.drift then
-            table.insert(ScaleProbe.stepQueue, ScaleProbe.stepIndex + 1, {
-                id = step.id .. "c",
-                name = step.name,
-                spec = step.spec,
-                scale = step.scale,
-                geoFamily = true,
-                compensate = true
-            })
-            log(string.format("%s drift exceeds %sm -> compensated step %sc queued",
-                tostring(step.id), formatNumber(ScaleProbe.DRIFT_THRESHOLD), tostring(step.id)))
-        end
-
-        if step.name == "perBone" then
+        if step.usesPerBone then
             local vehicle = ScaleProbe.vehicle
             local seat = vehicle ~= nil and vehicle.spec_enterablePassenger ~= nil
                 and vehicle.spec_enterablePassenger.passengerSeats[ScaleProbe.seatIndex] or nil
@@ -933,9 +1085,6 @@ local function startStep()
 
     if step.applyFailed then
         recordStep(step)
-        if step.control then
-            maybeScheduleV5()
-        end
         advanceStep()
         return
     end
@@ -943,7 +1092,6 @@ local function startStep()
     ScaleProbe.phase = "hold"
     ScaleProbe.holdElapsed = 0
     ScaleProbe.holdFrames = 0
-    ScaleProbe.screenshotStarted = false
     if ScaleProbe.inspectReady then
         log(string.format("capture %s in 3..2..1", tostring(step.id)))
     end
@@ -953,10 +1101,18 @@ local function logSummary()
     local parts = {}
     local winner = nil
     for _, result in ipairs(ScaleProbe.results) do
-        parts[#parts + 1] = string.format("%s %s bone=%s rigid=%s uniform=%s%s",
+        local uniformText = "FAIL"
+        if result.uniformPass then
+            uniformText = "PASS"
+        elseif result.nested then
+            uniformText = "FAIL(nested)"
+        end
+        parts[#parts + 1] = string.format("%s %s bone=%s rigid=%s body=%s style=%s nest=%s uniform=%s%s",
             result.id, result.name,
             formatNumber(result.boneRatio), formatNumber(result.rigidRatio),
-            result.uniformPass and "PASS" or "FAIL",
+            formatNumber(result.bodyRatio), formatNumber(result.styleRatio),
+            result.nested and "yes" or "no",
+            uniformText,
             result.compensated and " comp=1" or "")
         if result.uniformPass and winner == nil then
             winner = result
@@ -1049,25 +1205,28 @@ local function updateInternal(dt)
             updatePendingShot(step, dt)
         end
 
-        if not ScaleProbe.screenshotStarted and ScaleProbe.holdElapsed >= ScaleProbe.SCREENSHOT_DELAY_MS
-            and (ScaleProbe.holdFrames or 0) >= 1 then
-            ScaleProbe.screenshotStarted = true
-            if ScaleProbe.inspectReady then
-                local pending = startScreenshot(step.id)
-                if pending.immediateFail then
-                    step.screenshotResult = finalizeScreenshot(step.id, false, pending.method,
-                        0, pending.path, pending.activeName, pending.reason)
-                else
-                    step.pendingShot = pending
-                end
+        local captureViews = ScaleProbe.CAPTURE_VIEWS or {}
+        local captureCount = #captureViews
+        if ScaleProbe.inspectReady and step.pendingShot == nil
+            and ScaleProbe.holdElapsed >= ScaleProbe.SCREENSHOT_DELAY_MS
+            and (ScaleProbe.holdFrames or 0) >= 1
+            and (step.captureIndex or 0) < captureCount then
+            local view = captureViews[(step.captureIndex or 0) + 1]
+            local pending = startScreenshot(step.id, view)
+            if pending.immediateFail then
+                step.screenshotResult = finalizeScreenshot(step.id, view, false, pending.method,
+                    0, pending.path, pending.activeName, pending.reason)
+                step.captureIndex = (step.captureIndex or 0) + 1
+            else
+                step.pendingShot = pending
             end
         end
 
-        if ScaleProbe.holdElapsed >= ScaleProbe.HOLD_MS and step.pendingShot == nil then
+        local capturesComplete = not ScaleProbe.inspectReady
+            or (step.captureIndex or 0) >= captureCount
+        if ScaleProbe.holdElapsed >= ScaleProbe.HOLD_MS and step.pendingShot == nil
+            and capturesComplete then
             recordStep(step)
-            if step.control then
-                maybeScheduleV5()
-            end
             resetProbeScale()
             advanceStep()
         end
@@ -1204,8 +1363,6 @@ function ScaleProbe.run()
     ScaleProbe.phase = "prepare"
     ScaleProbe.prepareElapsed = 0
     ScaleProbe.holdElapsed = 0
-    ScaleProbe.screenshotStarted = false
-    ScaleProbe.v5Evaluated = false
     ScaleProbe.summaryLogged = false
     ScaleProbe.results = {}
     ScaleProbe.running = true

@@ -21,7 +21,7 @@ CHARACTER_SCALER = REPO_ROOT / "src" / "CharacterScaler.lua"
 MODDESC_PATH = REPO_ROOT / "modDesc.xml"
 TRANSLATION_PATH = REPO_ROOT / "translations" / "translation_en.xml"
 
-DEFAULT_SCALE_METHODS = ["combined", "skeleton", "components", "root", "anchor", "link", "geo", "geoRoot", "geoSkel", "geoAnchor", "perBone"]
+DEFAULT_SCALE_METHODS = ["combined", "skeleton", "components", "root", "anchor", "link", "geo", "geoRoot", "geoSkel", "geoAnchor", "perBone", "geoPerBone", "attachments", "styleRoots", "characterLink", "skeletonRoot", "animationRoot", "playerF", "composite"]
 DEFAULT_COMBINED_MEMBERS = ["skeleton", "components", "root", "anchor"]
 
 MAPPING_ATTRS = [

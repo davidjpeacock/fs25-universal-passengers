@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.13.0</version>
+    <version>0.2.14.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,11 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.14.0
+- Probe v2: multi-view inspect capture (side, front, driver-seat in-cab) with one reused root-linked camera, named view profiles, driver-indoor-camera resolution with fallback logging, and queued per-view async validation (probe_<step>_<view>.png; all 3 views per variant; summary count = variants x 3).
+- Expanded characterScale experiment matrix (V0-V22 + V99 old ALL control, 24 variants): perBone is always run; new selectors/methods geoPerBone, attachments, styleRoots (live HumanModel style nodes), characterLink, skeletonRoot, animationRoot, playerF, and explicit composite:<selectors> combinations. Per-branch diagnostics now include body/style world-scale ratios plus ancestry nested double-scale flags (uniform requires all branches and no nesting), and a compact baseline hierarchy dump.
+- Sandbox-safe screenshot validation retained (never calls io.open; fileExists/getFileSize async flow unchanged). Probe timing shortened for 3-view captures (hold 3 s, screenshot delay 1.5 s, validation 2.5 s).
+
 v0.2.13.0
 - Probe capture validation no longer calls the forbidden io.open(path, "rb") fallback (FS25 rejects read opens; the repeated validation read-open zeroed the rendered PNGs and spammed the log). Validation is now sandbox-safe: missing files fail via fileExists, an optional getFileSize API detects zero-byte files when present, and otherwise a present file is accepted via fileExists-only validation. Added a one-time capture-validation capability diagnostic log; renderScreenshot capture retained.
 

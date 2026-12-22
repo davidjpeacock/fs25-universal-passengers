@@ -51,8 +51,32 @@ UP.CharacterScaler = UP.CharacterScaler or {}
 
 local CharacterScaler = UP.CharacterScaler
 
-CharacterScaler.METHODS = {"combined", "skeleton", "components", "root", "anchor", "link", "geo", "geoRoot", "geoSkel", "geoAnchor", "perBone"}
+CharacterScaler.METHODS = {
+    "combined", "skeleton", "components", "root", "anchor", "link",
+    "geo", "geoRoot", "geoSkel", "geoAnchor", "perBone",
+    "geoPerBone", "attachments", "styleRoots", "characterLink",
+    "skeletonRoot", "animationRoot", "playerF", "composite"
+}
 CharacterScaler.MEMBER_ORDER = {"skeleton", "components", "root", "anchor"}
+CharacterScaler.COMPOSITE_SELECTORS = {
+    "geo", "perBone", "attachments", "styleRoots", "characterLink",
+    "skeletonRoot", "animationRoot", "playerF", "anchor",
+    "skeleton", "components", "root"
+}
+CharacterScaler.STYLE_ROOT_FIELDS = {
+    "faceNode", "hairNode", "headgearNode", "glassesNode", "facegearNode",
+    "beardNode", "topNode", "glovesNode", "bottomNode", "footwearNode",
+    "onepieceNode"
+}
+CharacterScaler.METHOD_SELECTORS = {
+    geoPerBone = {"geo", "perBone"},
+    attachments = {"attachments"},
+    styleRoots = {"styleRoots"},
+    characterLink = {"characterLink"},
+    skeletonRoot = {"skeletonRoot"},
+    animationRoot = {"animationRoot"},
+    playerF = {"playerF"}
+}
 CharacterScaler.RECIPES = {
     {name = "GEO", spec = "geo"},
     {name = "GEO+ROOT", spec = "geoRoot"},
@@ -65,7 +89,9 @@ CharacterScaler.combinedMembers = {skeleton = true, components = true, root = tr
 CharacterScaler.combinedMemberCursor = 1
 CharacterScaler.modelStates = setmetatable({}, {__mode = "k"})
 CharacterScaler.lastResolveOk = true
+CharacterScaler.lastResolveError = nil
 CharacterScaler.lastAncestryWarnKey = nil
+CharacterScaler.currentSpec = nil
 
 local function isLiveNode(node)
     return node ~= nil and node ~= 0 and entityExists(node)
@@ -249,6 +275,150 @@ local function getCharacterLinkNode(playerModel)
     return parent
 end
 
+CharacterScaler.getCharacterLinkNode = getCharacterLinkNode
+
+local function getChildrenSafe(node)
+    local children = {}
+    if not isLiveNode(node) or getNumOfChildren == nil or getChildAt == nil then
+        return children
+    end
+    local okCount, count = pcall(getNumOfChildren, node)
+    if not okCount or type(count) ~= "number" then
+        return children
+    end
+    for i = 0, count - 1 do
+        local okChild, child = pcall(getChildAt, node, i)
+        if okChild and isLiveNode(child) then
+            table.insert(children, child)
+        end
+    end
+    return children
+end
+
+local function findNodeByName(rootNode, wantedLower, depthCap, nodeCap)
+    if not isLiveNode(rootNode) then
+        return nil
+    end
+    local count = 0
+    local function visit(node, depth)
+        if not isLiveNode(node) or depth > (depthCap or 10) or count >= (nodeCap or 500) then
+            return nil
+        end
+        count = count + 1
+        local name = tostring(getNodeName(node)):lower()
+        if name == wantedLower or name:sub(-(#wantedLower + 1)) == "_" .. wantedLower then
+            return node
+        end
+        for _, child in ipairs(getChildrenSafe(node)) do
+            local found = visit(child, depth + 1)
+            if found ~= nil then
+                return found
+            end
+        end
+        return nil
+    end
+    return visit(rootNode, 0)
+end
+CharacterScaler.findNodeByName = findNodeByName
+
+---Collect live HumanModel style/asset root nodes in fixed field order (deduped).
+-- @param table playerModel
+-- @return table nodes, table fieldPairs {field=, node=}
+function CharacterScaler.collectStyleRoots(playerModel)
+    local nodes = {}
+    local entries = {}
+    local seen = {}
+    if playerModel == nil then
+        return nodes, entries
+    end
+    for _, field in ipairs(CharacterScaler.STYLE_ROOT_FIELDS or {}) do
+        local node = playerModel[field]
+        if isLiveNode(node) and not seen[node] then
+            seen[node] = true
+            nodes[#nodes + 1] = node
+            entries[#entries + 1] = {field = field, node = node}
+        end
+    end
+    return nodes, entries
+end
+
+---Find the rigid attachments branch node (name "attachments").
+-- @param table playerModel
+-- @return entityId|nil
+function CharacterScaler.findAttachmentsBranch(playerModel)
+    if playerModel == nil then
+        return nil
+    end
+    local roots = {}
+    local seen = {}
+    local function addRoot(node)
+        if isLiveNode(node) and not seen[node] then
+            seen[node] = true
+            roots[#roots + 1] = node
+        end
+    end
+    addRoot(playerModel.rootNode)
+    local meshRoot = CharacterScaler.findComponentRootOf(playerModel.mesh, playerModel)
+    addRoot(meshRoot)
+    addRoot(playerModel.mesh)
+    for _, root in ipairs(roots) do
+        local found = findNodeByName(root, "attachments", 10, 600)
+        if found ~= nil then
+            return found
+        end
+    end
+    return nil
+end
+
+---Resolve the HumanModel animation root node by field, component, or name walk.
+-- @param table playerModel
+-- @return entityId|nil, string source
+function CharacterScaler.resolveAnimationRoot(playerModel)
+    if playerModel == nil then
+        return nil, "none"
+    end
+    for _, field in ipairs({"animationRootNode", "animRootThirdPerson", "animationRoot"}) do
+        local node = playerModel[field]
+        if isLiveNode(node) then
+            return node, "field:" .. field
+        end
+    end
+    local componentNodes = collectComponentNodes(playerModel)
+    for _, node in ipairs(componentNodes) do
+        local name = tostring(getNodeName(node)):lower()
+        if name == "animationrootnode" or name == "animationroot"
+            or name:sub(-#"_animationrootnode") == "_animationrootnode"
+            or name:sub(-#"_animationroot") == "_animationroot" then
+            return node, "component"
+        end
+    end
+    local roots = {}
+    local seen = {}
+    local function addRoot(node)
+        if isLiveNode(node) and not seen[node] then
+            seen[node] = true
+            roots[#roots + 1] = node
+        end
+    end
+    addRoot(playerModel.rootNode)
+    local meshRoot = CharacterScaler.findComponentRootOf(playerModel.mesh, playerModel)
+    addRoot(meshRoot)
+    addRoot(playerModel.mesh)
+    for _, node in ipairs(componentNodes) do
+        addRoot(node)
+    end
+    for _, root in ipairs(roots) do
+        local found = findNodeByName(root, "animationrootnode", 12, 800)
+        if found == nil then
+            found = findNodeByName(root, "animationroot", 12, 800)
+        end
+        if found ~= nil then
+            return found, "name-walk"
+        end
+    end
+    return nil, "none"
+end
+
 local function resolveGeoTargets(method, playerModel, context)
     local meshComponentRoot = CharacterScaler.findComponentRootOf(playerModel.mesh, playerModel)
     if not isLiveNode(meshComponentRoot) then
@@ -289,17 +459,88 @@ local function resolveGeoTargets(method, playerModel, context)
     return {}
 end
 
+local function resolveSelectorEntries(selector, playerModel, context)
+    local entries = {}
+    local function add(node, scale, translate)
+        if isLiveNode(node) then
+            entries[#entries + 1] = {node = node, scale = scale == true, translate = translate == true}
+        end
+    end
+    if selector == "geo" then
+        add(CharacterScaler.findComponentRootOf(playerModel.mesh, playerModel), true, false)
+    elseif selector == "perBone" then
+        local skeletonComponentRoot = CharacterScaler.findComponentRootOf(playerModel.skeleton, playerModel)
+        if isLiveNode(skeletonComponentRoot) then
+            for _, node in ipairs(collectSubtreeNodes(skeletonComponentRoot, 1000, true)) do
+                add(node, false, true)
+            end
+        end
+    elseif selector == "attachments" then
+        add(CharacterScaler.findAttachmentsBranch(playerModel), true, false)
+    elseif selector == "styleRoots" then
+        local nodes = CharacterScaler.collectStyleRoots(playerModel)
+        for _, node in ipairs(nodes) do
+            add(node, true, false)
+        end
+    elseif selector == "characterLink" then
+        add(getCharacterLinkNode(playerModel), true, true)
+    elseif selector == "skeletonRoot" or selector == "skeleton" then
+        add(playerModel.skeleton, true, false)
+    elseif selector == "animationRoot" then
+        local node = CharacterScaler.resolveAnimationRoot(playerModel)
+        add(node, true, false)
+    elseif selector == "playerF" or selector == "root" then
+        add(playerModel.rootNode, true, false)
+    elseif selector == "anchor" then
+        add(context ~= nil and context.anchorNode or nil, true, false)
+    elseif selector == "components" then
+        for _, node in ipairs(collectComponentNodes(playerModel)) do
+            add(node, true, false)
+        end
+    end
+    return entries
+end
+
+local function resolveCompositeSelectors(selectors, playerModel, context)
+    if playerModel == nil then
+        return nil, "missing playerModel"
+    end
+    if type(selectors) ~= "table" or #selectors == 0 then
+        return nil, "no selectors specified"
+    end
+    local merged = {}
+    local byNode = {}
+    for _, selector in ipairs(selectors) do
+        local entries = resolveSelectorEntries(selector, playerModel, context)
+        if #entries == 0 then
+            return nil, string.format("selector '%s' resolved 0 live nodes", tostring(selector))
+        end
+        for _, entry in ipairs(entries) do
+            local existing = byNode[entry.node]
+            if existing == nil then
+                existing = {node = entry.node, scale = entry.scale, translate = entry.translate}
+                byNode[entry.node] = existing
+                merged[#merged + 1] = existing
+            else
+                existing.scale = existing.scale or entry.scale
+                existing.translate = existing.translate or entry.translate
+            end
+        end
+    end
+    return merged, nil
+end
+
 local function resolveTargetForMethod(method, playerModel, context, members)
     if playerModel == nil then
         return {}
     end
-    if method == "link" then
+    if method == "link" or method == "characterLink" then
         return {getCharacterLinkNode(playerModel)}
-    elseif method == "skeleton" then
+    elseif method == "skeleton" or method == "skeletonRoot" then
         return {playerModel.skeleton}
     elseif method == "components" then
         return collectComponentNodes(playerModel)
-    elseif method == "root" then
+    elseif method == "root" or method == "playerF" then
         return {playerModel.rootNode}
     elseif method == "anchor" then
         local anchorNode = context ~= nil and context.anchorNode or nil
@@ -315,6 +556,30 @@ local function resolveTargetForMethod(method, playerModel, context, members)
             return {}
         end
         return collectSubtreeNodes(skeletonComponentRoot, 1000, true)
+    elseif method == "attachments" then
+        return {CharacterScaler.findAttachmentsBranch(playerModel)}
+    elseif method == "styleRoots" then
+        return CharacterScaler.collectStyleRoots(playerModel)
+    elseif method == "animationRoot" then
+        return {CharacterScaler.resolveAnimationRoot(playerModel)}
+    elseif method == "geoPerBone" then
+        local entries = resolveCompositeSelectors(CharacterScaler.METHOD_SELECTORS.geoPerBone, playerModel, context)
+        local nodes = {}
+        for _, entry in ipairs(entries or {}) do
+            nodes[#nodes + 1] = entry.node
+        end
+        return nodes
+    elseif method == "composite" then
+        local selectors = nil
+        if CharacterScaler.currentSpec ~= nil and CharacterScaler.currentSpec.method == "composite" then
+            selectors = CharacterScaler.currentSpec.selectors
+        end
+        local entries = resolveCompositeSelectors(selectors, playerModel, context)
+        local nodes = {}
+        for _, entry in ipairs(entries or {}) do
+            nodes[#nodes + 1] = entry.node
+        end
+        return nodes
     elseif method == "combined" then
         local memberSet = members or CharacterScaler.combinedMembers or {}
         local union = {}
@@ -562,8 +827,44 @@ function CharacterScaler.parseMethodSpec(spec)
         return {method = method, members = members}
     end
 
+    if method == "composite" then
+        if rest == nil or rest == "" then
+            return nil, "method 'composite' requires selectors (composite:<selector>+...)"
+        end
+        local selectors = {}
+        local seen = {}
+        for token in rest:gmatch("[^+]+") do
+            local name = token:lower()
+            local canonicalSelector = nil
+            for _, candidate in ipairs(CharacterScaler.COMPOSITE_SELECTORS or {}) do
+                if tostring(candidate):lower() == name then
+                    canonicalSelector = candidate
+                    break
+                end
+            end
+            if canonicalSelector == nil then
+                return nil, "unknown composite selector '" .. tostring(name) .. "'"
+            end
+            if not seen[canonicalSelector] then
+                seen[canonicalSelector] = true
+                selectors[#selectors + 1] = canonicalSelector
+            end
+        end
+        if #selectors == 0 then
+            return nil, "method 'composite' requires selectors"
+        end
+        return {method = method, selectors = selectors}
+    end
+
     if rest ~= nil then
         return nil, "method '" .. method .. "' does not accept members"
+    end
+    if CharacterScaler.METHOD_SELECTORS[method] ~= nil then
+        local selectors = {}
+        for _, selector in ipairs(CharacterScaler.METHOD_SELECTORS[method]) do
+            selectors[#selectors + 1] = selector
+        end
+        return {method = method, selectors = selectors}
     end
     return {method = method}
 end
@@ -635,6 +936,7 @@ function CharacterScaler.applyRecipe(indexOrName)
         end
     end
     CharacterScaler.method = parsed.method
+    CharacterScaler.currentSpec = parsed
     CharacterScaler.recipeIndex = index
     return recipe.name, recipe.spec
 end
@@ -711,13 +1013,16 @@ function CharacterScaler.applyScale(playerModel, scale, context, methodSpec)
 
     local method = CharacterScaler.method or "geoRoot"
     local members = nil
+    local selectors = nil
     if type(methodSpec) == "table" then
         method = methodSpec.method or method
         members = methodSpec.members
+        selectors = methodSpec.selectors
     elseif type(methodSpec) == "string" then
         local parsed, err = CharacterScaler.parseMethodSpec(methodSpec)
         if parsed == nil then
             CharacterScaler.lastResolveOk = false
+            CharacterScaler.lastResolveError = "invalid method spec: " .. tostring(err)
             if UP.warn ~= nil then
                 UP.warn("characterScale: invalid method spec '" .. tostring(methodSpec) .. "': " .. tostring(err))
             end
@@ -725,23 +1030,62 @@ function CharacterScaler.applyScale(playerModel, scale, context, methodSpec)
         end
         method = parsed.method
         members = parsed.members
+        selectors = parsed.selectors
+    end
+    if method == "composite" and selectors == nil then
+        local current = CharacterScaler.currentSpec
+        if current ~= nil and current.method == "composite" then
+            selectors = current.selectors
+        end
     end
 
-    local candidateNodes = resolveTargetForMethod(method, playerModel, context, members)
+    local compositeSelectors = nil
+    if method == "composite" then
+        compositeSelectors = selectors
+    elseif CharacterScaler.METHOD_SELECTORS[method] ~= nil then
+        compositeSelectors = CharacterScaler.METHOD_SELECTORS[method]
+    end
+
+    local entries = nil
+    if compositeSelectors ~= nil then
+        local resolveError = nil
+        entries, resolveError = resolveCompositeSelectors(compositeSelectors, playerModel, context)
+        if entries == nil then
+            CharacterScaler.lastResolveOk = false
+            CharacterScaler.lastResolveError = resolveError
+            if UP.warn ~= nil then
+                UP.warn(string.format("characterScale: %s for method '%s'",
+                    tostring(resolveError), tostring(method)))
+            end
+            return false, nil
+        end
+    end
+
     local nodes = {}
-    for _, node in ipairs(candidateNodes or {}) do
-        if isLiveNode(node) then
-            table.insert(nodes, node)
+    if entries ~= nil then
+        for _, entry in ipairs(entries) do
+            if isLiveNode(entry.node) then
+                table.insert(nodes, entry.node)
+            end
+        end
+    else
+        local candidateNodes = resolveTargetForMethod(method, playerModel, context, members)
+        for _, node in ipairs(candidateNodes or {}) do
+            if isLiveNode(node) then
+                table.insert(nodes, node)
+            end
         end
     end
     if #nodes == 0 then
         CharacterScaler.lastResolveOk = false
+        CharacterScaler.lastResolveError = string.format("target node missing for method '%s'", tostring(method))
         if UP.warn ~= nil then
             UP.warn(string.format("characterScale: target node missing for method '%s'", tostring(method)))
         end
         return false, nil
     end
     CharacterScaler.lastResolveOk = true
+    CharacterScaler.lastResolveError = nil
 
     if method == "combined" then
         logCombinedAncestry(nodes)
@@ -756,43 +1100,61 @@ function CharacterScaler.applyScale(playerModel, scale, context, methodSpec)
         state.baseTranslations = {}
     end
 
-    if method == "perBone" then
+    local function applyScaleToNode(node)
+        local base = state.baseScales[node]
+        if base == nil then
+            local sx, sy, sz = getScale(node)
+            base = {sx or 1, sy or 1, sz or 1}
+            state.baseScales[node] = base
+        end
+        setScale(node, base[1] * scale, base[2] * scale, base[3] * scale)
+    end
+
+    local function applyTranslationToNode(node)
+        local baseTranslation = state.baseTranslations[node]
+        if baseTranslation == nil then
+            local tx, ty, tz = getTranslation(node)
+            baseTranslation = {tx or 0, ty or 0, tz or 0}
+            state.baseTranslations[node] = baseTranslation
+        end
+        setTranslation(node,
+            baseTranslation[1] * scale,
+            baseTranslation[2] * scale,
+            baseTranslation[3] * scale)
+    end
+
+    local scaledNodes = {}
+    local translatedNodes = {}
+    if entries ~= nil then
+        for _, entry in ipairs(entries) do
+            local node = entry.node
+            if isLiveNode(node) then
+                if entry.scale then
+                    applyScaleToNode(node)
+                    scaledNodes[#scaledNodes + 1] = node
+                end
+                if entry.translate then
+                    applyTranslationToNode(node)
+                    translatedNodes[#translatedNodes + 1] = node
+                end
+            end
+        end
+    elseif method == "perBone" then
         -- Per-bone proportional scaling: scale each node's local translation
         -- only; never touch local scales (bones remain unit-scaled).
         for _, node in ipairs(nodes) do
-            local baseTranslation = state.baseTranslations[node]
-            if baseTranslation == nil then
-                local tx, ty, tz = getTranslation(node)
-                baseTranslation = {tx or 0, ty or 0, tz or 0}
-                state.baseTranslations[node] = baseTranslation
-            end
-            setTranslation(node,
-                baseTranslation[1] * scale,
-                baseTranslation[2] * scale,
-                baseTranslation[3] * scale)
+            applyTranslationToNode(node)
+            translatedNodes[#translatedNodes + 1] = node
         end
     else
         for _, node in ipairs(nodes) do
-            local base = state.baseScales[node]
-            if base == nil then
-                local sx, sy, sz = getScale(node)
-                base = {sx or 1, sy or 1, sz or 1}
-                state.baseScales[node] = base
-            end
-            setScale(node, base[1] * scale, base[2] * scale, base[3] * scale)
+            applyScaleToNode(node)
+            scaledNodes[#scaledNodes + 1] = node
             if method == "link" then
-                local baseTranslation = state.baseTranslations[node]
-                if baseTranslation == nil then
-                    local tx, ty, tz = getTranslation(node)
-                    baseTranslation = {tx or 0, ty or 0, tz or 0}
-                    state.baseTranslations[node] = baseTranslation
-                end
                 -- Scale the skeleton subtree around the model/parent origin
                 -- rather than around characterLinkNode's own offset.
-                setTranslation(node,
-                    baseTranslation[1] * scale,
-                    baseTranslation[2] * scale,
-                    baseTranslation[3] * scale)
+                applyTranslationToNode(node)
+                translatedNodes[#translatedNodes + 1] = node
             end
         end
     end
@@ -800,6 +1162,8 @@ function CharacterScaler.applyScale(playerModel, scale, context, methodSpec)
     state.lastScale = scale
     state.lastNodes = nodes
     state.lastNode = #nodes == 1 and nodes[1] or nil
+    state.lastScaledNodes = scaledNodes
+    state.lastTranslatedNodes = translatedNodes
     return true, nodes
 end
 
@@ -1033,4 +1397,6 @@ function CharacterScaler.resetScale(playerModel)
     state.lastScale = 1.0
     state.lastNodes = {}
     state.lastNode = nil
+    state.lastScaledNodes = {}
+    state.lastTranslatedNodes = {}
 end

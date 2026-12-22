@@ -108,63 +108,83 @@ hotkeys.
 **Ctrl+F2 must visibly grow the whole character and Ctrl+F3 shrink it**. If a
 variant does not do that, it is not uniform — do not accept it.
 
-#### Scripted probe (one launch, no eyeballing during the matrix)
+#### Scripted probe v2 (one launch, three views per variant)
 
 1. Launch, walk within ~5 m of the Valtra, press **Ctrl+F4** (or run
-   `upScaleProbe`). Wait for `[UniversalPassengers] [UPPROBE] done` (~30 s;
-   up to a couple of minutes if screenshots/loading are slow), then quit.
-2. The probe forces the preview character on for its duration, creates the H7
-   inspect camera for fixed seat-side framing (linked directly under the scene
-   root, verified linked and active by readback), and runs:
+   `upScaleProbe`). Wait for `[UniversalPassengers] [UPPROBE] done` (~3–6 min
+   for the 24-variant matrix), then quit. No eyeballing during the matrix.
+2. The probe forces the preview character on for its duration, creates one H7
+   inspect camera (`up_inspect_camera`, linked directly under the scene root,
+   verified linked and active by readback), and reuses/repositions it for the
+   three deterministic views before every capture:
+   - `side`: current seat-side profile (`{side * 2.2, 0.4, -0.5}`, FOV 50);
+   - `front`: in front of the cab facing back at the seat
+     (`{0, 0.4, 2.5}`, FOV 50);
+   - `driver`: in-cab from the driver eye/head position looking across at the
+     passenger torso (`target {0, 0.35, 0}`, FOV 68). It prefers a live vehicle
+     indoor camera (`spec_enterable.cameras`, then i3dMappings `indoorCamera1` /
+     `indoorCamera`), falls back to `playerSkin` + head offset, and finally to
+     the opposite-side offset `{-side * 0.65, 0.9, -0.1}`; the source is logged
+     (`source=...`).
+   Each view switch logs
+   `TUNE inspect camera view=<side|front|driver> active=up_inspect_camera expected=up_inspect_camera ok=true linked=true camPos=(...) seatPos=(...) dir=(...) look=(...) dist=<m> source=<...> fov=<...>`.
+3. Matrix (scale `s=1.15`; `perBone` is always run, never gated):
    - `V0` baseline;
-   - `V1 geo`, `V2 geoRoot`, `V3 geoSkel`, `V4 geoAnchor` at `s=1.15`, each
-     held 4 s and captured without and (when chain-origin drift exceeds 2 cm)
-     with automatic pivot compensation (`V1c`…`V4c`);
-   - `V4b` control: the old nested `ALL` spec at `1.15`;
-   - `V5 perBone` only if every `geo*` variant failed the uniformity ratio test
-     (per-bone proportional local-translation scaling of the skeleton component
-     subtree, with per-frame reapply if an idle animation is active).
-   Screenshots go to `modSettings/UniversalPassengers/probe_<step>.png`.
-   Capture uses `renderScreenshot` (1920×1080 png, the proven Screenshot
-   Studio editor args) with `saveScreenshot` as fallback, then validates the
-   file asynchronously for up to 2.5 s without reading it (`io.open` is never
-   called; FS25 rejects read modes). Missing files fail via `fileExists`, an
-   optional `getFileSize` API detects zero-byte files when present, and when no
-   size API exists a present file is accepted via `fileExists`-only validation
-   (ScreenshotStudio precedent). Probe start logs
+   - `V1 geo` (best-so-far control), `V2 perBone`, `V3 geoPerBone`;
+   - combos `V4 perBone+styleRoots`, `V5 geo+attachments`, `V6 geo+styleRoots`,
+     `V7 geo+styleRoots+perBone`, `V8 geo+characterLink`,
+     `V9 geo+skeletonRoot`, `V10 geo+animationRoot`, `V11 geo+playerF`,
+     `V12 geo+anchor`;
+   - singles `V13 attachments`, `V14 styleRoots`, `V15 characterLink`,
+     `V16 animationRoot`, `V17 playerF`, `V18 skeletonRoot`, `V19 anchor`;
+   - combos `V20 styleRoots+characterLink`, `V21 geo+attachments+styleRoots`,
+     `V22 geo+perBone+animationRoot`;
+   - `V99` old nested `ALL` combined control.
+   New selectors/methods: `attachments` (rigid attachments branch),
+   `styleRoots` (live HumanModel style nodes `faceNode`, `hairNode`,
+   `headgearNode`, `glassesNode`, `facegearNode`, `beardNode`, `topNode`,
+   `glovesNode`, `bottomNode`, `footwearNode`, `onepieceNode`), `characterLink`,
+   `skeletonRoot`, `animationRoot`, `playerF`, `geoPerBone`, and explicit
+   `composite:<selector>+...` specs. Pivot compensation is not auto-queued in
+   this matrix (no hidden compensation failures).
+4. After the hold delay each variant captures the three views in fixed order
+   (`side`, `front`, `driver`) as separate PNGs
+   `modSettings/UniversalPassengers/probe_<step>_<view>.png`. Each view switches
+   the inspect camera, verifies active readback, launches `renderScreenshot`
+   (1920×1080 png, proven Screenshot Studio editor args) with `saveScreenshot`
+   fallback, and waits asynchronously up to 2.5 s before moving to the next
+   view/step (`io.open` is never called; missing files fail via `fileExists`,
+   an optional `getFileSize` catches zero-byte files, otherwise `fileExists`
+   acceptance applies). Timings: `HOLD_MS=3000`, `SCREENSHOT_DELAY_MS=1500`,
+   `SCREENSHOT_VALIDATE_MS=2500` (targets ~3–6 min for 24 variants). Each
+   attempt/result logs `view=`:
+   `[UPPROBE] screenshot <step> view=<side|front|driver> result=ok|fail method=<render_png|saveScreenshot> size=<n> path=<path> activeCam=<name>`.
+   A failed view logs a per-view failure and the probe continues with the
+   remaining views/steps. Probe start logs
    `[UPPROBE] capture validation api: fileExists=<type> getFileSize=<type> io.open=disabled`.
-   Each capture is logged as
-   `[UPPROBE] screenshot <step> result=ok|fail method=<render_png|saveScreenshot> size=<n> path=<path> activeCam=<name>`;
-   when no size API is available `size=0` is logged. Note: earlier 0-byte probe
-   PNGs were caused by the old validation read-open clobbering the files, not by
-   the capture itself. The inspect
-   camera pose/activation is refreshed every probe frame during holds; an
-   engine-direction note: GIANTS cameras look along local **−Z**, so the
-   `setWorldDirection` argument is `camera − seat`; the log shows both
-   `dir=` (engine argument) and `look=` (normalized seat−camera facing
-   direction). If activation had to be re-asserted the log shows
-   `<step> camera reasserted (active=<name>)`. Camera activation itself logs
-   `TUNE inspect camera active=<name> expected=up_inspect_camera ok=true linked=true camPos=(...) seatPos=(...) dir=(...) look=(...) dist=<m>`.
-3. Grep `log.txt` only for `[UPPROBE]` lines: each step logs resolved nodes,
-   local/world scales, node-identity facts, ancestry pairs, pivot deltas, and a
-   one-liner such as
-   `[UPPROBE] V2 geoRoot s=1.15: bone=1.150 rigid=1.150 nodes='GEO, playerF' ancestry=none`;
-   a `summary:` line (including `screenshots=OK|FAIL (ok=N, failed=M)`) and a
-   `winner:` line close the run. If no screenshot succeeded (or the inspect
-   camera could not be verified active), the run is marked
-   `INVALID (no valid visual evidence)` — that is **not** a completed
-   verification: fix the test and re-run, do **not** descope from an INVALID run.
-4. User eyeball pass: open
-   `modSettings/UniversalPassengers/probe_<step>.png` after the run to confirm
-   the character is clearly framed in each variant (the agent's evidence is the
-   log lines; the user judges the pictures by eye).
-5. If there is a uniform winner, select it with **Ctrl+F6**, sweep 0.9 / 1.1
-   with **Ctrl+F3** / **Ctrl+F2** (`+` must grow the whole character), press
-   **Ctrl+F9**, and transcribe `characterScale="..."` +
-   `characterScaleMethod="<winner>"` into `config/vehicles.xml`.
-6. If no variant is uniform: descope `characterScale` (fit seats at scale 1.0
-   via `rootOffset`/IK only), per the plan's hard auto-descope exit. No further
-   scale iterations after that.
+   The `summary:` and `done` lines report `screenshots=OK|FAIL (ok=N, failed=M)`
+   where `N = variants * 3` when all succeed (24 variants = 72 captures). A
+   run with zero valid captures is marked `INVALID (no valid visual evidence)`.
+5. Grep `log.txt` only for `[UPPROBE]` and `TUNE inspect camera` lines: each
+   variant logs resolved nodes, local/world scales, origins, branch metrics
+   (`bone=`, `rigid=`, `body=`, `style=`), ancestry plus `nest=` count, and
+   `uniform=PASS|FAIL|FAIL(nested)`, e.g.
+   `[UPPROBE] V11 geo+playerF s=1.15: bone=1.15 rigid=1.15 body=1.3225 style=1.15 ... nest=1 uniform=FAIL(nested)`;
+   nested scale targets also emit `[UPPROBE] <step> double-scale candidate: ...`.
+   `V0` emits a compact `hierarchy:` / `hierarchy style(N):` baseline dump.
+6. User eyeball pass: open the PNGs grouped by variant
+   (`probe_<step>_<side|front|driver>.png`) and report per variant: body
+   scale/limbs connected, hat/hair/glasses/headgear attached/scaled,
+   roof/seat clipping, and which branch/combination looks closest. Start with
+   `V1` (side/front/driver finally answer the hat/roof-scale question), then
+   the perBone/combo candidates. The agent's evidence remains the log lines;
+   the user judges the pictures by eye.
+7. No descope in this round: if a variant looks good, confirm with the user,
+   sweep 0.9 / 1.1 with **Ctrl+F3** / **Ctrl+F2** (`+` must grow the whole
+   character), press **Ctrl+F9**, and transcribe `characterScale` +
+   `characterScaleMethod` into `config/vehicles.xml`. If none look right,
+   refine the matrix from the branch metrics/`FAIL(nested)` flags for the next
+   launch.
 
 `upScaleCombine` is deprecated dev-only and kept only for compatibility; use
 the four hotkey recipes or `upScaleMethod geo|geoRoot|geoSkel|geoAnchor|perBone`
@@ -194,7 +214,7 @@ Console commands (developer console): `upTuneStart [seat]`, `upTuneTarget <mode>
 `upDebugDumpCharacter` (dump the preview character node tree to log),
 `upTestRun` (fleet self-test),
 `upScaleProbe` (run the scripted `characterScale` probe),
-`upScaleMethod [combined[:members]|skeleton|components|root|anchor|link|geo|geoRoot|geoSkel|geoAnchor|perBone]`
+`upScaleMethod [combined[:members]|skeleton|components|root|anchor|link|geo|geoRoot|geoSkel|geoAnchor|perBone|geoPerBone|attachments|styleRoots|characterLink|skeletonRoot|animationRoot|playerF|composite:<selector>+...]`
 (dev-only diagnostic: switches the characterScale target method/spec and
 re-applies the current scale; never persisted), and
 `upScaleCombine [skeleton|components|root|anchor]...` (**deprecated** dev-only
@@ -209,9 +229,10 @@ Config `<seat>` supports optional per-chain IK overrides (`ikLeftArmOffset`,
 `ikLeftFootOffset`, `ikLeftFootRotation`, `ikRightFootOffset`,
 `ikRightFootRotation`), `characterScale` (default `1.0`), and
 `characterScaleMethod` (optional; a single method name such as `geoRoot`,
-`geoSkel`, `geoAnchor`, `geo`, `perBone`; `combined:<member>+...` remains
-parseable but deprecated; absent inherits the module default recipe
-`GEO+ROOT` / `geoRoot`). The config attribute is deterministic and shipped with
+`geoSkel`, `geoAnchor`, `geo`, `perBone`, `geoPerBone`, `attachments`,
+`styleRoots`, `characterLink`, `skeletonRoot`, `animationRoot`, `playerF`, or
+`composite:<selector>+...`; `combined:<member>+...` remains parseable but
+deprecated; absent inherits the module default recipe `GEO+ROOT` / `geoRoot`). The config attribute is deterministic and shipped with
 the mod, so cold loads reproduce the tuned scale recipe exactly. If
 `characterScale` is set without `characterScaleMethod`, the offline validator
 prints a warning because the seat inherits the default recipe; it also warns
