@@ -40,20 +40,19 @@ pcall-guarded, never persisted or synced, and a no-op on dedicated servers.
    preview character on, creates one verified inspect camera, and starts trial 1
    on the inspect camera's `side` view.
 3. Watch **A** and **B** auto-alternate every `AB_SWITCH_MS` (1500 ms). The
-   widened Help Menu shows the trial, a WAIT state before the first full cycle,
-   and then an unmistakable current-image marker with literal key names:
-   - **Ctrl+F2** — Pick A (keep the incumbent);
-   - **Ctrl+F3** — Pick B (candidate B becomes the new incumbent);
-   - **Ctrl+F4** — Same / unsure (keep the incumbent, logged as `choice=same`).
+   widened Help Menu shows a deliberately minimal set of rows (no candidate or
+   geo names; those stay in the `[UPPROBE]` logs for the agent):
+   - **Ctrl+F2 — `THIS: A` / `THIS: B`**: one button row where only the letter
+     changes to match the image currently on screen; pressing it picks that
+     image;
+   - **Ctrl+F3 — `Same`**: keep the incumbent (logged as `choice=same`);
+   - **Ctrl+F4 — `Neither`**: keep the incumbent and log `choice=neither`.
 4. Responses are accepted only after one full A→B cycle has been shown. Before
-   that the Pick A row reads `WAIT: A -> B... (Ctrl+F2/F3/F4 after cycle)` and
-   keys are ignored/logged (`response ignored ... reason=not-ready`). Once
-   ready, the active row reads e.g.
-   `1/23 ▶ B SHOWING - Ctrl+F3 picks it (V1 geo)`, the other candidate row says
-   `Pick A instead - Ctrl+F2 (V0 baseline)`, and Same says
-   `Same / unsure - Ctrl+F4`. The first response is accepted, switching stops,
-   the choice is logged, and the probe advances automatically. There is no
-   timeout; the probe keeps alternating until a response is pressed.
+   that, keys are ignored/logged (`response ignored ... reason=not-ready`).
+   Once ready, the first response is accepted, switching stops, the choice is
+   logged, and the probe advances automatically. Pressing `THIS` resolves to A
+   when A is showing and B when B is showing. There is no timeout; the probe
+   keeps alternating until a response is pressed.
 5. The tournament starts with incumbent `V0 baseline` and compares it against
    the agent-defined candidate list (`V1`..`V22` plus the `V99` old nested
    control, 23 trials). After the tournament, a refinement phase around the
@@ -111,9 +110,9 @@ PNGs; a capture-enabled run that produces zero valid captures is marked
 |---|---|
 | **Ctrl+F5** | Run Scale Probe — start the interactive A/B tournament/refinement session (`upScaleProbe`) |
 | **Ctrl+F1** | Probe Views — optional view-preset cycle (`all`, `side+front`, `side`, `front`, `driver`, `side+driver`, `front+driver`; session-only) |
-| **Ctrl+F2** | Pick A — keep the incumbent (visible during a trial) |
-| **Ctrl+F3** | Pick B — promote candidate B (visible during a trial) |
-| **Ctrl+F4** | Same / unsure — keep the incumbent and log `choice=same` (visible during a trial) |
+| **Ctrl+F2** | `THIS: A` / `THIS: B` — pick the image currently on screen (only the letter changes) |
+| **Ctrl+F3** | `Same` — keep the incumbent, logged as `choice=same` |
+| **Ctrl+F4** | `Neither` — keep the incumbent, logged as `choice=neither` |
 
 The selection keys are grouped **Ctrl+F2 / Ctrl+F3 / Ctrl+F4**, with **Ctrl+F5**
 starting the probe and **Ctrl+F1** cycling optional views. The old live-tuning
@@ -126,24 +125,21 @@ commands remain available for diagnostics (console is optional; see
 ### Help Menu labels
 
 While the interactive probe runs, the Help Menu is temporarily widened/enlarged
-and the response rows appear during each trial with explicit markers and literal
-key names. Example while B is on screen:
+and the response rows appear during each trial. The user-facing rows are kept
+minimal and contain no candidate/geo labels:
 
 ```text
-Run Scale Probe                                (Ctrl+F5)
-Probe views: all                               (Ctrl+F1)
-Pick A instead - Ctrl+F2 (V0 baseline)
-1/23 ▶ B SHOWING - Ctrl+F3 picks it (V1 geo)
-Same / unsure - Ctrl+F4
+Run Scale Probe              (Ctrl+F5)
+Probe views: all             (Ctrl+F1)
+THIS: A                      (Ctrl+F2)
+Same                         (Ctrl+F3)
+Neither                      (Ctrl+F4)
 ```
 
-While A is on screen the Pick A row becomes
-`1/23 ▶ A SHOWING - Ctrl+F2 picks it (V0 baseline)` and Pick B becomes
-`Pick B instead - Ctrl+F3 (V1 geo)`. Before the first full A→B cycle the Pick A
-row reads `1/23 WAIT: A -> B... (Ctrl+F2/F3/F4 after cycle)`. Labels update on
-every A/B switch and trial advance, and the response rows are hidden when no
-interactive trial is active. All state is session-only; dedicated servers are a
-no-op.
+When B is on screen, only the `THIS` row changes to `THIS: B`. Candidate names,
+method specs, trial numbers, and choices remain in the `[UPPROBE]` log lines for
+the agent. Response rows are hidden when no interactive trial is active. All
+state is session-only; dedicated servers are a no-op.
 
 ## Debug seat preview (internal / console)
 

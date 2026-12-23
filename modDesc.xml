@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.18.0</version>
+    <version>0.2.19.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.19.0
+- Simplified probe Help Menu for the user: removed candidate/geo labels from the user-facing rows and switched to one changing "THIS: A/B" row. F2 picks the image currently on screen (the label changes only between THIS: A and THIS: B as the probe alternates), F3 is Same, and F4 is Neither. Neither keeps the incumbent and logs choice=neither distinctly. F5 still starts Run Scale Probe and F1 remains Probe Views; candidate details stay in the [UPPROBE] logs for the agent.
+
 v0.2.18.0
 - Removed the mouse HUD overlay/mouse-cursor hooks after in-game usability issues; the interactive probe now uses the Help Menu function keys again with clearer active-image markers and literal key names.
 - Selection keys are grouped: Ctrl+F2 Pick A, Ctrl+F3 Pick B, Ctrl+F4 Same/unsure; Ctrl+F5 now starts Run Scale Probe and Ctrl+F1 remains Probe Views. Help Menu rows show WAIT before the full A/B cycle, then mark the currently displayed side with "▶ A/B SHOWING — Ctrl+F2/F3 picks it" and label the other side "Pick ... instead". Same semantics, logging, tournament/refinement, and cleanup are unchanged.
@@ -89,9 +92,9 @@ v0.1.0.0
     <actions>
         <action name="UP_COMBINE_MEMBER" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_PROBE_VIEWS" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_PROBE_PICK_A" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_PROBE_PICK_B" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_PROBE_PICK_THIS" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_PROBE_PICK_SAME" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_PROBE_PICK_NEITHER" category="ONFOOT VEHICLE" axisType="HALF"/>
     </actions>
 
     <inputBinding>
@@ -101,13 +104,13 @@ v0.1.0.0
         <actionBinding action="UP_PROBE_VIEWS">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f1"/>
         </actionBinding>
-        <actionBinding action="UP_PROBE_PICK_A">
+        <actionBinding action="UP_PROBE_PICK_THIS">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f2"/>
         </actionBinding>
-        <actionBinding action="UP_PROBE_PICK_B">
+        <actionBinding action="UP_PROBE_PICK_SAME">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f3"/>
         </actionBinding>
-        <actionBinding action="UP_PROBE_PICK_SAME">
+        <actionBinding action="UP_PROBE_PICK_NEITHER">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f4"/>
         </actionBinding>
     </inputBinding>

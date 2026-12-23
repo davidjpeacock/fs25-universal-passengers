@@ -53,16 +53,15 @@ dedicated servers.
    and `[UPPROBE] config views=<selected capture subset>`.
 3. Watch A and B automatically alternate on the inspect camera (`side` view by
    default) every `AB_SWITCH_MS=1500` ms. The widened Help Menu shows the trial
-   and response rows with explicit markers and literal key names.
-4. Before one full A→B cycle the Pick A row reads
-   `1/23 WAIT: A -> B... (Ctrl+F2/F3/F4 after cycle)` and keys are ignored
-   (`response ignored ... reason=not-ready`). Once ready, the active row reads
-   e.g. `1/23 ▶ B SHOWING - Ctrl+F3 picks it (V1 geo)`, the other candidate row
-   says `Pick A instead - Ctrl+F2 (V0 baseline)`, and Same says
-   `Same / unsure - Ctrl+F4`. Press one of the grouped response keys:
-   - **Ctrl+F2** — Pick A: incumbent stays;
-   - **Ctrl+F3** — Pick B: candidate B becomes incumbent;
-   - **Ctrl+F4** — Same / unsure: incumbent stays, logged as `choice=same`.
+   controls plus minimal response rows (`THIS: A/B`, `Same`, `Neither`) with no
+   candidate/geo names.
+4. Before one full A→B cycle keys are ignored
+   (`response ignored ... reason=not-ready`). Once ready, press one of the
+   grouped response keys:
+   - **Ctrl+F2** — `THIS: A` / `THIS: B`: picks whichever image is currently on
+     screen (resolves to A or B at the moment of the press);
+   - **Ctrl+F3** — `Same`: incumbent stays, logged as `choice=same`;
+   - **Ctrl+F4** — `Neither`: incumbent stays, logged as `choice=neither`.
    Only the first response after ready is accepted. The probe stops switching,
    logs the trial result, resets/applies the winner as the next A, and advances
    automatically. There is no timeout; it keeps alternating until you respond.
@@ -104,33 +103,31 @@ dedicated servers.
 ### Help Menu response keys
 
 The Help Menu is temporarily widened/enlarged while the probe runs and shows
-the probe controls plus response rows during each trial. Selection keys are
-grouped **Ctrl+F2 / Ctrl+F3 / Ctrl+F4**, with **Ctrl+F5** starting the probe and
-**Ctrl+F1** cycling optional views. Old live-tuning/preview controls and rows
-are no longer registered.
+the probe controls plus minimal response rows during each trial. Selection keys
+are grouped **Ctrl+F2 / Ctrl+F3 / Ctrl+F4**, with **Ctrl+F5** starting the probe
+and **Ctrl+F1** cycling optional views. Old live-tuning/preview controls and
+rows are no longer registered.
 
 ```text
-Run Scale Probe                                (Ctrl+F5)
-Probe views: all                               (Ctrl+F1)
-Pick A instead - Ctrl+F2 (V0 baseline)
-1/23 ▶ B SHOWING - Ctrl+F3 picks it (V1 geo)
-Same / unsure - Ctrl+F4
+Run Scale Probe              (Ctrl+F5)
+Probe views: all             (Ctrl+F1)
+THIS: A                      (Ctrl+F2)
+Same                         (Ctrl+F3)
+Neither                      (Ctrl+F4)
 ```
 
-While A is on screen the Pick A row becomes
-`1/23 ▶ A SHOWING - Ctrl+F2 picks it (V0 baseline)` and Pick B becomes
-`Pick B instead - Ctrl+F3 (V1 geo)`. Before the first full A→B cycle Pick A
-reads `1/23 WAIT: A -> B... (Ctrl+F2/F3/F4 after cycle)`. Labels update on every
-A/B switch and trial advance; response rows are hidden when no interactive trial
-is active.
+When B is on screen, only the `THIS` row changes to `THIS: B`. Candidate/geo
+labels, method specs, trial numbers, and choices stay in the `[UPPROBE]` logs
+for the agent, not in the user-facing Help Menu. Response rows are hidden when
+no interactive trial is active.
 
 | Keys | Action |
 |---|---|
 | **Ctrl+F5** | Run Scale Probe — start the interactive A/B tournament/refinement session (`upScaleProbe`) |
 | **Ctrl+F1** | Probe Views — optional cycle `all` → `side+front` → `side` → `front` → `driver` → `side+driver` → `front+driver` (session-only; resets to `all` on restart) |
-| **Ctrl+F2** | Pick A during a trial (incumbent stays) |
-| **Ctrl+F3** | Pick B during a trial (candidate B becomes incumbent) |
-| **Ctrl+F4** | Same / unsure during a trial (incumbent stays, logged `choice=same`) |
+| **Ctrl+F2** | `THIS: A` / `THIS: B` — pick the image currently on screen (only the letter changes) |
+| **Ctrl+F3** | `Same` — keep the incumbent, logged `choice=same` |
+| **Ctrl+F4** | `Neither` — keep the incumbent, logged `choice=neither` |
 
 `Ctrl+F1` remains an optional override for the probe view label and batch capture
 view subset; the interactive trial schedule owns the actual comparison view from
@@ -193,7 +190,8 @@ subset (`side`/`front`/`driver`) into
 ## Console commands (developer console)
 
 The console is optional for normal probe operation — **Ctrl+F5** starts the
-interactive tournament and **Ctrl+F2/F3/F4** respond. To enable the developer
+interactive tournament and **Ctrl+F2/F3/F4** respond (`THIS` / `Same` /
+`Neither`). To enable the developer
 console: quit the game, edit `game.xml` and set
 `<development><controls>true</controls></development>` (leave `openDevConsole`
 alone), launch, then press the key between `Esc` and `1` to open the console.
@@ -281,19 +279,19 @@ logged. Each switch logs `TUNE inspect camera view=<view> active=... expected=..
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry. Only `UP_COMBINE_MEMBER`, `UP_PROBE_VIEWS`,
   `UP_PROBE_PICK_A`, `UP_PROBE_PICK_B`, and `UP_PROBE_PICK_SAME` are registered.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.18.0` and
+- **Old build loaded:** check `log.txt` for `Version: 0.2.19.0` and
   `tuning action registered: UP_COMBINE_MEMBER` (old `UP_TUNE_*` /
   `UP_SCALE_METHOD` / `UP_DEBUG_DUMP_CHAR` / `UP_TOGGLE_DEBUG_SEATS` actions are
   gone). If you see an older version, you copied the stale zip; run
   `./package.sh` and relaunch.
 - **Response keys do nothing:** responses are ignored until both A and B have
-  been shown once (`abSwitches >= 2`); wait for the Pick A row to change from
-  `WAIT: A -> B...` to `▶ A/B SHOWING - Ctrl+F2/F3 picks it`, then press the
-  matching key (Ctrl+F2 Pick A, Ctrl+F3 Pick B, Ctrl+F4 Same). Check for
+  been shown once (`abSwitches >= 2`); wait for a full A→B cycle, then press
+  Ctrl+F2 (`THIS`), Ctrl+F3 (`Same`), or Ctrl+F4 (`Neither`). Check for
   `[UPPROBE] response ignored ... reason=not-ready` in `log.txt`. Only the first
   response per trial is accepted; the next trial starts automatically.
 - **Trial does not advance / no timeout:** by design the probe alternates until a
-  response key is pressed. Press Ctrl+F2, Ctrl+F3, or Ctrl+F4.
+  response key is pressed. Press Ctrl+F2 (`THIS`), Ctrl+F3 (`Same`), or Ctrl+F4
+  (`Neither`).
 - **Character scaling:** backend `TUNE scale <value> (method=<method>) applied to
   node '<name>'` in the log shows which node(s) were actually scaled (default
   recipe `GEO+ROOT` / `geoRoot`). `TUNE DONE` includes `scaleMethod="<method>"`

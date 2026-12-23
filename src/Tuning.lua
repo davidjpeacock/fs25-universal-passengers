@@ -94,9 +94,9 @@ Tuning.DRIVER_HEAD_OFFSET = {0, 1.2, 0}
 local ACTIONS = {
     COMBINE_MEMBER = "UP_COMBINE_MEMBER",
     PROBE_VIEWS = "UP_PROBE_VIEWS",
-    PROBE_PICK_A = "UP_PROBE_PICK_A",
-    PROBE_PICK_B = "UP_PROBE_PICK_B",
-    PROBE_PICK_SAME = "UP_PROBE_PICK_SAME"
+    PROBE_PICK_THIS = "UP_PROBE_PICK_THIS",
+    PROBE_PICK_SAME = "UP_PROBE_PICK_SAME",
+    PROBE_PICK_NEITHER = "UP_PROBE_PICK_NEITHER"
 }
 Tuning.ACTIONS = ACTIONS
 
@@ -633,36 +633,17 @@ local function updateHelpInternal()
         end
     end
 
-    local pickAText = "Pick A"
-    local pickBText = "Pick B"
-    local pickSameText = "Same / unsure"
+    local pickThisText = "THIS: A"
+    local pickSameText = "Same"
+    local pickNeitherText = "Neither"
     local responseVisible = false
     if interactiveHelp ~= nil and (interactiveHelp.trial or 0) > 0
         and (interactiveHelp.total or 0) > 0 then
         responseVisible = true
-        local trialLabel = string.format("%s%d/%d",
-            interactiveHelp.phase == "refinement" and "R" or "",
-            interactiveHelp.trial or 0, interactiveHelp.total or 0)
-        local labelA = tostring(interactiveHelp.labelA or "A")
-        local labelB = tostring(interactiveHelp.labelB or "B")
-        local showing = interactiveHelp.showing
-        local ready = interactiveHelp.ready == true
-        if not ready then
-            local nextSide = showing == "A" and "B" or "A"
-            pickAText = string.format("%s WAIT: %s -> %s... (Ctrl+F2/F3/F4 after cycle)",
-                trialLabel, tostring(showing or "A"), nextSide)
-            pickBText = string.format("Pick B - Ctrl+F3 (%s)", labelB)
-            pickSameText = "Same / unsure - Ctrl+F4"
-        elseif showing == "A" then
-            pickAText = string.format("%s ▶ A SHOWING - Ctrl+F2 picks it (%s)",
-                trialLabel, labelA)
-            pickBText = string.format("Pick B instead - Ctrl+F3 (%s)", labelB)
-            pickSameText = "Same / unsure - Ctrl+F4"
-        elseif showing == "B" then
-            pickAText = string.format("Pick A instead - Ctrl+F2 (%s)", labelA)
-            pickBText = string.format("%s ▶ B SHOWING - Ctrl+F3 picks it (%s)",
-                trialLabel, labelB)
-            pickSameText = "Same / unsure - Ctrl+F4"
+        if interactiveHelp.showing == "B" then
+            pickThisText = "THIS: B"
+        else
+            pickThisText = "THIS: A"
         end
     end
 
@@ -670,12 +651,12 @@ local function updateHelpInternal()
     UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, "Run Scale Probe")
     UP.InputUtil.setActionVisible(ACTIONS.PROBE_VIEWS, true)
     UP.InputUtil.setActionText(ACTIONS.PROBE_VIEWS, probeViewsText)
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_A, responseVisible)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_A, pickAText)
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_B, responseVisible)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_B, pickBText)
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_THIS, responseVisible)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_THIS, pickThisText)
     UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_SAME, responseVisible)
     UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_SAME, pickSameText)
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_NEITHER, responseVisible)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_NEITHER, pickNeitherText)
 end
 
 ---Refresh the live Help Menu labels/visibility for the current tuning state.
@@ -1769,21 +1750,21 @@ function Tuning.onAction(actionName)
                 UP.warn("scale probe failed: " .. tostring(result))
             end
         elseif UP.warn ~= nil then
-            UP.warn("ScaleProbe unavailable; Ctrl+F4 disabled")
+            UP.warn("ScaleProbe unavailable; Ctrl+F5 disabled")
         end
     elseif key == ACTIONS.PROBE_VIEWS then
         Tuning.cycleProbeViews(1)
-    elseif key == ACTIONS.PROBE_PICK_A then
+    elseif key == ACTIONS.PROBE_PICK_THIS then
         if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.submitResponse) == "function" then
-            pcall(UP.ScaleProbe.submitResponse, "A")
-        end
-    elseif key == ACTIONS.PROBE_PICK_B then
-        if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.submitResponse) == "function" then
-            pcall(UP.ScaleProbe.submitResponse, "B")
+            pcall(UP.ScaleProbe.submitResponse, "this")
         end
     elseif key == ACTIONS.PROBE_PICK_SAME then
         if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.submitResponse) == "function" then
             pcall(UP.ScaleProbe.submitResponse, "same")
+        end
+    elseif key == ACTIONS.PROBE_PICK_NEITHER then
+        if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.submitResponse) == "function" then
+            pcall(UP.ScaleProbe.submitResponse, "neither")
         end
     end
 end
@@ -2201,9 +2182,9 @@ if g_dedicatedServer == nil then
 
         addAction(ACTIONS.COMBINE_MEMBER, "Run Scale Probe", true)
         addAction(ACTIONS.PROBE_VIEWS, "Probe views: all", true)
-        addAction(ACTIONS.PROBE_PICK_A, "Pick A", false)
-        addAction(ACTIONS.PROBE_PICK_B, "Pick B", false)
-        addAction(ACTIONS.PROBE_PICK_SAME, "Same / unsure", false)
+        addAction(ACTIONS.PROBE_PICK_THIS, "THIS: A", false)
+        addAction(ACTIONS.PROBE_PICK_SAME, "Same", false)
+        addAction(ACTIONS.PROBE_PICK_NEITHER, "Neither", false)
 
         Tuning.updateHelp()
     elseif UP.warn ~= nil then

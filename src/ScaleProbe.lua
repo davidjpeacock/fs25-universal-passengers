@@ -1593,10 +1593,24 @@ function ScaleProbe.submitResponse(choice)
         normalized = "A"
     elseif normalized == "b" then
         normalized = "B"
+    elseif normalized == "this" then
+        normalized = "this"
     elseif normalized == "same" or normalized == "s" or normalized == "unsure" then
         normalized = "same"
+    elseif normalized == "neither" or normalized == "n" then
+        normalized = "neither"
     else
         return false, "unknown response"
+    end
+    local resolved = normalized
+    if normalized == "this" then
+        if trial.showing == "A" then
+            resolved = "A"
+        elseif trial.showing == "B" then
+            resolved = "B"
+        else
+            return false, "no active image"
+        end
     end
     if trial.pendingResponse ~= nil then
         return false, "response already recorded"
@@ -1606,8 +1620,8 @@ function ScaleProbe.submitResponse(choice)
             trial.number, tostring(trial.showing), normalized))
         return false, "trial not ready"
     end
-    trial.pendingResponse = normalized
-    return true, normalized
+    trial.pendingResponse = resolved
+    return true, resolved
 end
 
 local function advanceStep()
