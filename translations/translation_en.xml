@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <l10n>
     <texts>
+        <text name="input_UP_TOGGLE_DEBUG_SEATS" text="Toggle Passenger Seat Debug"/>
         <text name="input_UP_COMBINE_MEMBER" text="Run Scale Probe"/>
         <text name="input_UP_PROBE_VIEWS" text="Probe Views"/>
         <text name="input_UP_PROBE_PICK_THIS" text="Probe: Pick This Image"/>

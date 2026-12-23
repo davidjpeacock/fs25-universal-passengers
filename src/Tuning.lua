@@ -154,6 +154,7 @@ Tuning.stepIndex = 1 -- 1 = fine, 2 = coarse
 Tuning.session = nil
 Tuning.inspect = nil
 Tuning.registerWarned = false
+Tuning.ikRefreshWarned = false
 Tuning.helpLimitState = nil
 Tuning.helpStyleActive = false
 Tuning.helpStoreHooked = false
@@ -367,6 +368,38 @@ function Tuning.captureRigState(rig, vehicle, rigIndex)
     return state
 end
 
+---Refresh a VehicleCharacter's IK chains after its target nodes moved.
+-- The debug preview seat is not marked isUsed, so EnterablePassenger does not
+-- call VehicleCharacter:update() on it each frame; applyState must push IK
+-- target changes through explicitly.
+-- @param table|nil vehicleCharacter
+local function refreshVehicleCharacterIK(vehicleCharacter)
+    if vehicleCharacter == nil or g_dedicatedServer ~= nil then
+        return
+    end
+    if vehicleCharacter.playerModel == nil then
+        return
+    end
+    local ok, err = pcall(function()
+        if type(vehicleCharacter.setIKChainTargets) == "function"
+            and type(vehicleCharacter.getIKChainTargets) == "function" then
+            local targets = vehicleCharacter:getIKChainTargets()
+            if targets ~= nil then
+                vehicleCharacter:setIKChainTargets(targets, true)
+            end
+        elseif type(vehicleCharacter.setDirty) == "function" then
+            vehicleCharacter:setDirty(true)
+        end
+        if type(vehicleCharacter.updateIKChains) == "function" then
+            vehicleCharacter:updateIKChains()
+        end
+    end)
+    if not ok and not Tuning.ikRefreshWarned and UP.warn ~= nil then
+        Tuning.ikRefreshWarned = true
+        UP.warn("IK refresh failed: " .. tostring(err))
+    end
+end
+
 ---Apply accumulated config-space deltas to a target's rig node.
 -- @param table entry
 function Tuning.applyState(entry)
@@ -416,6 +449,9 @@ function Tuning.applyState(entry)
         if def.node == "camera" then
             syncVehicleCameraOffset(entry.vehicleCamera, x, y, z)
         end
+        if def.ikField ~= nil or def.node == "character" then
+            refreshVehicleCharacterIK(entry.state ~= nil and entry.state.vehicleCharacter or nil)
+        end
     else
         local rx = base[1] + math.rad(entry.accum[1])
         local ry = base[2] + math.rad(entry.accum[2])
@@ -423,6 +459,9 @@ function Tuning.applyState(entry)
         setRotation(entry.node, rx, ry, rz)
         if def.node == "camera" then
             syncVehicleCameraRotation(entry.vehicleCamera, rx, ry, rz)
+        end
+        if def.ikField ~= nil or def.node == "character" then
+            refreshVehicleCharacterIK(entry.state ~= nil and entry.state.vehicleCharacter or nil)
         end
     end
 end

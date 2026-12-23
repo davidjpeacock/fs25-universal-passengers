@@ -2,9 +2,9 @@
     FS25 Universal Passengers
     In-mod passenger seat debug preview toggle + character node-tree dump.
 
-    The preview is driven internally by the scale probe and can be toggled by
-    the developer console (upDebugDumpCharacter dumps the character tree).
-    The old preview/dump hotkey rows are no longer registered in the Help Menu.
+    Key binding (modDesc.xml): Left Ctrl + F7 (UP_TOGGLE_DEBUG_SEATS,
+    toggle preview). The preview is also driven internally by the scale probe.
+    Console command: upDebugDumpCharacter (dump character tree).
 
     The preview works both on foot and in a vehicle. When the local player is
     not in a vehicle with passenger seats, the nearest such vehicle within
@@ -165,6 +165,95 @@ function Debug.resolveStyle(vehicle)
     return nil, nil
 end
 
+Debug.previewVehicle = nil
+Debug.updateableActive = false
+Debug.updateableMission = nil
+Debug.updateableWarned = false
+
+local function stopPreviewUpdateable()
+    local mission = Debug.updateableMission
+    if Debug.updateableActive and mission ~= nil then
+        pcall(function()
+            if type(mission.removeUpdateable) == "function" then
+                mission:removeUpdateable(Debug)
+            end
+        end)
+    end
+    Debug.updateableActive = false
+    Debug.updateableMission = nil
+end
+
+local function startPreviewUpdateable()
+    if g_dedicatedServer ~= nil or g_currentMission == nil then
+        return
+    end
+    local mission = g_currentMission
+    if type(mission.addUpdateable) ~= "function" then
+        return
+    end
+    if Debug.updateableActive and Debug.updateableMission == mission then
+        return
+    end
+    stopPreviewUpdateable()
+    local ok, err = pcall(mission.addUpdateable, mission, Debug)
+    if ok then
+        Debug.updateableActive = true
+        Debug.updateableMission = mission
+    elseif not Debug.updateableWarned and UP.warn ~= nil then
+        Debug.updateableWarned = true
+        UP.warn("debug seat preview updateable failed: " .. tostring(err))
+    end
+end
+
+local function updatePreviewCharacters(vehicle, dt)
+    local spec = vehicle ~= nil and vehicle.spec_enterablePassenger or nil
+    local seats = spec ~= nil and spec.passengerSeats or nil
+    if seats == nil then
+        return
+    end
+    for _, seat in ipairs(seats) do
+        local vehicleCharacter = seat.vehicleCharacter
+        if vehicleCharacter ~= nil and vehicleCharacter.playerModel ~= nil then
+            if type(vehicleCharacter.updateVisibility) == "function" then
+                pcall(vehicleCharacter.updateVisibility, vehicleCharacter)
+            end
+            if type(vehicleCharacter.update) == "function" then
+                pcall(vehicleCharacter.update, vehicleCharacter, dt)
+            end
+        end
+    end
+end
+
+---Updateable entry point used while the debug seat preview is active.
+-- Mirrors EnterablePassenger's per-frame seat character update (IK chains,
+-- idle animation, camera-distance visibility) without marking the preview
+-- seat as used.
+-- @param float dt
+function Debug:update(dt)
+    if g_dedicatedServer ~= nil then
+        stopPreviewUpdateable()
+        return
+    end
+    local ep = EnterablePassenger
+    if ep == nil or ep.DEBUG_ACTIVE ~= true then
+        stopPreviewUpdateable()
+        return
+    end
+    local vehicle = Debug.previewVehicle
+    local spec = vehicle ~= nil and vehicle.spec_enterablePassenger or nil
+    if spec == nil or spec.passengerSeats == nil then
+        stopPreviewUpdateable()
+        return
+    end
+    local ok, err = pcall(updatePreviewCharacters, vehicle, dt)
+    if not ok then
+        stopPreviewUpdateable()
+        if UP.warn ~= nil then
+            UP.warn("debug seat preview update failed: " .. tostring(err))
+        end
+    end
+end
+
 local function toggleInternal()
     local ep = EnterablePassenger
     if ep == nil then
@@ -199,6 +288,8 @@ local function toggleInternal()
         for i = 1, #spec.passengerSeats do
             vehicle:setPassengerSeatCharacter(i, style)
         end
+        Debug.previewVehicle = vehicle
+        startPreviewUpdateable()
         if UP.log ~= nil then
             UP.log(string.format("debug seat preview: ON -> %s (%d seat(s), style=%s)",
                 Debug.getVehicleLabel(vehicle), #spec.passengerSeats, tostring(source)))
@@ -207,6 +298,8 @@ local function toggleInternal()
         for i = 1, #spec.passengerSeats do
             vehicle:setPassengerSeatCharacter(i, nil)
         end
+        Debug.previewVehicle = nil
+        stopPreviewUpdateable()
         if UP.log ~= nil then
             UP.log("debug seat preview: OFF -> " .. Debug.getVehicleLabel(vehicle))
         end
@@ -360,7 +453,42 @@ function Debug:consoleCommandDumpCharacter()
     return Debug.dumpCharacter()
 end
 
+local function onAction(actionName)
+    if g_dedicatedServer ~= nil then
+        return
+    end
+    local key = actionName
+    if UP.InputUtil ~= nil and UP.InputUtil.resolveActionKey ~= nil then
+        key = UP.InputUtil.resolveActionKey(actionName) or actionName
+    end
+    if key == "UP_TOGGLE_DEBUG_SEATS" then
+        local ok, err = pcall(Debug.toggle)
+        if not ok and UP.warn ~= nil then
+            UP.warn("debug seat preview toggle failed: " .. tostring(err))
+        end
+    end
+end
+
 if g_dedicatedServer == nil then
+    if UP.InputUtil ~= nil then
+        local playerContext = PlayerInputComponent ~= nil and PlayerInputComponent.INPUT_CONTEXT_NAME or "PLAYER"
+        local vehicleContext = Vehicle ~= nil and Vehicle.INPUT_CONTEXT_NAME or "VEHICLE"
+        local toggleOptions = {
+            text = "Toggle Passenger Seat Debug",
+            logLabel = "debug action registered: ",
+            priority = GS_PRIO_LOW,
+            visible = true
+        }
+
+        Debug.playerTarget = UP.InputUtil.createTarget(playerContext, onAction)
+        Debug.vehicleTarget = UP.InputUtil.createTarget(vehicleContext, onAction)
+
+        UP.InputUtil.addAction(playerContext, Debug.playerTarget, "UP_TOGGLE_DEBUG_SEATS", toggleOptions)
+        UP.InputUtil.addAction(vehicleContext, Debug.vehicleTarget, "UP_TOGGLE_DEBUG_SEATS", toggleOptions)
+    elseif UP.warn ~= nil then
+        UP.warn("InputUtil unavailable; debug key disabled")
+    end
+
     if addConsoleCommand ~= nil then
         local ok, err = pcall(addConsoleCommand,
             "upDebugDumpCharacter",

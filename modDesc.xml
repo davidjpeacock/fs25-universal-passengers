@@ -95,6 +95,7 @@ v0.1.0.0
     <multiplayer supported="true"/>
 
     <actions>
+        <action name="UP_TOGGLE_DEBUG_SEATS" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_COMBINE_MEMBER" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_PROBE_VIEWS" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_PROBE_PICK_THIS" category="ONFOOT VEHICLE" axisType="HALF"/>
@@ -103,6 +104,9 @@ v0.1.0.0
     </actions>
 
     <inputBinding>
+        <actionBinding action="UP_TOGGLE_DEBUG_SEATS">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f7"/>
+        </actionBinding>
         <actionBinding action="UP_COMBINE_MEMBER">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f5"/>
         </actionBinding>
