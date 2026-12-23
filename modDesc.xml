@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.20.1</version>
+    <version>0.2.20.3</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,12 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.20.3
+- Apply the driver character's lower cameraMinDistance only while the local player is in the passenger seat, restoring the original value in the driver seat so the driver camera no longer clips the driver's own character.
+
+v0.2.20.2
+- Lower the injected vehicle's driver character cameraMinDistance to 0.1 at runtime (session-only) so the passenger indoor camera no longer culls the driver in narrow cabs.
+
 v0.2.20.1
 - Tuned the Valtra T-Series and S-Series passenger seat pose (rootOffset and IK arm/foot offsets) so the hat clears the cab roof and feet/arms sit planted.
 - Restored the Ctrl+F7 passenger seat debug preview toggle (action, key binding, l10n, and input registration) and added per-frame preview IK/idle/visibility updates.

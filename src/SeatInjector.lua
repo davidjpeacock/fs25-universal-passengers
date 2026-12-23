@@ -14,6 +14,17 @@ SeatInjector.injectedCount = 0
 SeatInjector.skippedCount = 0
 SeatInjector.failedCount = 0
 
+-- Session-only driver-character visibility tweak for injected vehicles: the
+-- vanilla driver rig's cameraMinDistance (0.5) culls the driver for the closer
+-- passenger indoor camera in narrow cabs, while keeping it hides the driver's
+-- own body from the driver camera. Apply the smaller threshold only while the
+-- local player is seated as a passenger and restore the original otherwise.
+SeatInjector.DRIVER_CAMERA_MIN_DISTANCE = 0.1
+SeatInjector.driverUpdaterActive = false
+SeatInjector.driverUpdaterMission = nil
+SeatInjector.driverUpdaterWarned = false
+SeatInjector.driverUpdateWarned = false
+
 local XML_ROOT = "vehicle.enterable.passengerSeats"
 
 ---Check whether vanilla already provides passenger data for this vehicle.
@@ -162,6 +173,93 @@ function SeatInjector.injectSeats(vehicle)
     return true
 end
 
+---Update the driver character's cull distance for the local camera role.
+-- Session-only, pcall-guarded, dedicated-server safe, injected vehicles only.
+-- @param table vehicle
+-- @param table record
+local function updateDriverVisibilityState(vehicle, record)
+    local enterable = vehicle ~= nil and vehicle.spec_enterable or nil
+    local driverCharacter = enterable ~= nil and enterable.vehicleCharacter or nil
+    if driverCharacter == nil then
+        return
+    end
+
+    if record.driverCameraMinDistanceOriginal == nil then
+        record.driverCameraMinDistanceOriginal = driverCharacter.characterCameraMinDistance
+    end
+    local original = record.driverCameraMinDistanceOriginal
+    if type(original) ~= "number" then
+        return
+    end
+
+    local target = math.min(original, SeatInjector.DRIVER_CAMERA_MIN_DISTANCE)
+    record.driverPassengerCameraMinDistance = target
+
+    local specPassenger = vehicle.spec_enterablePassenger
+    local passengerView = specPassenger ~= nil and specPassenger.passengerEntered == true
+    local desired = passengerView and target or original
+
+    local role = passengerView and "passenger" or "driver/default"
+    if record.driverVisibilityRole ~= role then
+        record.driverVisibilityRole = role
+        if UP.log ~= nil then
+            UP.log(string.format(
+                "driver visibility fallback: %s view cameraMinDistance=%s (session-only) for %s",
+                role, tostring(desired), tostring(vehicle.configFileName)))
+        end
+    end
+
+    if driverCharacter.characterCameraMinDistance ~= desired then
+        local ok, err = pcall(function()
+            driverCharacter.characterCameraMinDistance = desired
+        end)
+        if not ok and UP.warn ~= nil then
+            UP.warn("driver visibility fallback failed: " .. tostring(err))
+        end
+    end
+end
+
+local function ensureDriverVisibilityUpdater()
+    if g_dedicatedServer ~= nil or g_currentMission == nil then
+        return
+    end
+    local mission = g_currentMission
+    if SeatInjector.driverUpdaterActive and SeatInjector.driverUpdaterMission == mission then
+        return
+    end
+    if type(mission.addUpdateable) ~= "function" then
+        return
+    end
+    local ok, err = pcall(mission.addUpdateable, mission, SeatInjector)
+    if ok then
+        SeatInjector.driverUpdaterActive = true
+        SeatInjector.driverUpdaterMission = mission
+    elseif not SeatInjector.driverUpdaterWarned and UP.warn ~= nil then
+        SeatInjector.driverUpdaterWarned = true
+        UP.warn("driver visibility fallback updateable failed: " .. tostring(err))
+    end
+end
+
+---Mission updateable: apply the per-role driver cull distance for injected
+-- vehicles. Cheap no-op unless the local passenger state changes.
+-- @param float dt
+function SeatInjector:update(dt)
+    if g_dedicatedServer ~= nil or g_currentMission == nil then
+        return
+    end
+    local ok, err = pcall(function()
+        for vehicle, record in pairs(SeatInjector.injectedVehicles) do
+            if vehicle ~= nil and record ~= nil then
+                updateDriverVisibilityState(vehicle, record)
+            end
+        end
+    end)
+    if not ok and not SeatInjector.driverUpdateWarned and UP.warn ~= nil then
+        SeatInjector.driverUpdateWarned = true
+        UP.warn("driver visibility fallback update failed: " .. tostring(err))
+    end
+end
+
 ---Apply the singleplayer unlock after EnterablePassenger:onLoad has parsed seats.
 -- @param table vehicle
 function SeatInjector.postProcess(vehicle)
@@ -191,5 +289,14 @@ function SeatInjector.postProcess(vehicle)
             UP.log(string.format("singleplayer unlock active for %s (%d seat(s))",
                 tostring(vehicle.configFileName), seatCount))
         end
+    end
+
+    local record = SeatInjector.injectedVehicles[vehicle]
+    if record ~= nil then
+        local ok, err = pcall(updateDriverVisibilityState, vehicle, record)
+        if not ok and UP.warn ~= nil then
+            UP.warn("driver visibility fallback error: " .. tostring(err))
+        end
+        ensureDriverVisibilityUpdater()
     end
 end
