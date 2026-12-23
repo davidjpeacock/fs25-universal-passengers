@@ -1204,24 +1204,6 @@ local function refreshHelp()
     end
 end
 
-local function openProbeHud()
-    if UP.ProbeHud ~= nil and type(UP.ProbeHud.open) == "function" then
-        pcall(UP.ProbeHud.open)
-    end
-end
-
-local function closeProbeHud()
-    if UP.ProbeHud ~= nil and type(UP.ProbeHud.close) == "function" then
-        pcall(UP.ProbeHud.close)
-    end
-end
-
-local function updateProbeHud(dt)
-    if UP.ProbeHud ~= nil and type(UP.ProbeHud.update) == "function" then
-        pcall(UP.ProbeHud.update, dt)
-    end
-end
-
 local function enqueueInteractiveCapture(stepId, view, delay)
     local interactive = ScaleProbe.interactive
     if interactive == nil then
@@ -1913,7 +1895,6 @@ function ScaleProbe.finish(success)
     if g_currentMission ~= nil and type(g_currentMission.removeUpdateable) == "function" then
         pcall(g_currentMission.removeUpdateable, g_currentMission, ScaleProbe)
     end
-    closeProbeHud()
 
     if success and not ScaleProbe.summaryLogged then
         ScaleProbe.summaryLogged = true
@@ -2126,7 +2107,6 @@ local function startProbeSession(mode)
         if ScaleProbe.interactiveCaptureConfigured then
             logValidationCapability()
         end
-        openProbeHud()
         refreshHelp()
         return true, "interactive scale probe started"
     end
@@ -2175,7 +2155,6 @@ end
 ---Updateable entry point (dt in milliseconds).
 -- @param float dt
 function ScaleProbe:update(dt)
-    updateProbeHud(tonumber(dt) or 0)
     if not ScaleProbe.running then
         return
     end

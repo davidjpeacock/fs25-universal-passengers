@@ -37,39 +37,35 @@ save loads; the game window may appear on a different i3 window/workspace.
    (`Show Help Menu` must be enabled in `gameSettings.xml` to see the Help Menu
    and the vanilla passenger prompt.)
 
-## Primary Phase 2 probe loop (interactive A/B tournament + HUD)
+## Primary Phase 2 probe loop (interactive A/B tournament, Help Menu keys)
 
-The user only starts the probe once and clicks a button in the on-screen probe
-HUD; the harness/agent handles candidate setup, inspect camera views,
-application, alternation, and advancement. The mouse cursor is shown
-automatically while the probe HUD is active and restored to its previous state
-on cleanup. All probe/HUD/view state is session-only local scene-graph state,
-pcall-guarded, never persisted or synced, and a no-op on dedicated servers.
+The user only starts the probe once and presses the grouped function keys; the
+harness/agent handles candidate setup, inspect camera views, application,
+alternation, and advancement. All probe/view state is session-only local
+scene-graph state, pcall-guarded, never persisted or synced, and a no-op on
+dedicated servers.
 
 1. Package and drop the mod into `mods/`, launch the test save (e.g. slot 3).
-2. Walk within ~5 m of the configured vehicle and press **Ctrl+F4** once (or run
-   console `upScaleProbe`). No other setup is required. Probe start logs
+2. Enable **Show Help Menu** in game settings, walk within ~5 m of the
+   configured vehicle, and press **Ctrl+F5** once (or run console
+   `upScaleProbe`). No other setup is required. Probe start logs
    `[UPPROBE] interactive start candidates=<n> refinement=<n> views=<...>`
-   and `[UPPROBE] config views=<selected capture subset>`. A bottom-center HUD
-   panel opens and the mouse cursor becomes available.
+   and `[UPPROBE] config views=<selected capture subset>`.
 3. Watch A and B automatically alternate on the inspect camera (`side` view by
-   default) every `AB_SWITCH_MS=1500` ms. The HUD shows the trial, a large
-   `NOW SHOWING: A` or `B`, both candidate labels, and three large clickable
-   buttons. Before one full A→B cycle the buttons are greyed out with
-   `WAIT: showing A -> B...`.
-4. Once ready (`READY - click the green button to pick the image on screen`),
-   the button matching the displayed side is highlighted green and labeled
-   `>> PICK THIS IMAGE - A` / `- B`; the other candidate button says
-   `Pick A/B instead`. Click one of the three buttons (or use the hidden
-   keyboard fallbacks):
-   - **Pick A** / **Ctrl+F2** — incumbent stays;
-   - **Pick B** / **Ctrl+F3** — candidate B becomes incumbent;
-   - **Same / unsure** / **Ctrl+F5** — incumbent stays, logged as `choice=same`.
-   Clicks/keys before ready are ignored and logged as
-   `response ignored ... reason=not-ready`; only the first response after ready
-   is accepted. The probe stops switching, logs the trial result, resets/applies
-   the winner as the next A, and advances automatically. There is no timeout;
-   it keeps alternating until you respond.
+   default) every `AB_SWITCH_MS=1500` ms. The widened Help Menu shows the trial
+   and response rows with explicit markers and literal key names.
+4. Before one full A→B cycle the Pick A row reads
+   `1/23 WAIT: A -> B... (Ctrl+F2/F3/F4 after cycle)` and keys are ignored
+   (`response ignored ... reason=not-ready`). Once ready, the active row reads
+   e.g. `1/23 ▶ B SHOWING - Ctrl+F3 picks it (V1 geo)`, the other candidate row
+   says `Pick A instead - Ctrl+F2 (V0 baseline)`, and Same says
+   `Same / unsure - Ctrl+F4`. Press one of the grouped response keys:
+   - **Ctrl+F2** — Pick A: incumbent stays;
+   - **Ctrl+F3** — Pick B: candidate B becomes incumbent;
+   - **Ctrl+F4** — Same / unsure: incumbent stays, logged as `choice=same`.
+   Only the first response after ready is accepted. The probe stops switching,
+   logs the trial result, resets/applies the winner as the next A, and advances
+   automatically. There is no timeout; it keeps alternating until you respond.
 5. Tournament: incumbent starts at `V0 baseline` and is compared against the
    agent-defined candidate list in `ScaleProbe.buildInteractivePlan()` (default
    V1..V22 plus V99 old nested control = 23 trials). Each trial logs
@@ -84,8 +80,8 @@ pcall-guarded, never persisted or synced, and a no-op on dedicated servers.
    response flow runs them; logs include `phase=refinement`.
 7. After the last trial the probe logs the winner with full parameters and a
    config-ready line, resets scale, stops the inspect camera/session, restores
-   the previous preview state, removes its updateable, closes the HUD and
-   restores the mouse cursor state, and logs `done`:
+   the previous preview state, removes its updateable, hides the response rows,
+   and logs `done`:
 
    ```text
    [UPPROBE] interactive winner: R2 geo+styleRoots+perBone s=1.2 scale=1.2 method=composite:geo+styleRoots+perBone view=side
@@ -105,41 +101,36 @@ pcall-guarded, never persisted or synced, and a no-op on dedicated servers.
 9. Package once (`./package.sh`), relaunch once, and run `upTestRun` to verify
    the cold-loaded fleet. No further tweaks should be needed for that batch.
 
-### Probe HUD and response keys
+### Help Menu response keys
 
-The probe HUD is a bottom-center panel drawn over the game view with three large
-mouse-clickable buttons; it is the primary response UI. The mouse cursor is
-shown automatically while active and restored on finish/abort; clicks inside the
-panel are consumed so they do not interact with the world. The Help Menu is
-still temporarily widened while the probe runs but now shows only the probe
-controls (response rows are hidden; Ctrl+F2/F3/F5 remain registered as hidden
-keyboard fallbacks). Old live-tuning/preview controls and rows are no longer
-registered.
+The Help Menu is temporarily widened/enlarged while the probe runs and shows
+the probe controls plus response rows during each trial. Selection keys are
+grouped **Ctrl+F2 / Ctrl+F3 / Ctrl+F4**, with **Ctrl+F5** starting the probe and
+**Ctrl+F1** cycling optional views. Old live-tuning/preview controls and rows
+are no longer registered.
 
 ```text
-Trial 1/23                     NOW SHOWING: B
-A: V0 baseline                                  B: V1 geo
-
-[ Pick A instead - A ]  [ >> PICK THIS IMAGE - B ]  [ SAME / UNSURE ]
-  V0 baseline             V1 geo                       keep current winner
-
-WAIT: showing A -> B... buttons unlock after one full A/B cycle
+Run Scale Probe                                (Ctrl+F5)
+Probe views: all                               (Ctrl+F1)
+Pick A instead - Ctrl+F2 (V0 baseline)
+1/23 ▶ B SHOWING - Ctrl+F3 picks it (V1 geo)
+Same / unsure - Ctrl+F4
 ```
 
-When ready the status changes to
-`READY - click the green button to pick the image on screen (A|B), or choose the
-other / Same`; the current side's button is highlighted green and labeled
-`>> PICK THIS IMAGE - A/B`, the other candidate button says `Pick A/B instead`,
-hovered buttons brighten, and pressed buttons darken. The HUD updates on every
-A/B switch and trial advance.
+While A is on screen the Pick A row becomes
+`1/23 ▶ A SHOWING - Ctrl+F2 picks it (V0 baseline)` and Pick B becomes
+`Pick B instead - Ctrl+F3 (V1 geo)`. Before the first full A→B cycle Pick A
+reads `1/23 WAIT: A -> B... (Ctrl+F2/F3/F4 after cycle)`. Labels update on every
+A/B switch and trial advance; response rows are hidden when no interactive trial
+is active.
 
-| Input | Action |
+| Keys | Action |
 |---|---|
-| **Ctrl+F4** | Run Scale Probe — start the interactive A/B tournament/refinement session (`upScaleProbe`) |
+| **Ctrl+F5** | Run Scale Probe — start the interactive A/B tournament/refinement session (`upScaleProbe`) |
 | **Ctrl+F1** | Probe Views — optional cycle `all` → `side+front` → `side` → `front` → `driver` → `side+driver` → `front+driver` (session-only; resets to `all` on restart) |
-| **HUD Pick A / Ctrl+F2** | Pick A during a trial (incumbent stays) |
-| **HUD Pick B / Ctrl+F3** | Pick B during a trial (candidate B becomes incumbent) |
-| **HUD Same / Ctrl+F5** | Same / unsure during a trial (incumbent stays, logged `choice=same`) |
+| **Ctrl+F2** | Pick A during a trial (incumbent stays) |
+| **Ctrl+F3** | Pick B during a trial (candidate B becomes incumbent) |
+| **Ctrl+F4** | Same / unsure during a trial (incumbent stays, logged `choice=same`) |
 
 `Ctrl+F1` remains an optional override for the probe view label and batch capture
 view subset; the interactive trial schedule owns the actual comparison view from
@@ -201,9 +192,8 @@ subset (`side`/`front`/`driver`) into
 
 ## Console commands (developer console)
 
-The console is optional for normal probe operation — **Ctrl+F4** starts the
-interactive tournament and the on-screen HUD buttons (or hidden fallbacks
-**Ctrl+F2/F3/F5**) respond. To enable the developer
+The console is optional for normal probe operation — **Ctrl+F5** starts the
+interactive tournament and **Ctrl+F2/F3/F4** respond. To enable the developer
 console: quit the game, edit `game.xml` and set
 `<development><controls>true</controls></development>` (leave `openDevConsole`
 alone), launch, then press the key between `Esc` and `1` to open the console.
@@ -213,7 +203,7 @@ is **not** the developer console.
 
 | Command | Purpose |
 |---|---|
-| `upScaleProbe` | Run the interactive A/B tournament/refinement probe (same as Ctrl+F4) |
+| `upScaleProbe` | Run the interactive A/B tournament/refinement probe (same as Ctrl+F5) |
 | `upScaleProbeBatch` | Run the scripted batch matrix probe (dev-only) |
 | `upTuneStart [seatIndex]` | Bind/rebind backend tuning to occupied or nearest injected vehicle (default seat 1) |
 | `upTuneTarget <mode>` | Select backend tuning mode by config attribute name (e.g. `rootOffset`, `ikLeftArmOffset`, `characterScale`) |
@@ -284,31 +274,26 @@ logged. Each switch logs `TUNE inspect camera view=<view> active=... expected=..
 
 - **No Help Menu entries:** enable **Show Help Menu** in game settings. The mod
   actions are only visible while the game is showing the input help overlay.
-  Probe responses are in the HUD, not the Help Menu.
-- **No HUD visible / mouse clicks do nothing:** the HUD requires the mission
-  draw/mouse hooks (`FSBaseMission.draw` / `FSBaseMission.mouseEvent`); check
-  `log.txt` for `probe HUD:` warnings. The cursor is shown automatically while
-  the probe is active; clicks outside the panel pass through normally, while
-  clicks inside the panel are consumed. If a menu/dialog is open the HUD hides
-  and ignores mouse input until it closes.
+  Response rows appear during an active interactive trial; if they are missing,
+  check `log.txt` for probe start/trial lines and make sure the probe is still
+  running.
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry. Only `UP_COMBINE_MEMBER`, `UP_PROBE_VIEWS`,
   `UP_PROBE_PICK_A`, `UP_PROBE_PICK_B`, and `UP_PROBE_PICK_SAME` are registered.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.17.0` and
+- **Old build loaded:** check `log.txt` for `Version: 0.2.18.0` and
   `tuning action registered: UP_COMBINE_MEMBER` (old `UP_TUNE_*` /
   `UP_SCALE_METHOD` / `UP_DEBUG_DUMP_CHAR` / `UP_TOGGLE_DEBUG_SEATS` actions are
   gone). If you see an older version, you copied the stale zip; run
   `./package.sh` and relaunch.
-- **HUD buttons/keys do nothing:** responses are ignored until both A and B have
-  been shown once (`abSwitches >= 2`); wait for the HUD status to change from
-  `WAIT: showing A -> B...` to `READY` and the matching button to turn green
-  (`>> PICK THIS IMAGE - A/B`), then click it (or press Ctrl+F2/F3/F5). Check
-  for `[UPPROBE] response ignored ... reason=not-ready` in `log.txt`. Only the
-  first response per trial is accepted; the next trial starts automatically.
+- **Response keys do nothing:** responses are ignored until both A and B have
+  been shown once (`abSwitches >= 2`); wait for the Pick A row to change from
+  `WAIT: A -> B...` to `▶ A/B SHOWING - Ctrl+F2/F3 picks it`, then press the
+  matching key (Ctrl+F2 Pick A, Ctrl+F3 Pick B, Ctrl+F4 Same). Check for
+  `[UPPROBE] response ignored ... reason=not-ready` in `log.txt`. Only the first
+  response per trial is accepted; the next trial starts automatically.
 - **Trial does not advance / no timeout:** by design the probe alternates until a
-  response is given. Click the green `>> PICK THIS IMAGE` button, another
-  candidate button, or `SAME / UNSURE` (or press Ctrl+F2, Ctrl+F3, or Ctrl+F5).
+  response key is pressed. Press Ctrl+F2, Ctrl+F3, or Ctrl+F4.
 - **Character scaling:** backend `TUNE scale <value> (method=<method>) applied to
   node '<name>'` in the log shows which node(s) were actually scaled (default
   recipe `GEO+ROOT` / `geoRoot`). `TUNE DONE` includes `scaleMethod="<method>"`

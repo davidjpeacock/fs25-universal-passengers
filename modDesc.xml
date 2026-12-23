@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.17.0</version>
+    <version>0.2.18.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,10 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.18.0
+- Removed the mouse HUD overlay/mouse-cursor hooks after in-game usability issues; the interactive probe now uses the Help Menu function keys again with clearer active-image markers and literal key names.
+- Selection keys are grouped: Ctrl+F2 Pick A, Ctrl+F3 Pick B, Ctrl+F4 Same/unsure; Ctrl+F5 now starts Run Scale Probe and Ctrl+F1 remains Probe Views. Help Menu rows show WAIT before the full A/B cycle, then mark the currently displayed side with "▶ A/B SHOWING — Ctrl+F2/F3 picks it" and label the other side "Pick ... instead". Same semantics, logging, tournament/refinement, and cleanup are unchanged.
+
 v0.2.17.0
 - Interactive probe HUD: the probe now draws a bottom-center HUD panel with three large mouse-clickable buttons (Pick A, Pick B, Same / unsure) and automatically shows the mouse cursor while active (restoring it on cleanup). The button for the currently displayed image is highlighted green and labeled "PICK THIS IMAGE - A/B"; the other side says "Pick A/B instead"; buttons stay disabled with a WAIT prompt until one full A/B cycle completes, then switch to a READY prompt. HUD clicks route through the same ScaleProbe.submitResponse path (keyboard Ctrl+F2/F3/F5 remain as hidden fallbacks), consume clicks inside the panel, and are session-only/local/no-op on dedicated servers.
 - Help Menu response rows are removed (only Run Scale Probe and Probe Views remain visible); old tuning/preview controls stay removed.
@@ -92,7 +96,7 @@ v0.1.0.0
 
     <inputBinding>
         <actionBinding action="UP_COMBINE_MEMBER">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f4"/>
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f5"/>
         </actionBinding>
         <actionBinding action="UP_PROBE_VIEWS">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f1"/>
@@ -104,7 +108,7 @@ v0.1.0.0
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f3"/>
         </actionBinding>
         <actionBinding action="UP_PROBE_PICK_SAME">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f5"/>
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f4"/>
         </actionBinding>
     </inputBinding>
 
@@ -117,7 +121,6 @@ v0.1.0.0
         <sourceFile filename="src/SeatInjector.lua"/>
         <sourceFile filename="src/InputUtil.lua"/>
         <sourceFile filename="src/CharacterScaler.lua"/>
-        <sourceFile filename="src/ProbeHud.lua"/>
         <sourceFile filename="src/ScaleProbe.lua"/>
         <sourceFile filename="src/Tuning.lua"/>
         <sourceFile filename="src/Debug.lua"/>

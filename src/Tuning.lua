@@ -633,18 +633,49 @@ local function updateHelpInternal()
         end
     end
 
-    -- Response keys remain registered as keyboard fallbacks, but the Help Menu
-    -- rows stay hidden: the interactive ProbeHud is the primary response UI.
+    local pickAText = "Pick A"
+    local pickBText = "Pick B"
+    local pickSameText = "Same / unsure"
+    local responseVisible = false
+    if interactiveHelp ~= nil and (interactiveHelp.trial or 0) > 0
+        and (interactiveHelp.total or 0) > 0 then
+        responseVisible = true
+        local trialLabel = string.format("%s%d/%d",
+            interactiveHelp.phase == "refinement" and "R" or "",
+            interactiveHelp.trial or 0, interactiveHelp.total or 0)
+        local labelA = tostring(interactiveHelp.labelA or "A")
+        local labelB = tostring(interactiveHelp.labelB or "B")
+        local showing = interactiveHelp.showing
+        local ready = interactiveHelp.ready == true
+        if not ready then
+            local nextSide = showing == "A" and "B" or "A"
+            pickAText = string.format("%s WAIT: %s -> %s... (Ctrl+F2/F3/F4 after cycle)",
+                trialLabel, tostring(showing or "A"), nextSide)
+            pickBText = string.format("Pick B - Ctrl+F3 (%s)", labelB)
+            pickSameText = "Same / unsure - Ctrl+F4"
+        elseif showing == "A" then
+            pickAText = string.format("%s ▶ A SHOWING - Ctrl+F2 picks it (%s)",
+                trialLabel, labelA)
+            pickBText = string.format("Pick B instead - Ctrl+F3 (%s)", labelB)
+            pickSameText = "Same / unsure - Ctrl+F4"
+        elseif showing == "B" then
+            pickAText = string.format("Pick A instead - Ctrl+F2 (%s)", labelA)
+            pickBText = string.format("%s ▶ B SHOWING - Ctrl+F3 picks it (%s)",
+                trialLabel, labelB)
+            pickSameText = "Same / unsure - Ctrl+F4"
+        end
+    end
+
     UP.InputUtil.setActionVisible(ACTIONS.COMBINE_MEMBER, true)
     UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, "Run Scale Probe")
     UP.InputUtil.setActionVisible(ACTIONS.PROBE_VIEWS, true)
     UP.InputUtil.setActionText(ACTIONS.PROBE_VIEWS, probeViewsText)
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_A, false)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_A, "Pick A")
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_B, false)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_B, "Pick B")
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_SAME, false)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_SAME, "Same / unsure")
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_A, responseVisible)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_A, pickAText)
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_B, responseVisible)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_B, pickBText)
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_SAME, responseVisible)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_SAME, pickSameText)
 end
 
 ---Refresh the live Help Menu labels/visibility for the current tuning state.
