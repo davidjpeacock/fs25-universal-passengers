@@ -1,24 +1,30 @@
 --[[
     FS25 Universal Passengers
-    ScaleProbe: bounded, self-driven characterScale experiment (plan §10.16).
+    ScaleProbe: characterScale experiment harness (plan §10.16 + probe v3).
 
-    Console command: upScaleProbe (hotkey Ctrl+F4 via the UP_COMBINE_MEMBER
-    action). Runs the expanded v2 matrix in one launch, one step at a time:
-      V0 baseline, V1 geo, V2 perBone, V3-V12 combos, V13-V19 singles,
-      V20-V22 branch combos, V99 old ALL control. perBone is always run.
-      Every variant captures the selected inspect views (side, front,
-      driver-seat in-cab; Ctrl+F1 in the Help Menu cycles the subset, default
-      all) as separate PNGs in a queued async validation flow.
+    Ctrl+F4 / ScaleProbe.run() starts the interactive A/B tournament:
+      - preview is forced on and one inspect camera is reused;
+      - the incumbent (starts at V0 baseline) is compared against each
+        agent-defined candidate B, auto-alternating A/B on AB_SWITCH_MS while
+        the Help Menu shows the active side and response keys;
+      - responses are accepted only after one full A/B cycle: Pick A
+        (Ctrl+F2) / Same (Ctrl+F5) keep the incumbent, Pick B (Ctrl+F3)
+        promotes B; the first response advances automatically;
+      - after the tournament, an agent-defined refinement phase around the
+        winner uses the same A/B/Same flow;
+      - the final winner is logged with config-ready characterScale /
+        characterScaleMethod parameters.
 
-    Numeric capture is logged as [UPPROBE] lines; screenshots are captured
-    from the verified H7 inspect camera (root-linked) via renderScreenshot
-    (1920x1080 png, Screenshot Studio's proven editor args) with saveScreenshot
-    as fallback, validated asynchronously on disk (missing files fail; fileExists
-    is authoritative when no size API is exposed, since FS25's sandbox forbids
-    read modes and io.open is never used; runs with no valid captures are
-    marked INVALID). All state is
-    local scene graph only, pcall-guarded, never persisted, and a no-op on
-    dedicated servers.
+    Console command upScaleProbeBatch / ScaleProbe.runBatch() retains the
+    prior scripted batch matrix (V0-V22 + V99 old ALL control, all selected
+    inspect views) with the same queued sandbox-safe capture validation.
+
+    Screenshots use renderScreenshot (1920x1080 png, Screenshot Studio's
+    proven editor args) with saveScreenshot as fallback, validated
+    asynchronously on disk (missing files fail; fileExists is authoritative
+    when no size API is exposed, since FS25's sandbox forbids read modes and
+    io.open is never used). All state is local scene graph only, pcall-guarded,
+    never persisted, and a no-op on dedicated servers.
 ]]
 
 UP = UP or {}
@@ -30,6 +36,20 @@ ScaleProbe.HOLD_MS = 3000
 ScaleProbe.SCREENSHOT_DELAY_MS = 1500
 ScaleProbe.SCREENSHOT_VALIDATE_MS = 2500
 ScaleProbe.CAPTURE_VIEWS = {"side", "front", "driver"}
+ScaleProbe.AB_SWITCH_MS = 1500
+ScaleProbe.DEFAULT_VIEW = "side"
+-- Interactive snapshot capture is optional and agent-configurable. When
+-- disabled (default), interactive runs are not marked INVALID for having no
+-- PNGs. When enabled, A/B/winner snapshots use the same sandbox-safe queue.
+ScaleProbe.INTERACTIVE_CAPTURE = false
+ScaleProbe.INTERACTIVE_CAPTURE_DELAY_MS = 300
+-- Agent-editable refinement plan around the tournament winner. Disable with
+-- REFINEMENT_ENABLED = false; scale steps are deltas from the winner scale.
+ScaleProbe.REFINEMENT_ENABLED = true
+ScaleProbe.REFINEMENT_BASE_SPEC = "geoRoot"
+ScaleProbe.REFINEMENT_SCALE_STEPS = {-0.05, 0.05, -0.10, 0.10}
+ScaleProbe.REFINEMENT_VERTICAL_OFFSETS = {}
+ScaleProbe.INTERACTIVE_START_ID = nil
 ScaleProbe.VIEW_PRESETS = {
     {"side", "front", "driver"},
     {"side", "front"},
@@ -101,6 +121,10 @@ end
 ScaleProbe.running = false
 ScaleProbe.phase = nil
 ScaleProbe.results = {}
+ScaleProbe.mode = nil
+ScaleProbe.interactive = nil
+ScaleProbe.finalWinner = nil
+ScaleProbe.interactiveCaptureConfigured = false
 
 local function log(message)
     if UP.log ~= nil then
@@ -398,6 +422,118 @@ local function buildInitialSteps()
     }
 end
 
+---Build the default interactive tournament candidate list.
+-- Agent-editable: each entry may set id, name, label, scale, spec,
+-- verticalOffset (reserved), and view. The first entry is the baseline
+-- incumbent unless INTERACTIVE_START_ID selects another id.
+-- @return table candidates
+function ScaleProbe.buildInteractivePlan()
+    local plan = {}
+    for _, step in ipairs(buildInitialSteps()) do
+        local scale = step.scale or 1.0
+        plan[#plan + 1] = {
+            id = step.id,
+            name = step.name,
+            label = string.format("%s s=%s", tostring(step.name), formatNumber(scale)),
+            kind = step.kind,
+            scale = scale,
+            spec = step.spec,
+            control = step.control == true,
+            verticalOffset = nil,
+            view = ScaleProbe.DEFAULT_VIEW or "side"
+        }
+    end
+    return plan
+end
+
+---Build the agent-defined refinement candidates around a tournament winner.
+-- Scale deltas are added to the winner's scale using its spec (or
+-- REFINEMENT_BASE_SPEC when the baseline won). Disable with
+-- REFINEMENT_ENABLED = false.
+-- @param table|nil winner
+-- @return table candidates
+function ScaleProbe.buildRefinementPlan(winner)
+    local candidates = {}
+    if ScaleProbe.REFINEMENT_ENABLED ~= true or winner == nil then
+        return candidates
+    end
+    local baseScale = tonumber(winner.scale) or 1.0
+    local baseSpec = winner.spec
+    if baseSpec == nil or winner.kind == "baseline" then
+        baseSpec = ScaleProbe.REFINEMENT_BASE_SPEC or "geoRoot"
+    end
+    local baseView = winner.view or ScaleProbe.DEFAULT_VIEW or "side"
+    local winnerName = tostring(winner.name or winner.id or "winner")
+    local index = 0
+    local seenScales = {}
+    for _, delta in ipairs(ScaleProbe.REFINEMENT_SCALE_STEPS or {}) do
+        local scale = baseScale + (tonumber(delta) or 0)
+        if scale > 0.05 then
+            local key = string.format("%.4f", scale)
+            if not seenScales[key] then
+                seenScales[key] = true
+                index = index + 1
+                candidates[#candidates + 1] = {
+                    id = string.format("R%d", index),
+                    name = string.format("%s s=%s", winnerName, formatNumber(scale)),
+                    label = string.format("%s s=%s", winnerName, formatNumber(scale)),
+                    scale = scale,
+                    spec = baseSpec,
+                    verticalOffset = winner.verticalOffset,
+                    view = baseView,
+                    phase = "refinement"
+                }
+            end
+        end
+    end
+    for _, offset in ipairs(ScaleProbe.REFINEMENT_VERTICAL_OFFSETS or {}) do
+        index = index + 1
+        candidates[#candidates + 1] = {
+            id = string.format("R%d", index),
+            name = string.format("%s verticalOffset", winnerName),
+            label = string.format("%s verticalOffset=%s", winnerName,
+                type(offset) == "table" and formatVector(offset) or tostring(offset)),
+            scale = baseScale,
+            spec = baseSpec,
+            verticalOffset = offset,
+            view = baseView,
+            phase = "refinement"
+        }
+    end
+    return candidates
+end
+
+local function getCandidateShortLabel(candidate)
+    if candidate == nil then
+        return "?"
+    end
+    local name = candidate.name or candidate.label or "?"
+    return string.format("%s %s", tostring(candidate.id or "?"), tostring(name))
+end
+
+local function getCandidateLogLabel(candidate)
+    if candidate == nil then
+        return "?"
+    end
+    local id = tostring(candidate.id or "?")
+    if candidate.label ~= nil then
+        local label = tostring(candidate.label)
+        if label:sub(1, #id + 1) == id .. " " then
+            return label
+        end
+        return id .. " " .. label
+    end
+    return string.format("%s %s s=%s", id,
+        tostring(candidate.name or "?"), formatNumber(candidate.scale or 1.0))
+end
+
+local function getCandidateView(candidate)
+    if candidate ~= nil and candidate.view ~= nil then
+        return tostring(candidate.view)
+    end
+    return tostring(ScaleProbe.DEFAULT_VIEW or "side")
+end
+
 local function getProbeModel()
     return ScaleProbe.playerModel
 end
@@ -658,6 +794,9 @@ end
 
 local function formatScreenshotSummary()
     local okCount, failedCount = getScreenshotCounts()
+    if ScaleProbe.mode == "interactive" and ScaleProbe.interactiveCaptureConfigured ~= true then
+        return string.format("screenshots=off (ok=%d, failed=%d)", okCount, failedCount)
+    end
     local status = okCount > 0 and "OK" or "FAIL"
     local extra = ""
     if ScaleProbe.screenshotStatus == "unavailable" then
@@ -668,6 +807,12 @@ end
 
 local function isRunInvalid()
     local okCount = getScreenshotCounts()
+    if ScaleProbe.mode == "interactive" then
+        if ScaleProbe.interactiveCaptureConfigured ~= true then
+            return false
+        end
+        return okCount == 0
+    end
     return okCount == 0
 end
 
@@ -1051,6 +1196,420 @@ local function specUsesPerBone(parsed)
     return false
 end
 
+-- Interactive A/B tournament state machine ----------------------------------
+
+local function refreshHelp()
+    if UP.Tuning ~= nil and type(UP.Tuning.updateHelp) == "function" then
+        pcall(UP.Tuning.updateHelp)
+    end
+end
+
+local function enqueueInteractiveCapture(stepId, view, delay)
+    local interactive = ScaleProbe.interactive
+    if interactive == nil then
+        return
+    end
+    interactive.captures = interactive.captures or {}
+    interactive.captures[#interactive.captures + 1] = {
+        id = stepId,
+        view = view,
+        elapsed = 0,
+        started = false,
+        pendingShot = nil,
+        captureIndex = 0,
+        delay = delay
+    }
+end
+
+local function updateInteractiveCaptures(dt)
+    local interactive = ScaleProbe.interactive
+    if interactive == nil then
+        return
+    end
+    local captures = interactive.captures
+    if captures == nil or #captures == 0 then
+        return
+    end
+    local keep = {}
+    for _, capture in ipairs(captures) do
+        capture.elapsed = (capture.elapsed or 0) + dt
+        local delay = capture.delay
+        if delay == nil then
+            delay = ScaleProbe.INTERACTIVE_CAPTURE_DELAY_MS
+        end
+        if not capture.started and capture.elapsed >= delay then
+            capture.started = true
+            local pending = startScreenshot(capture.id, capture.view)
+            if pending.immediateFail then
+                finalizeScreenshot(capture.id, capture.view, false, pending.method,
+                    0, pending.path, pending.activeName, pending.reason)
+                capture.done = true
+            else
+                capture.pendingShot = pending
+            end
+        end
+        if capture.pendingShot ~= nil then
+            updatePendingShot(capture, dt)
+            if capture.pendingShot == nil then
+                capture.done = true
+            end
+        end
+        if not capture.done then
+            keep[#keep + 1] = capture
+        end
+    end
+    interactive.captures = keep
+end
+
+local function applyInteractiveCandidate(candidate)
+    local state = {
+        parsedSpec = nil,
+        usesPerBone = false,
+        perFrameReapply = false,
+        applyFailed = false,
+        baseline = false
+    }
+    resetProbeScale()
+    local playerModel = getProbeModel()
+    if candidate == nil or playerModel == nil then
+        state.applyFailed = true
+        return state
+    end
+    if candidate.kind == "baseline" or candidate.spec == nil or candidate.scale == nil then
+        state.baseline = true
+        return state
+    end
+    local parsed, parseErr = UP.CharacterScaler.parseMethodSpec(candidate.spec)
+    if parsed == nil then
+        state.applyFailed = true
+        log(string.format("candidate %s apply failed: %s", tostring(candidate.id), tostring(parseErr)))
+        return state
+    end
+    state.parsedSpec = parsed
+    state.usesPerBone = specUsesPerBone(parsed)
+    local ok, applied, nodes = pcall(UP.CharacterScaler.applyScale,
+        playerModel, candidate.scale, {anchorNode = ScaleProbe.anchorNode}, parsed)
+    if not ok or applied ~= true then
+        state.applyFailed = true
+        local detail = nodes
+        if not ok or detail == nil then
+            detail = UP.CharacterScaler.lastResolveError or detail or "no target"
+        end
+        log(string.format("candidate %s apply failed: %s", tostring(candidate.id), tostring(detail)))
+    else
+        state.resolvedNodes = nodes
+        if state.usesPerBone then
+            local animInfo = getAnimationInfo(ScaleProbe.vehicleCharacter, playerModel)
+            logAnimationInfo(candidate, animInfo)
+            state.perFrameReapply = animInfo.active
+        end
+    end
+    return state
+end
+
+local function logInteractiveWinner()
+    local winner = ScaleProbe.finalWinner
+    if winner == nil then
+        log("interactive winner: none")
+        return
+    end
+    local scale = tonumber(winner.scale) or 1.0
+    local method = winner.spec or ScaleProbe.REFINEMENT_BASE_SPEC or "geoRoot"
+    local view = getCandidateView(winner)
+    local verticalSuffix = ""
+    if winner.verticalOffset ~= nil then
+        if type(winner.verticalOffset) == "table" then
+            verticalSuffix = string.format(' verticalOffset="%s"',
+                formatVector(winner.verticalOffset))
+        else
+            verticalSuffix = string.format(' verticalOffset="%s"',
+                formatNumber(tonumber(winner.verticalOffset) or 0))
+        end
+    end
+    log(string.format("interactive winner: %s scale=%s method=%s view=%s",
+        getCandidateLogLabel(winner), formatNumber(scale), tostring(method), tostring(view)))
+    log(string.format('final: characterScale="%s" characterScaleMethod="%s" candidate=%s label="%s" view=%s%s',
+        formatNumber(scale), tostring(method), tostring(winner.id),
+        tostring(winner.name or winner.label or ""), tostring(view), verticalSuffix))
+end
+
+---Return a compact snapshot of the active interactive trial for the Help Menu.
+-- @return table|nil help {phase, trial, total, showing, labelA, labelB, ready, view}
+function ScaleProbe.getInteractiveHelp()
+    if ScaleProbe.mode ~= "interactive" or ScaleProbe.interactive == nil then
+        return nil
+    end
+    local interactive = ScaleProbe.interactive
+    local trial = interactive.currentTrial
+    local help = {
+        active = true,
+        phase = interactive.phase,
+        trial = trial ~= nil and trial.number or 0,
+        total = trial ~= nil and trial.total or (interactive.trialTotal or 0),
+        showing = trial ~= nil and trial.showing or nil,
+        ready = trial ~= nil and (trial.abSwitches or 0) >= 2,
+        view = trial ~= nil and trial.view or nil
+    }
+    if trial ~= nil then
+        help.labelA = getCandidateShortLabel(trial.a)
+        help.labelB = getCandidateShortLabel(trial.b)
+    end
+    return help
+end
+
+local function startInteractiveTrial()
+    local interactive = ScaleProbe.interactive
+    if interactive == nil then
+        return
+    end
+    local opponent = interactive.opponents[interactive.opponentIndex]
+    if opponent == nil then
+        ScaleProbe.finalWinner = interactive.incumbent
+        ScaleProbe.finish(true)
+        return
+    end
+    local a = interactive.incumbent
+    local b = opponent
+    local view = getCandidateView(b)
+    if ScaleProbe.inspectReady and UP.Tuning ~= nil
+        and type(UP.Tuning.setInspectView) == "function" then
+        local callOk, switched, switchMessage = pcall(UP.Tuning.setInspectView, view)
+        if not callOk or switched ~= true then
+            log(string.format("trial=%d view=%s switch failed: %s",
+                interactive.opponentIndex, tostring(view),
+                tostring(callOk and switchMessage or switched)))
+        end
+    end
+    local stateA = applyInteractiveCandidate(a)
+    local trial = {
+        number = interactive.opponentIndex,
+        total = #interactive.opponents,
+        phase = interactive.phase,
+        a = a,
+        b = b,
+        view = view,
+        showing = "A",
+        abSwitches = 1,
+        elapsed = 0,
+        pendingResponse = nil,
+        stateA = stateA,
+        stateB = nil,
+        cameraReassertLogged = false
+    }
+    interactive.currentTrial = trial
+    interactive.trialNumber = trial.number
+    interactive.trialTotal = trial.total
+    local phaseSuffix = interactive.phase == "refinement" and " phase=refinement" or ""
+    log(string.format('trial=%d/%d view=%s A="%s" B="%s" pair=%s,%s%s',
+        trial.number, trial.total, tostring(view),
+        getCandidateLogLabel(a), getCandidateLogLabel(b),
+        tostring(a.id), tostring(b.id), phaseSuffix))
+    log(string.format("show=%s trial=%d side=A showing=A", tostring(view), trial.number))
+    if ScaleProbe.interactiveCaptureConfigured then
+        enqueueInteractiveCapture(string.format("trial%02d_A", trial.number), view)
+    end
+    refreshHelp()
+end
+
+local function switchInteractiveSide(trial)
+    local nextSide = trial.showing == "A" and "B" or "A"
+    trial.showing = nextSide
+    local candidate = nextSide == "A" and trial.a or trial.b
+    local state = applyInteractiveCandidate(candidate)
+    if nextSide == "A" then
+        trial.stateA = state
+    else
+        trial.stateB = state
+    end
+    trial.abSwitches = (trial.abSwitches or 0) + 1
+    trial.cameraReassertLogged = false
+    log(string.format("show=%s trial=%d side=%s showing=%s", tostring(trial.view), trial.number, nextSide, nextSide))
+    if ScaleProbe.interactiveCaptureConfigured then
+        enqueueInteractiveCapture(string.format("trial%02d_%s", trial.number, nextSide), trial.view)
+    end
+    refreshHelp()
+end
+
+local function finishInteractive(winner)
+    local interactive = ScaleProbe.interactive
+    ScaleProbe.finalWinner = winner
+    if interactive ~= nil then
+        interactive.winner = winner
+        interactive.incumbent = winner
+        interactive.currentTrial = nil
+    end
+    if ScaleProbe.interactiveCaptureConfigured and interactive ~= nil then
+        local view = getCandidateView(winner)
+        if ScaleProbe.inspectReady and UP.Tuning ~= nil
+            and type(UP.Tuning.setInspectView) == "function" then
+            pcall(UP.Tuning.setInspectView, view)
+        end
+        applyInteractiveCandidate(winner)
+        enqueueInteractiveCapture("winner", view, 0)
+        interactive.finishing = true
+        refreshHelp()
+        return
+    end
+    ScaleProbe.finish(true)
+end
+
+local function completeInteractiveTrial(choice)
+    local interactive = ScaleProbe.interactive
+    if interactive == nil then
+        return
+    end
+    local trial = interactive.currentTrial
+    if trial == nil then
+        return
+    end
+    local winner = choice == "B" and trial.b or trial.a
+    local phaseSuffix = trial.phase == "refinement" and " phase=refinement" or ""
+    log(string.format("trial=%d view=%s A=%s B=%s choice=%s winner=%s%s",
+        trial.number, tostring(trial.view), tostring(trial.a.id), tostring(trial.b.id),
+        tostring(choice), tostring(winner.id), phaseSuffix))
+    table.insert(ScaleProbe.results, {
+        trial = trial.number,
+        phase = trial.phase,
+        view = trial.view,
+        a = trial.a.id,
+        b = trial.b.id,
+        choice = choice,
+        winner = winner.id
+    })
+    interactive.incumbent = winner
+    interactive.currentTrial = nil
+    interactive.opponentIndex = (interactive.opponentIndex or 1) + 1
+    if interactive.opponentIndex <= #interactive.opponents then
+        startInteractiveTrial()
+        return
+    end
+    if interactive.phase == "tournament" then
+        local refinements = ScaleProbe.buildRefinementPlan(winner)
+        if type(refinements) == "table" and #refinements > 0 then
+            interactive.phase = "refinement"
+            interactive.opponents = refinements
+            interactive.opponentIndex = 1
+            interactive.trialTotal = #refinements
+            log(string.format("interactive refinement start candidates=%d base=%s scale=%s method=%s",
+                #refinements, tostring(winner.id), formatNumber(winner.scale or 1.0),
+                tostring(winner.spec or ScaleProbe.REFINEMENT_BASE_SPEC or "geoRoot")))
+            startInteractiveTrial()
+            return
+        end
+    end
+    finishInteractive(winner)
+end
+
+local function beginInteractiveTournament()
+    local interactive = ScaleProbe.interactive
+    if interactive == nil then
+        return
+    end
+    if #(interactive.opponents or {}) == 0 then
+        ScaleProbe.finalWinner = interactive.incumbent
+        ScaleProbe.finish(true)
+        return
+    end
+    interactive.phase = "tournament"
+    interactive.opponentIndex = 1
+    interactive.trialTotal = #interactive.opponents
+    ScaleProbe.phase = "interactive"
+    startInteractiveTrial()
+end
+
+local function updateInteractive(dt)
+    local interactive = ScaleProbe.interactive
+    if interactive == nil then
+        return
+    end
+    if interactive.finishing then
+        if ScaleProbe.inspectReady and UP.Tuning ~= nil
+            and type(UP.Tuning.refreshInspect) == "function" then
+            pcall(UP.Tuning.refreshInspect)
+        end
+        updateInteractiveCaptures(dt)
+        if #(interactive.captures or {}) == 0 then
+            ScaleProbe.finish(true)
+        end
+        return
+    end
+    local trial = interactive.currentTrial
+    if trial == nil then
+        startInteractiveTrial()
+        return
+    end
+    if trial.pendingResponse ~= nil then
+        completeInteractiveTrial(trial.pendingResponse)
+        return
+    end
+    local candidate = trial.showing == "A" and trial.a or trial.b
+    local state = trial.showing == "A" and trial.stateA or trial.stateB
+    if state ~= nil and state.perFrameReapply and state.parsedSpec ~= nil
+        and candidate ~= nil and candidate.scale ~= nil then
+        local playerModel = getProbeModel()
+        if playerModel ~= nil then
+            pcall(UP.CharacterScaler.applyScale, playerModel, candidate.scale,
+                {anchorNode = ScaleProbe.anchorNode}, state.parsedSpec)
+        end
+    end
+    if ScaleProbe.inspectReady and UP.Tuning ~= nil
+        and type(UP.Tuning.refreshInspect) == "function" then
+        local callOk, activeOk, activeName, reasserted = pcall(UP.Tuning.refreshInspect)
+        if callOk and reasserted == true and not trial.cameraReassertLogged then
+            trial.cameraReassertLogged = true
+            log(string.format("trial=%d camera reasserted (active=%s)",
+                trial.number, tostring(activeName)))
+        end
+    end
+    updateInteractiveCaptures(dt)
+    trial.elapsed = (trial.elapsed or 0) + dt
+    local guard = 0
+    while trial.pendingResponse == nil and trial.elapsed >= ScaleProbe.AB_SWITCH_MS
+        and guard < 50 do
+        guard = guard + 1
+        trial.elapsed = trial.elapsed - ScaleProbe.AB_SWITCH_MS
+        switchInteractiveSide(trial)
+    end
+end
+
+---Record a response for the current interactive trial.
+-- Accepts "A", "B", or "same"; ignored until one full A/B cycle has shown.
+-- @param string choice
+-- @return boolean accepted, string|nil message
+function ScaleProbe.submitResponse(choice)
+    if g_dedicatedServer ~= nil then
+        return false, "unavailable on dedicated server"
+    end
+    if ScaleProbe.mode ~= "interactive" or not ScaleProbe.running then
+        return false, "no active interactive probe"
+    end
+    local interactive = ScaleProbe.interactive
+    local trial = interactive ~= nil and interactive.currentTrial or nil
+    if trial == nil then
+        return false, "no active trial"
+    end
+    local normalized = tostring(choice or ""):lower()
+    if normalized == "a" then
+        normalized = "A"
+    elseif normalized == "b" then
+        normalized = "B"
+    elseif normalized == "same" or normalized == "s" or normalized == "unsure" then
+        normalized = "same"
+    else
+        return false, "unknown response"
+    end
+    if trial.pendingResponse ~= nil then
+        return false, "response already recorded"
+    end
+    if (trial.abSwitches or 0) < 2 then
+        log(string.format("response ignored trial=%d side=%s choice=%s reason=not-ready",
+            trial.number, tostring(trial.showing), normalized))
+        return false, "trial not ready"
+    end
+    trial.pendingResponse = normalized
+    return true, normalized
+end
+
 local function advanceStep()
     ScaleProbe.stepIndex = (ScaleProbe.stepIndex or 0) + 1
     ScaleProbe.currentStep = nil
@@ -1160,6 +1719,14 @@ local function startStep()
 end
 
 local function logSummary()
+    if ScaleProbe.mode == "interactive" then
+        log(string.format("summary: %s", formatScreenshotSummary()))
+        logInteractiveWinner()
+        if isRunInvalid() then
+            log("INVALID (no valid visual evidence)")
+        end
+        return
+    end
     local parts = {}
     local winner = nil
     for _, result in ipairs(ScaleProbe.results) do
@@ -1217,8 +1784,12 @@ local function updateInternal(dt)
                 seatIndex, getNodeName(playerModel.rootNode),
                 getNodeName(playerModel.skeleton), getNodeName(playerModel.mesh)))
             prepareInspectCamera()
-            ScaleProbe.stepIndex = 1
-            ScaleProbe.phase = "next"
+            if ScaleProbe.mode == "interactive" then
+                beginInteractiveTournament()
+            else
+                ScaleProbe.stepIndex = 1
+                ScaleProbe.phase = "next"
+            end
             return
         end
         if ScaleProbe.prepareElapsed >= ScaleProbe.PREPARE_TIMEOUT_MS then
@@ -1226,6 +1797,11 @@ local function updateInternal(dt)
                 formatNumber(ScaleProbe.PREPARE_TIMEOUT_MS)))
             ScaleProbe.finish(false)
         end
+        return
+    end
+
+    if ScaleProbe.mode == "interactive" then
+        updateInteractive(dt)
         return
     end
 
@@ -1338,11 +1914,17 @@ function ScaleProbe.finish(success)
     else
         log(string.format("done (aborted) %s", shotSummary))
     end
+    ScaleProbe.mode = nil
+    ScaleProbe.interactive = nil
+    ScaleProbe.finalWinner = nil
+    ScaleProbe.interactiveCaptureConfigured = false
+    refreshHelp()
 end
 
----Run the probe (console command / Ctrl+F4). One run at a time.
+---Start the probe session (interactive tournament or scripted batch).
+-- @param string mode "interactive" | "batch"
 -- @return boolean ok, string message
-function ScaleProbe.run()
+local function startProbeSession(mode)
     if g_dedicatedServer ~= nil then
         return false, "unavailable on dedicated server"
     end
@@ -1360,6 +1942,14 @@ function ScaleProbe.run()
     end
     if g_currentMission == nil or type(g_currentMission.addUpdateable) ~= "function" then
         return false, "mission addUpdateable unavailable"
+    end
+
+    local interactivePlan = nil
+    if mode == "interactive" then
+        interactivePlan = ScaleProbe.buildInteractivePlan()
+        if type(interactivePlan) ~= "table" or #interactivePlan == 0 then
+            return false, "no interactive candidates configured"
+        end
     end
 
     local vehicle = UP.Debug.resolveTargetVehicle()
@@ -1427,8 +2017,63 @@ function ScaleProbe.run()
         runViews[i] = view
     end
     ScaleProbe.runViews = runViews
-    ScaleProbe.stepQueue = buildInitialSteps()
-    ScaleProbe.stepIndex = 0
+    ScaleProbe.mode = mode
+    ScaleProbe.interactive = nil
+    ScaleProbe.finalWinner = nil
+    ScaleProbe.interactiveCaptureConfigured = false
+    local interactiveStartInfo = nil
+    if mode == "interactive" then
+        local startCandidate = interactivePlan[1]
+        if ScaleProbe.INTERACTIVE_START_ID ~= nil then
+            for _, candidate in ipairs(interactivePlan) do
+                if tostring(candidate.id) == tostring(ScaleProbe.INTERACTIVE_START_ID) then
+                    startCandidate = candidate
+                    break
+                end
+            end
+        end
+        local opponents = {}
+        for _, candidate in ipairs(interactivePlan) do
+            if candidate ~= startCandidate then
+                opponents[#opponents + 1] = candidate
+            end
+        end
+        local uniqueViews = {}
+        local seenViews = {}
+        for _, candidate in ipairs(interactivePlan) do
+            local view = getCandidateView(candidate)
+            if not seenViews[view] then
+                seenViews[view] = true
+                uniqueViews[#uniqueViews + 1] = view
+            end
+        end
+        local refinementPreview = ScaleProbe.buildRefinementPlan(startCandidate)
+        ScaleProbe.interactive = {
+            phase = "tournament",
+            plan = interactivePlan,
+            incumbent = startCandidate,
+            opponents = opponents,
+            opponentIndex = 1,
+            trialTotal = #opponents,
+            trialNumber = 0,
+            currentTrial = nil,
+            captures = {},
+            finishing = false,
+            winner = nil
+        }
+        ScaleProbe.interactiveCaptureConfigured = ScaleProbe.INTERACTIVE_CAPTURE == true
+        ScaleProbe.stepQueue = {}
+        ScaleProbe.stepIndex = 0
+        interactiveStartInfo = {
+            candidates = #interactivePlan,
+            trials = #opponents,
+            refinement = type(refinementPreview) == "table" and #refinementPreview or 0,
+            views = table.concat(uniqueViews, ",")
+        }
+    else
+        ScaleProbe.stepQueue = buildInitialSteps()
+        ScaleProbe.stepIndex = 0
+    end
     ScaleProbe.currentStep = nil
     ScaleProbe.phase = "prepare"
     ScaleProbe.prepareElapsed = 0
@@ -1441,6 +2086,9 @@ function ScaleProbe.run()
     if not addOk then
         ScaleProbe.running = false
         ScaleProbe.phase = nil
+        ScaleProbe.mode = nil
+        ScaleProbe.interactive = nil
+        ScaleProbe.interactiveCaptureConfigured = false
         if not preActive and EnterablePassenger.DEBUG_ACTIVE == true then
             pcall(UP.Debug.toggle)
         end
@@ -1452,16 +2100,51 @@ function ScaleProbe.run()
     log(string.format("start vehicle=%s preview=%s prePreview=%s", getVehicleLabel(vehicle),
         preActive and "already-on" or "turned-on", preActive and "on" or "off"))
     log(string.format("config views=%s", table.concat(ScaleProbe.runViews, ",")))
+    if mode == "interactive" then
+        log(string.format("interactive start candidates=%d refinement=%d views=%s trials=%d",
+            interactiveStartInfo.candidates, interactiveStartInfo.refinement,
+            interactiveStartInfo.views, interactiveStartInfo.trials))
+        if ScaleProbe.interactiveCaptureConfigured then
+            logValidationCapability()
+        end
+        refreshHelp()
+        return true, "interactive scale probe started"
+    end
     logValidationCapability()
     return true, "scale probe started"
 end
 
----Console command upScaleProbe callback.
+---Run the interactive A/B tournament probe (console command / Ctrl+F4).
+-- @return boolean ok, string message
+function ScaleProbe.run()
+    return startProbeSession("interactive")
+end
+
+---Run the scripted batch matrix probe (console-only dev entry).
+-- @return boolean ok, string message
+function ScaleProbe.runBatch()
+    return startProbeSession("batch")
+end
+
+---Console command upScaleProbe callback (interactive A/B tournament).
 function ScaleProbe:consoleCommandProbe()
     if g_dedicatedServer ~= nil then
         return "unavailable on dedicated server"
     end
     local ok, message = pcall(ScaleProbe.run)
+    if not ok then
+        warn("console command failed: " .. tostring(message))
+        return "error: " .. tostring(message)
+    end
+    return tostring(message)
+end
+
+---Console command upScaleProbeBatch callback (scripted batch matrix).
+function ScaleProbe:consoleCommandProbeBatch()
+    if g_dedicatedServer ~= nil then
+        return "unavailable on dedicated server"
+    end
+    local ok, message = pcall(ScaleProbe.runBatch)
     if not ok then
         warn("console command failed: " .. tostring(message))
         return "error: " .. tostring(message)
@@ -1486,11 +2169,19 @@ if g_dedicatedServer == nil then
     if addConsoleCommand ~= nil then
         local ok, err = pcall(addConsoleCommand,
             "upScaleProbe",
-            "Run the scripted characterScale probe (dev-only diagnostic)",
+            "Run the interactive A/B characterScale probe (dev-only diagnostic)",
             "consoleCommandProbe", ScaleProbe)
         if not ok and not ScaleProbe.REGISTER_WARNED and UP.warn ~= nil then
             ScaleProbe.REGISTER_WARNED = true
             UP.warn("could not register upScaleProbe: " .. tostring(err))
+        end
+        local batchOk, batchErr = pcall(addConsoleCommand,
+            "upScaleProbeBatch",
+            "Run the scripted batch characterScale probe (dev-only diagnostic)",
+            "consoleCommandProbeBatch", ScaleProbe)
+        if not batchOk and not ScaleProbe.REGISTER_WARNED and UP.warn ~= nil then
+            ScaleProbe.REGISTER_WARNED = true
+            UP.warn("could not register upScaleProbeBatch: " .. tostring(batchErr))
         end
     end
 elseif UP.log ~= nil then

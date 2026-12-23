@@ -2,10 +2,9 @@
     FS25 Universal Passengers
     In-mod passenger seat debug preview toggle + character node-tree dump.
 
-    Key bindings (modDesc.xml): Left Ctrl + F7 (UP_TOGGLE_DEBUG_SEATS,
-    toggle preview), Left Ctrl + F5 (UP_DEBUG_DUMP_CHAR, dump character tree;
-    its Help Menu row is only visible while the preview is active).
-    Console command: upDebugDumpCharacter.
+    The preview is driven internally by the scale probe and can be toggled by
+    the developer console (upDebugDumpCharacter dumps the character tree).
+    The old preview/dump hotkey rows are no longer registered in the Help Menu.
 
     The preview works both on foot and in a vehicle. When the local player is
     not in a vehicle with passenger seats, the nearest such vehicle within
@@ -166,12 +165,6 @@ function Debug.resolveStyle(vehicle)
     return nil, nil
 end
 
-local function setDumpRowVisible(visible)
-    if UP.InputUtil ~= nil and type(UP.InputUtil.setActionVisible) == "function" then
-        pcall(UP.InputUtil.setActionVisible, "UP_DEBUG_DUMP_CHAR", visible == true)
-    end
-end
-
 local function toggleInternal()
     local ep = EnterablePassenger
     if ep == nil then
@@ -187,7 +180,6 @@ local function toggleInternal()
     local vehicle = Debug.resolveTargetVehicle()
     if vehicle == nil then
         ep.DEBUG_ACTIVE = wasActive -- revert, nothing to show
-        setDumpRowVisible(ep.DEBUG_ACTIVE == true)
         if UP.warn ~= nil then
             UP.warn("debug seat preview: no vehicle with passenger seats within 20 m")
         end
@@ -199,7 +191,6 @@ local function toggleInternal()
         local style, source = Debug.resolveStyle(vehicle)
         if style == nil then
             ep.DEBUG_ACTIVE = wasActive
-            setDumpRowVisible(ep.DEBUG_ACTIVE == true)
             if UP.warn ~= nil then
                 UP.warn("debug seat preview: no player style available")
             end
@@ -208,7 +199,6 @@ local function toggleInternal()
         for i = 1, #spec.passengerSeats do
             vehicle:setPassengerSeatCharacter(i, style)
         end
-        setDumpRowVisible(true)
         if UP.log ~= nil then
             UP.log(string.format("debug seat preview: ON -> %s (%d seat(s), style=%s)",
                 Debug.getVehicleLabel(vehicle), #spec.passengerSeats, tostring(source)))
@@ -217,7 +207,6 @@ local function toggleInternal()
         for i = 1, #spec.passengerSeats do
             vehicle:setPassengerSeatCharacter(i, nil)
         end
-        setDumpRowVisible(false)
         if UP.log ~= nil then
             UP.log("debug seat preview: OFF -> " .. Debug.getVehicleLabel(vehicle))
         end
@@ -371,53 +360,7 @@ function Debug:consoleCommandDumpCharacter()
     return Debug.dumpCharacter()
 end
 
-local function onAction(actionName)
-    if g_dedicatedServer ~= nil then
-        return
-    end
-    local key = actionName
-    if UP.InputUtil ~= nil and UP.InputUtil.resolveActionKey ~= nil then
-        key = UP.InputUtil.resolveActionKey(actionName) or actionName
-    end
-    if key == "UP_DEBUG_DUMP_CHAR" then
-        local ok, err = pcall(Debug.dumpCharacter)
-        if not ok and UP.warn ~= nil then
-            UP.warn("debug character dump failed: " .. tostring(err))
-        end
-    else
-        Debug.toggle()
-    end
-end
-
 if g_dedicatedServer == nil then
-    if UP.InputUtil ~= nil then
-        local playerContext = PlayerInputComponent ~= nil and PlayerInputComponent.INPUT_CONTEXT_NAME or "PLAYER"
-        local vehicleContext = Vehicle ~= nil and Vehicle.INPUT_CONTEXT_NAME or "VEHICLE"
-        local toggleOptions = {
-            text = "Toggle passenger seat debug preview",
-            logLabel = "debug action registered: ",
-            priority = GS_PRIO_LOW,
-            visible = true
-        }
-        local dumpOptions = {
-            text = "Dump passenger preview character tree",
-            logLabel = "debug action registered: ",
-            priority = GS_PRIO_LOW,
-            visible = false
-        }
-
-        Debug.playerTarget = UP.InputUtil.createTarget(playerContext, onAction)
-        Debug.vehicleTarget = UP.InputUtil.createTarget(vehicleContext, onAction)
-
-        UP.InputUtil.addAction(playerContext, Debug.playerTarget, "UP_TOGGLE_DEBUG_SEATS", toggleOptions)
-        UP.InputUtil.addAction(vehicleContext, Debug.vehicleTarget, "UP_TOGGLE_DEBUG_SEATS", toggleOptions)
-        UP.InputUtil.addAction(playerContext, Debug.playerTarget, "UP_DEBUG_DUMP_CHAR", dumpOptions)
-        UP.InputUtil.addAction(vehicleContext, Debug.vehicleTarget, "UP_DEBUG_DUMP_CHAR", dumpOptions)
-        setDumpRowVisible(false)
-    elseif UP.warn ~= nil then
-        UP.warn("InputUtil unavailable; debug key disabled")
-    end
-
     if addConsoleCommand ~= nil then
         local ok, err = pcall(addConsoleCommand,
             "upDebugDumpCharacter",

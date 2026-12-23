@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.15.0</version>
+    <version>0.2.16.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,11 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.16.0
+- Interactive A/B tournament/refinement scale probe via Ctrl+F4: the probe automatically alternates A and B on the inspect camera on a timer, requires one full A/B cycle, and accepts a single response via Ctrl+F2 (Pick A), Ctrl+F3 (Pick B), or Ctrl+F5 (Same/unsure). Same/unsure keeps the incumbent winner; B promotes the candidate; the session advances automatically through the tournament and a winner-based refinement phase, then logs the winner and config-ready characterScale/characterScaleMethod parameters. The old scripted batch matrix remains available via the console-only upScaleProbeBatch command.
+- Removed live seat-tuning controls, scale-recipe cycling, and debug preview/dump hotkeys from the Help Menu and default bindings; backend Tuning/CharacterScaler functions, inspect camera, and console commands (upTune*, upScaleMethod, upScaleCombine, upDebugDumpCharacter, upScaleProbe, upScaleProbeBatch) are retained.
+- Simplified Help Menu shows only Run Scale Probe (Ctrl+F4), Probe Views (Ctrl+F1, optional override), and the live A/B/Same response rows during a trial. All probe/view state remains session-only and local, with sandbox-safe capture validation and no persistence/sync.
+
 v0.2.15.0
 - Scale probe view selection in the Help Menu: new Ctrl+F1 Probe views action cycles all -> side+front -> side -> front -> driver -> side+driver -> front+driver (session-only, defaults to all). Ctrl+F4 still runs the probe using the selected views; capture queue/logs/summary follow the enabled view count.
 
@@ -74,56 +79,28 @@ v0.1.0.0
     <multiplayer supported="true"/>
 
     <actions>
-        <action name="UP_TOGGLE_DEBUG_SEATS" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_DEBUG_DUMP_CHAR" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_SCALE_METHOD" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_COMBINE_MEMBER" category="ONFOOT VEHICLE" axisType="HALF"/>
         <action name="UP_PROBE_VIEWS" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_TUNE_TOGGLE" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_TUNE_DONE" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_TUNE_MODE" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_TUNE_AXIS" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_TUNE_STEP" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_TUNE_DOWN" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_TUNE_UP" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_PROBE_PICK_A" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_PROBE_PICK_B" category="ONFOOT VEHICLE" axisType="HALF"/>
+        <action name="UP_PROBE_PICK_SAME" category="ONFOOT VEHICLE" axisType="HALF"/>
     </actions>
 
     <inputBinding>
-        <actionBinding action="UP_TOGGLE_DEBUG_SEATS">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f7"/>
-        </actionBinding>
-        <actionBinding action="UP_DEBUG_DUMP_CHAR">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f5"/>
-        </actionBinding>
-        <actionBinding action="UP_SCALE_METHOD">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f6"/>
-        </actionBinding>
         <actionBinding action="UP_COMBINE_MEMBER">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f4"/>
         </actionBinding>
         <actionBinding action="UP_PROBE_VIEWS">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f1"/>
         </actionBinding>
-        <actionBinding action="UP_TUNE_TOGGLE">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f8"/>
+        <actionBinding action="UP_PROBE_PICK_A">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f2"/>
         </actionBinding>
-        <actionBinding action="UP_TUNE_DONE">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f9"/>
-        </actionBinding>
-        <actionBinding action="UP_TUNE_MODE">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f10"/>
-        </actionBinding>
-        <actionBinding action="UP_TUNE_AXIS">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f11"/>
-        </actionBinding>
-        <actionBinding action="UP_TUNE_STEP">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f12"/>
-        </actionBinding>
-        <actionBinding action="UP_TUNE_DOWN">
+        <actionBinding action="UP_PROBE_PICK_B">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f3"/>
         </actionBinding>
-        <actionBinding action="UP_TUNE_UP">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f2"/>
+        <actionBinding action="UP_PROBE_PICK_SAME">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f5"/>
         </actionBinding>
     </inputBinding>
 

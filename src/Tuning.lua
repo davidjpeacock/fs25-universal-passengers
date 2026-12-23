@@ -92,16 +92,11 @@ Tuning.INSPECT_VIEW_ORDER = {"side", "front", "driver"}
 Tuning.DRIVER_HEAD_OFFSET = {0, 1.2, 0}
 
 local ACTIONS = {
-    TOGGLE = "UP_TUNE_TOGGLE",
-    DONE = "UP_TUNE_DONE",
-    MODE = "UP_TUNE_MODE",
-    AXIS = "UP_TUNE_AXIS",
-    STEP = "UP_TUNE_STEP",
-    DOWN = "UP_TUNE_DOWN",
-    UP = "UP_TUNE_UP",
-    SCALE_METHOD = "UP_SCALE_METHOD",
     COMBINE_MEMBER = "UP_COMBINE_MEMBER",
-    PROBE_VIEWS = "UP_PROBE_VIEWS"
+    PROBE_VIEWS = "UP_PROBE_VIEWS",
+    PROBE_PICK_A = "UP_PROBE_PICK_A",
+    PROBE_PICK_B = "UP_PROBE_PICK_B",
+    PROBE_PICK_SAME = "UP_PROBE_PICK_SAME"
 }
 Tuning.ACTIONS = ACTIONS
 
@@ -608,7 +603,16 @@ local function updateHelpInternal()
     end
 
     local session = Tuning.session
-    local active = session ~= nil
+    local interactiveHelp = nil
+    local scalerMod = UP.ScaleProbe
+    if scalerMod ~= nil and type(scalerMod.getInteractiveHelp) == "function" then
+        local ok, help = pcall(scalerMod.getInteractiveHelp)
+        if ok and help ~= nil then
+            interactiveHelp = help
+        end
+    end
+
+    local active = session ~= nil or interactiveHelp ~= nil
     if active then
         pushHelpLimit()
     else
@@ -621,44 +625,7 @@ local function updateHelpInternal()
         refreshHelpDimensions()
     end
 
-    local def = nil
-    local entry = nil
-    if active then
-        def = Tuning.TARGETS[session.targetIndex]
-        local state = getSessionState(session)
-        entry = state ~= nil and def ~= nil and state.targets[def.name] or nil
-    end
-    local isScaleMode = active and def ~= nil and def.kind == "scale"
-    local isVectorMode = active and def ~= nil and def.kind ~= "scale"
-
-    local detailKeys = {
-        ACTIONS.DONE, ACTIONS.MODE, ACTIONS.AXIS,
-        ACTIONS.STEP, ACTIONS.UP, ACTIONS.DOWN,
-        ACTIONS.SCALE_METHOD, ACTIONS.COMBINE_MEMBER
-    }
-    for _, key in ipairs(detailKeys) do
-        local visible = active
-        if key == ACTIONS.AXIS then
-            visible = visible and isVectorMode
-        elseif key == ACTIONS.SCALE_METHOD then
-            visible = visible and isScaleMode
-        end
-        UP.InputUtil.setActionVisible(key, visible)
-    end
-    UP.InputUtil.setActionVisible(ACTIONS.TOGGLE, true)
-    UP.InputUtil.setActionText(ACTIONS.TOGGLE, active and "Tuning: ON" or "Tuning: OFF")
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_VIEWS, true)
-
-    local doneText = "Done: dump TUNE values"
-    local modeText = "Mode: -"
-    local axisText = "Axis: X"
-    local stepText = Tuning.stepIndex == 2 and "Step: coarse (0.05 / 5°)" or "Step: fine (0.01 / 1°)"
-    local downText = "−"
-    local upText = "+"
-    local recipeText = "Recipe 2/4 GEO+ROOT"
-    local probeText = "Run Scale Probe"
     local probeViewsText = "Probe views: all"
-    local scalerMod = UP.ScaleProbe
     if scalerMod ~= nil and type(scalerMod.getSelectedViewsLabel) == "function" then
         local labelOk, label = pcall(scalerMod.getSelectedViewsLabel)
         if labelOk and label ~= nil then
@@ -666,50 +633,34 @@ local function updateHelpInternal()
         end
     end
 
-    if active and def ~= nil and entry ~= nil then
-        if def.kind == "scale" then
-            modeText = string.format("Mode: %s = %s", def.name, formatNumber(getEntryScalar(entry)))
-            upText = "+ bigger"
-            downText = "− smaller"
-            local scaler = UP.CharacterScaler
-            if scaler ~= nil then
-                local recipes = scaler.RECIPES or {}
-                local count = #recipes
-                local index = scaler.recipeIndex or 1
-                if count > 0 then
-                    if index < 1 or index > count then
-                        index = 1
-                    end
-                    local recipe = recipes[index]
-                    local name = recipe ~= nil and recipe.name or "?"
-                    local base = string.format("%d/%d %s", index, count, name)
-                    local suffix = ""
-                    if scaler.lastResolveOk == false then
-                        suffix = " (no live target!)"
-                    end
-                    recipeText = "Recipe " .. base .. suffix
-                end
-            end
-        else
-            local axis = session.axisIndex or 1
-            local value = getEntryValue(entry)
-            local axisName = AXIS_NAMES[axis] or "X"
-            modeText = string.format("Mode: %s.%s = %s", def.name, axisName, formatNumber(value[axis]))
-            axisText = "Axis: " .. axisName
-            upText = "+ " .. axisName
-            downText = "− " .. axisName
-        end
+    local pickAText = "Pick A"
+    local pickBText = "Pick B"
+    local pickSameText = "Same / unsure"
+    local responseVisible = false
+    if interactiveHelp ~= nil and interactiveHelp.trial ~= nil
+        and (interactiveHelp.total or 0) > 0 then
+        responseVisible = true
+        local trialText = string.format("Trial %d/%d ", interactiveHelp.trial or 0,
+            interactiveHelp.total or 0)
+        local labelA = tostring(interactiveHelp.labelA or "-")
+        local labelB = tostring(interactiveHelp.labelB or "-")
+        local arrowA = interactiveHelp.showing == "A" and "▶ " or ""
+        local arrowB = interactiveHelp.showing == "B" and "▶ " or ""
+        pickAText = string.format("%s%sShowing A: %s / Pick A: %s", trialText, arrowA, labelA, labelA)
+        pickBText = string.format("%s%sShowing B: %s / Pick B: %s", trialText, arrowB, labelB, labelB)
+        pickSameText = string.format("%sSame / unsure", trialText)
     end
 
-    UP.InputUtil.setActionText(ACTIONS.DONE, doneText)
-    UP.InputUtil.setActionText(ACTIONS.MODE, modeText)
-    UP.InputUtil.setActionText(ACTIONS.AXIS, axisText)
-    UP.InputUtil.setActionText(ACTIONS.STEP, stepText)
-    UP.InputUtil.setActionText(ACTIONS.UP, upText)
-    UP.InputUtil.setActionText(ACTIONS.DOWN, downText)
-    UP.InputUtil.setActionText(ACTIONS.SCALE_METHOD, recipeText)
-    UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, probeText)
+    UP.InputUtil.setActionVisible(ACTIONS.COMBINE_MEMBER, true)
+    UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, "Run Scale Probe")
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_VIEWS, true)
     UP.InputUtil.setActionText(ACTIONS.PROBE_VIEWS, probeViewsText)
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_A, responseVisible)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_A, pickAText)
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_B, responseVisible)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_B, pickBText)
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_SAME, responseVisible)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_SAME, pickSameText)
 end
 
 ---Refresh the live Help Menu labels/visibility for the current tuning state.
@@ -1796,23 +1747,7 @@ function Tuning.onAction(actionName)
         key = UP.InputUtil.resolveActionKey(actionName) or actionName
     end
 
-    if key == ACTIONS.TOGGLE then
-        Tuning.toggle()
-    elseif key == ACTIONS.DONE then
-        Tuning.printDump()
-    elseif key == ACTIONS.MODE then
-        Tuning.cycleMode()
-    elseif key == ACTIONS.AXIS then
-        Tuning.cycleAxis()
-    elseif key == ACTIONS.STEP then
-        Tuning.toggleStep()
-    elseif key == ACTIONS.DOWN then
-        Tuning.nudgeSelected(-1, ACTIONS.DOWN)
-    elseif key == ACTIONS.UP then
-        Tuning.nudgeSelected(1, ACTIONS.UP)
-    elseif key == ACTIONS.SCALE_METHOD then
-        Tuning.cycleRecipe(1)
-    elseif key == ACTIONS.COMBINE_MEMBER then
+    if key == ACTIONS.COMBINE_MEMBER then
         if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.run) == "function" then
             local ok, result = pcall(UP.ScaleProbe.run)
             if not ok and UP.warn ~= nil then
@@ -1823,6 +1758,18 @@ function Tuning.onAction(actionName)
         end
     elseif key == ACTIONS.PROBE_VIEWS then
         Tuning.cycleProbeViews(1)
+    elseif key == ACTIONS.PROBE_PICK_A then
+        if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.submitResponse) == "function" then
+            pcall(UP.ScaleProbe.submitResponse, "A")
+        end
+    elseif key == ACTIONS.PROBE_PICK_B then
+        if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.submitResponse) == "function" then
+            pcall(UP.ScaleProbe.submitResponse, "B")
+        end
+    elseif key == ACTIONS.PROBE_PICK_SAME then
+        if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.submitResponse) == "function" then
+            pcall(UP.ScaleProbe.submitResponse, "same")
+        end
     end
 end
 
@@ -2226,30 +2173,22 @@ if g_dedicatedServer == nil then
         Tuning.playerTarget = UP.InputUtil.createTarget(playerContext, Tuning.onAction)
         Tuning.vehicleTarget = UP.InputUtil.createTarget(vehicleContext, Tuning.onAction)
 
-        local downPriority = GS_PRIO_LOW or 0
-        local upPriority = GS_PRIO_NORMAL or (downPriority + 1)
-
-        local function addAction(actionKey, text, visible, priority)
+        local function addAction(actionKey, text, visible)
             local options = {
                 text = text,
                 logLabel = "tuning action registered: ",
-                priority = priority or GS_PRIO_LOW,
+                priority = GS_PRIO_LOW,
                 visible = visible == true
             }
             UP.InputUtil.addAction(playerContext, Tuning.playerTarget, actionKey, options)
             UP.InputUtil.addAction(vehicleContext, Tuning.vehicleTarget, actionKey, options)
         end
 
-        addAction(ACTIONS.TOGGLE, "Tuning: OFF", true)
+        addAction(ACTIONS.COMBINE_MEMBER, "Run Scale Probe", true)
         addAction(ACTIONS.PROBE_VIEWS, "Probe views: all", true)
-        addAction(ACTIONS.DONE, "Done: dump TUNE values", false)
-        addAction(ACTIONS.MODE, "Mode: -", false)
-        addAction(ACTIONS.AXIS, "Axis: X", false)
-        addAction(ACTIONS.STEP, "Step: fine (0.01 / 1°)", false)
-        addAction(ACTIONS.UP, "+ bigger", false, upPriority)
-        addAction(ACTIONS.DOWN, "− smaller", false, downPriority)
-        addAction(ACTIONS.SCALE_METHOD, "Recipe 2/4 GEO+ROOT", false)
-        addAction(ACTIONS.COMBINE_MEMBER, "Run Scale Probe", false)
+        addAction(ACTIONS.PROBE_PICK_A, "Pick A", false)
+        addAction(ACTIONS.PROBE_PICK_B, "Pick B", false)
+        addAction(ACTIONS.PROBE_PICK_SAME, "Same / unsure", false)
 
         Tuning.updateHelp()
     elseif UP.warn ~= nil then

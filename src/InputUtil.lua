@@ -61,7 +61,7 @@ end
 ---Declare an action to be registered in a given input context.
 -- @param string contextName "PLAYER" / "VEHICLE" / PlayerInputComponent.INPUT_CONTEXT_NAME etc.
 -- @param table target Target created by createTarget
--- @param string actionKey Name from modDesc <actions>, e.g. "UP_TOGGLE_DEBUG_SEATS"
+-- @param string actionKey Name from modDesc <actions>, e.g. "UP_COMBINE_MEMBER"
 -- @param table|nil options {text, logLabel, priority, visible}
 function InputUtil.addAction(contextName, target, actionKey, options)
     options = options or {}
