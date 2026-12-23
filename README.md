@@ -9,7 +9,7 @@ singleplayer.
 Phase 1: Valtra T-Series and S-Series runtime seat injection (rig, IK targets,
 indoor camera, exit point) plus singleplayer unlock. Development tooling now
 centers on the interactive A/B `characterScale` tournament probe (Ctrl+F4) with
-a simplified Help Menu. Backend seat-tuning functions, the inspect camera,
+a mouse-clickable probe HUD. Backend seat-tuning functions, the inspect camera,
 `CharacterScaler`, the offline config validator, the self-test sweep, and
 console-only diagnostics remain available to developers.
 
@@ -28,27 +28,37 @@ zip -r "/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steam
 
 ## Interactive A/B probe (Ctrl+F4)
 
-The user-facing workflow requires only one start key and response keys. No
-navigation, value editing, parameter selection, or camera manipulation is
-needed. All probe state is local scene-graph/session state, pcall-guarded, never
-persisted or synced, and a no-op on dedicated servers.
+The user-facing workflow requires only one start key and then clicking a button
+in the on-screen probe HUD. No navigation, value editing, parameter selection,
+or camera manipulation is needed. All probe/HUD/view state is local
+scene-graph/session state, pcall-guarded, never persisted or synced, and a
+no-op on dedicated servers.
 
-1. Enable **Show Help Menu** in game settings, load a save, and walk within
-   ~5 m of the configured vehicle (e.g. the Valtra test tractor).
+1. Load a save and walk within ~5 m of the configured vehicle (e.g. the Valtra
+   test tractor). The Help Menu is optional for the probe; the HUD appears
+   automatically.
 2. Press **Ctrl+F4** once (or run console `upScaleProbe`). The probe forces the
-   preview character on, creates one verified inspect camera, and starts trial 1
-   on the inspect camera's `side` view.
-3. Watch **A** and **B** auto-alternate every `AB_SWITCH_MS` (1500 ms). The Help
-   Menu shows the current trial, which side is showing (`▶`), the candidate
-   labels, and the three response keys:
-   - **Ctrl+F2** — Pick A (incumbent stays)
-   - **Ctrl+F3** — Pick B (candidate B becomes the new incumbent)
-   - **Ctrl+F5** — Same / unsure (incumbent stays, logged distinctly)
-4. Responses are accepted only after one full A→B cycle has been shown. Before
-   that, key presses are ignored and logged (`response ignored ... reason=not-ready`).
+   preview character on, creates one verified inspect camera, starts trial 1 on
+   the inspect camera's `side` view, opens the bottom-center probe HUD, and
+   shows the mouse cursor automatically (restored on cleanup).
+3. Watch **A** and **B** auto-alternate every `AB_SWITCH_MS` (1500 ms). The HUD
+   shows the trial, a large `NOW SHOWING: A` or `B`, both candidate labels, and
+   three large mouse-clickable buttons: **Pick A**, **Pick B**, and
+   **Same / unsure**. The button matching the image currently on screen is
+   highlighted green and labeled `>> PICK THIS IMAGE - A` / `- B`; the other
+   candidate button says `Pick A/B instead`.
+4. Responses unlock only after one full A→B cycle has been shown. Before that
+   the HUD shows `WAIT: showing A -> B...` and the buttons are greyed out;
+   clicks/keys are ignored and logged (`response ignored ... reason=not-ready`).
+   Once ready the HUD shows `READY - click the green button to pick the image on
+   screen` and the highlighted button becomes active. Click one of:
+   - **Pick A** — keep the incumbent (keyboard fallback **Ctrl+F2**);
+   - **Pick B** — candidate B becomes the new incumbent (fallback **Ctrl+F3**);
+   - **Same / unsure** — keep the incumbent and log `choice=same` (fallback
+     **Ctrl+F5**).
    After ready, the first response is accepted, switching stops, the choice is
    logged, and the probe advances automatically. There is no timeout; the probe
-   keeps alternating until a response is pressed.
+   keeps alternating until a response is given.
 5. The tournament starts with incumbent `V0 baseline` and compares it against
    the agent-defined candidate list (`V1`..`V22` plus the `V99` old nested
    control, 23 trials). After the tournament, a refinement phase around the
@@ -59,8 +69,8 @@ persisted or synced, and a no-op on dedicated servers.
    `REFINEMENT_VERTICAL_OFFSETS`) for the next experiment.
 6. After the last refinement trial, the probe logs the winner and config-ready
    parameters, resets the probe scale, stops the inspect camera/session, restores
-   the previous preview state, and logs `done`. Grep `log.txt` for `[UPPROBE]`
-   lines such as:
+   the previous preview state, closes the HUD and restores the previous mouse
+   cursor state, and logs `done`. Grep `log.txt` for `[UPPROBE]` lines such as:
 
 ```text
 [UPPROBE] interactive start candidates=24 refinement=4 views=side trials=23
@@ -102,34 +112,48 @@ PNGs; a capture-enabled run that produces zero valid captures is marked
 
 ### Probe and response keys
 
-| Keys | Action |
+| Input | Action |
 |---|---|
 | **Ctrl+F4** | Run Scale Probe — start the interactive A/B tournament/refinement session (`upScaleProbe`) |
 | **Ctrl+F1** | Probe Views — optional view-preset cycle (`all`, `side+front`, `side`, `front`, `driver`, `side+driver`, `front+driver`; session-only) |
-| **Ctrl+F2** | Pick A — keep the incumbent (visible during a trial) |
-| **Ctrl+F3** | Pick B — promote candidate B (visible during a trial) |
-| **Ctrl+F5** | Same / unsure — keep the incumbent and log `choice=same` (visible during a trial) |
+| **HUD button / Ctrl+F2** | Pick A — keep the incumbent (keyboard is a hidden fallback) |
+| **HUD button / Ctrl+F3** | Pick B — promote candidate B (keyboard is a hidden fallback) |
+| **HUD button / Ctrl+F5** | Same / unsure — keep the incumbent and log `choice=same` (keyboard is a hidden fallback) |
 
 The old live-tuning controls, scale-recipe cycling, and debug preview/dump
-hotkeys are no longer registered in the Help Menu or default bindings. Backend
-`Tuning`/`CharacterScaler` functions, the inspect camera, and developer console
-commands remain available for diagnostics (console is optional; see
+hotkeys are no longer registered in the Help Menu or default bindings. Response
+rows are no longer shown in the Help Menu (only `Run Scale Probe` and
+`Probe Views` remain visible there); the HUD is the primary response UI, with
+the Ctrl+F2/F3/F5 bindings kept as fallbacks. Backend `Tuning`/`CharacterScaler`
+functions, the inspect camera, and developer console commands remain available
+for diagnostics (console is optional; see
 [test/TESTING.md](test/TESTING.md) for enabling it).
 
-### Help Menu
+### Probe HUD
 
-While a trial is active the Help Menu is widened/enlarged and shows only:
+While the interactive probe runs, a bottom-center HUD panel is drawn over the
+game view. The mouse cursor is shown automatically while it is active and
+restored to its previous state when the probe finishes or aborts. Clicks inside
+the HUD panel are consumed so they do not trigger world interactions.
 
 ```text
-Run Scale Probe              (Ctrl+F4)
-Probe views: all             (Ctrl+F1, optional override)
-Trial 1/23 ▶ Showing A: V0 baseline / Pick A: V0 baseline    (Ctrl+F2)
-Trial 1/23 Showing B: V1 geo / Pick B: V1 geo                (Ctrl+F3)
-Trial 1/23 Same / unsure                                     (Ctrl+F5)
+Trial 1/23                     NOW SHOWING: B
+A: V0 baseline                                  B: V1 geo
+
+[ Pick A instead - A ]  [ >> PICK THIS IMAGE - B ]  [ SAME / UNSURE ]
+  V0 baseline             V1 geo                       keep current winner
+
+WAIT: showing A -> B... buttons unlock after one full A/B cycle
 ```
 
-The `▶` marker and `Showing A/B` labels move automatically on each A/B switch
-and trial advance. Response rows are hidden when no interactive trial is active.
+When ready, the status changes to
+`READY - click the green button to pick the image on screen (A|B), or choose the
+other / Same`, the current side's button turns green and reads
+`>> PICK THIS IMAGE - A/B`, and the other candidate button reads
+`Pick A/B instead`. Hovered buttons brighten, pressed buttons darken, and the
+HUD updates on every A/B switch and trial advance. The panel uses reference
+pixel sizing so it stays readable across resolutions/UI scales. All HUD state is
+session-only and deleted/cleared on cleanup; dedicated servers are a no-op.
 
 ## Debug seat preview (internal / console)
 

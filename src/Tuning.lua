@@ -633,34 +633,18 @@ local function updateHelpInternal()
         end
     end
 
-    local pickAText = "Pick A"
-    local pickBText = "Pick B"
-    local pickSameText = "Same / unsure"
-    local responseVisible = false
-    if interactiveHelp ~= nil and interactiveHelp.trial ~= nil
-        and (interactiveHelp.total or 0) > 0 then
-        responseVisible = true
-        local trialText = string.format("Trial %d/%d ", interactiveHelp.trial or 0,
-            interactiveHelp.total or 0)
-        local labelA = tostring(interactiveHelp.labelA or "-")
-        local labelB = tostring(interactiveHelp.labelB or "-")
-        local arrowA = interactiveHelp.showing == "A" and "▶ " or ""
-        local arrowB = interactiveHelp.showing == "B" and "▶ " or ""
-        pickAText = string.format("%s%sShowing A: %s / Pick A: %s", trialText, arrowA, labelA, labelA)
-        pickBText = string.format("%s%sShowing B: %s / Pick B: %s", trialText, arrowB, labelB, labelB)
-        pickSameText = string.format("%sSame / unsure", trialText)
-    end
-
+    -- Response keys remain registered as keyboard fallbacks, but the Help Menu
+    -- rows stay hidden: the interactive ProbeHud is the primary response UI.
     UP.InputUtil.setActionVisible(ACTIONS.COMBINE_MEMBER, true)
     UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, "Run Scale Probe")
     UP.InputUtil.setActionVisible(ACTIONS.PROBE_VIEWS, true)
     UP.InputUtil.setActionText(ACTIONS.PROBE_VIEWS, probeViewsText)
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_A, responseVisible)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_A, pickAText)
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_B, responseVisible)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_B, pickBText)
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_SAME, responseVisible)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_SAME, pickSameText)
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_A, false)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_A, "Pick A")
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_B, false)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_B, "Pick B")
+    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_SAME, false)
+    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_SAME, "Same / unsure")
 end
 
 ---Refresh the live Help Menu labels/visibility for the current tuning state.

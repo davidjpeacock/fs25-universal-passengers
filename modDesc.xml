@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.16.0</version>
+    <version>0.2.17.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,10 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.17.0
+- Interactive probe HUD: the probe now draws a bottom-center HUD panel with three large mouse-clickable buttons (Pick A, Pick B, Same / unsure) and automatically shows the mouse cursor while active (restoring it on cleanup). The button for the currently displayed image is highlighted green and labeled "PICK THIS IMAGE - A/B"; the other side says "Pick A/B instead"; buttons stay disabled with a WAIT prompt until one full A/B cycle completes, then switch to a READY prompt. HUD clicks route through the same ScaleProbe.submitResponse path (keyboard Ctrl+F2/F3/F5 remain as hidden fallbacks), consume clicks inside the panel, and are session-only/local/no-op on dedicated servers.
+- Help Menu response rows are removed (only Run Scale Probe and Probe Views remain visible); old tuning/preview controls stay removed.
+
 v0.2.16.0
 - Interactive A/B tournament/refinement scale probe via Ctrl+F4: the probe automatically alternates A and B on the inspect camera on a timer, requires one full A/B cycle, and accepts a single response via Ctrl+F2 (Pick A), Ctrl+F3 (Pick B), or Ctrl+F5 (Same/unsure). Same/unsure keeps the incumbent winner; B promotes the candidate; the session advances automatically through the tournament and a winner-based refinement phase, then logs the winner and config-ready characterScale/characterScaleMethod parameters. The old scripted batch matrix remains available via the console-only upScaleProbeBatch command.
 - Removed live seat-tuning controls, scale-recipe cycling, and debug preview/dump hotkeys from the Help Menu and default bindings; backend Tuning/CharacterScaler functions, inspect camera, and console commands (upTune*, upScaleMethod, upScaleCombine, upDebugDumpCharacter, upScaleProbe, upScaleProbeBatch) are retained.
@@ -113,6 +117,7 @@ v0.1.0.0
         <sourceFile filename="src/SeatInjector.lua"/>
         <sourceFile filename="src/InputUtil.lua"/>
         <sourceFile filename="src/CharacterScaler.lua"/>
+        <sourceFile filename="src/ProbeHud.lua"/>
         <sourceFile filename="src/ScaleProbe.lua"/>
         <sourceFile filename="src/Tuning.lua"/>
         <sourceFile filename="src/Debug.lua"/>
