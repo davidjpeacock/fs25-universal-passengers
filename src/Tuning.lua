@@ -637,8 +637,7 @@ local function updateHelpInternal()
     local pickSameText = "Same"
     local pickNeitherText = "Neither"
     local responseVisible = false
-    if interactiveHelp ~= nil and (interactiveHelp.trial or 0) > 0
-        and (interactiveHelp.total or 0) > 0 then
+    if interactiveHelp ~= nil and (interactiveHelp.trial or 0) > 0 then
         responseVisible = true
         if interactiveHelp.showing == "B" then
             pickThisText = "THIS: B"

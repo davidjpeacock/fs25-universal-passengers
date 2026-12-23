@@ -8,8 +8,9 @@ singleplayer.
 
 Phase 1: Valtra T-Series and S-Series runtime seat injection (rig, IK targets,
 indoor camera, exit point) plus singleplayer unlock. Development tooling now
-centers on the interactive A/B `characterScale` tournament probe (Ctrl+F5) with
-a simplified Help Menu using grouped function-key response rows. Backend
+centers on the interactive A/B `characterScale` screening and adaptive local
+refinement probe (Ctrl+F5) with a simplified Help Menu using grouped
+function-key response rows. Backend
 seat-tuning functions, the inspect camera, `CharacterScaler`, the offline config
 validator, the self-test sweep, and console-only diagnostics remain available to
 developers.
@@ -53,33 +54,52 @@ pcall-guarded, never persisted or synced, and a no-op on dedicated servers.
    logged, and the probe advances automatically. Pressing `THIS` resolves to A
    when A is showing and B when B is showing. There is no timeout; the probe
    keeps alternating until a response is pressed.
-5. The tournament starts with incumbent `V0 baseline` and compares it against
-   the agent-defined candidate list (`V1`..`V22` plus the `V99` old nested
-   control, 23 trials). After the tournament, a refinement phase around the
-   winner runs the same A/B/Same flow (default: four scale deltas ±0.05 / ±0.10
-   using the winner's method/spec). The plan and refinement builders live in
-   `src/ScaleProbe.lua` (`buildInteractivePlan`, `buildRefinementPlan`,
-   `REFINEMENT_ENABLED`, `REFINEMENT_SCALE_STEPS`,
-   `REFINEMENT_VERTICAL_OFFSETS`) for the next experiment.
-6. After the last refinement trial, the probe logs the winner and config-ready
-   parameters, resets the probe scale, stops the inspect camera/session, restores
-   the previous preview state, and logs `done`. Grep `log.txt` for `[UPPROBE]`
-   lines such as:
+5. Screening starts with incumbent `V0 baseline` and compares it against the
+   agent-defined screening list (`ScaleProbe.buildScreeningPlan()`, default
+   reusing `buildInteractivePlan()` / `buildInitialSteps()`: `V1`..`V22` plus
+   the `V99` old nested control). The first accepted candidate B immediately
+   locks that method/pose and switches to **adaptive local refinement**; the
+   remaining unrelated screening candidates are skipped. If every screening
+   candidate is rejected, local refinement runs around the surviving incumbent
+   (baseline uses `REFINEMENT_BASE_SPEC = "geoRoot"`).
+6. Local refinement changes exactly one parameter of the incumbent at a time,
+   keeping the same `spec`, `view`, and `verticalOffset` during scale trials.
+   Default progression: preferred direction `+1` by
+   `REFINEMENT_SCALE_STEP = 0.05` (`1.15 -> 1.20 -> 1.25` when B keeps
+   winning). Rejecting with `A`, `Same`, or `Neither` keeps the incumbent and
+   tries the next untested neighbor: opposite direction first (`-0.05`), then
+   the larger ordered deltas in `REFINEMENT_SCALE_STEPS = {0.05, -0.05, 0.10,
+   -0.10}`. Once scale neighbors are exhausted, configured
+   `REFINEMENT_VERTICAL_OFFSETS` deltas (default empty) are tried one offset at
+   a time at the same scale/spec. Evaluated candidate signatures
+   (`spec`/scale/verticalOffset/view) are recorded in `interactive.evaluated`
+   and skipped, so previous pairs never repeat; `INTERACTIVE_MAX_TRIALS = 200`
+   guarantees finite termination. `REFINEMENT_ENABLED = false` disables local
+   refinement and finishes with the incumbent. Builders/constants live in
+   `src/ScaleProbe.lua` (`buildScreeningPlan`, `buildNextRefinementCandidate`,
+   `buildRefinementPlan`, `REFINEMENT_*`, `INTERACTIVE_MAX_TRIALS`).
+7. When no untested local neighbor remains, the probe logs the winner and
+   config-ready parameters, resets the probe scale, stops the inspect
+   camera/session, restores the previous preview state, and logs `done`. Grep
+   `log.txt` for `[UPPROBE]` lines such as:
 
 ```text
-[UPPROBE] interactive start candidates=24 refinement=4 views=side trials=23
-[UPPROBE] trial=1/23 view=side A="V0 baseline s=1" B="V1 geo s=1.15" pair=V0,V1
+[UPPROBE] interactive start screening=24 refinement=local views=side trials=23
+[UPPROBE] trial=1 phase=screening view=side change=method:geo A="V0 baseline s=1" B="V1 geo s=1.15" pair=V0,V1
 [UPPROBE] show=side trial=1 side=A
 [UPPROBE] show=side trial=1 side=B
-[UPPROBE] trial=1 view=side A=V0 B=V1 choice=B winner=V1
-[UPPROBE] trial=2 view=side A=V1 B=V2 choice=same winner=V1
-[UPPROBE] interactive refinement start candidates=4 base=V7 scale=1.15 method=composite:geo+styleRoots+perBone
-[UPPROBE] interactive winner: V7 geo+styleRoots+perBone s=1.15 scale=1.15 method=composite:geo+styleRoots+perBone view=side
-[UPPROBE] final: characterScale="1.15" characterScaleMethod="composite:geo+styleRoots+perBone" candidate=V7 label="geo+styleRoots+perBone s=1.15" view=side
+[UPPROBE] trial=1 phase=screening view=side A=V0 B=V1 choice=B winner=V1
+[UPPROBE] interactive refinement start base=V1 scale=1.15 method=geo view=side
+[UPPROBE] trial=2 phase=refinement view=side change=scale+0.05 from=1.15 to=1.2 A="V1 geo s=1.15" B="R1 geo s=1.2" pair=V1,R1
+[UPPROBE] trial=2 phase=refinement view=side A=V1 B=R1 choice=B winner=R1
+[UPPROBE] trial=3 phase=refinement view=side change=scale+0.05 from=1.2 to=1.25 A="R1 geo s=1.2" B="R2 geo s=1.25" pair=R1,R2
+[UPPROBE] trial=3 phase=refinement view=side A=R1 B=R2 choice=A winner=R1
+[UPPROBE] interactive winner: R1 geo s=1.2 scale=1.2 method=geo view=side
+[UPPROBE] final: characterScale="1.2" characterScaleMethod="geo" candidate=R1 label="geo s=1.2" view=side
 [UPPROBE] done screenshots=off (ok=0, failed=0)
 ```
 
-7. Transcribe `characterScale` and `characterScaleMethod` from the `final:` line
+8. Transcribe `characterScale` and `characterScaleMethod` from the `final:` line
    into `config/vehicles.xml` and validate offline:
 
    ```sh
@@ -108,7 +128,7 @@ PNGs; a capture-enabled run that produces zero valid captures is marked
 
 | Keys | Action |
 |---|---|
-| **Ctrl+F5** | Run Scale Probe — start the interactive A/B tournament/refinement session (`upScaleProbe`) |
+| **Ctrl+F5** | Run Scale Probe — start the interactive A/B screening + adaptive local refinement session (`upScaleProbe`) |
 | **Ctrl+F1** | Probe Views — optional view-preset cycle (`all`, `side+front`, `side`, `front`, `driver`, `side+driver`, `front+driver`; session-only) |
 | **Ctrl+F2** | `THIS: A` / `THIS: B` — pick the image currently on screen (only the letter changes) |
 | **Ctrl+F3** | `Same` — keep the incumbent, logged as `choice=same` |

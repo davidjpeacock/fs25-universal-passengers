@@ -1,7 +1,7 @@
 # Testing & interactive probe workflow
 
 This is the low-cost verification workflow for Phase 2+ seat fitting. The goal is
-one user-driven interactive A/B tournament session per vehicle (or batch),
+one user-driven interactive A/B screening/refinement session per vehicle (or batch),
 followed by one cold-load verification launch. Config authoring errors are caught
 offline with zero game launches.
 
@@ -37,7 +37,7 @@ save loads; the game window may appear on a different i3 window/workspace.
    (`Show Help Menu` must be enabled in `gameSettings.xml` to see the Help Menu
    and the vanilla passenger prompt.)
 
-## Primary Phase 2 probe loop (interactive A/B tournament, Help Menu keys)
+## Primary Phase 2 probe loop (interactive A/B screening + adaptive local refinement, Help Menu keys)
 
 The user only starts the probe once and presses the grouped function keys; the
 harness/agent handles candidate setup, inspect camera views, application,
@@ -49,7 +49,7 @@ dedicated servers.
 2. Enable **Show Help Menu** in game settings, walk within ~5 m of the
    configured vehicle, and press **Ctrl+F5** once (or run console
    `upScaleProbe`). No other setup is required. Probe start logs
-   `[UPPROBE] interactive start candidates=<n> refinement=<n> views=<...>`
+   `[UPPROBE] interactive start screening=<n> refinement=local views=<...> trials=<n>`
    and `[UPPROBE] config views=<selected capture subset>`.
 3. Watch A and B automatically alternate on the inspect camera (`side` view by
    default) every `AB_SWITCH_MS=1500` ms. The widened Help Menu shows the trial
@@ -65,26 +65,51 @@ dedicated servers.
    Only the first response after ready is accepted. The probe stops switching,
    logs the trial result, resets/applies the winner as the next A, and advances
    automatically. There is no timeout; it keeps alternating until you respond.
-5. Tournament: incumbent starts at `V0 baseline` and is compared against the
-   agent-defined candidate list in `ScaleProbe.buildInteractivePlan()` (default
-   V1..V22 plus V99 old nested control = 23 trials). Each trial logs
-   `trial=<n>/23 view=<view> A="..." B="..." pair=A,B`, per-show lines
-   `show=<view> trial=<n> side=A|B`, and completion
-   `trial=<n> view=<view> A=V0 B=V1 choice=B winner=V1`.
-6. Refinement: after the tournament, `ScaleProbe.buildRefinementPlan(winner)`
-   builds agent-defined trials around the winner (default four scale deltas
-   ±0.05 / ±0.10 using the winner's method/spec; easy to edit/disable via
-   `REFINEMENT_ENABLED`, `REFINEMENT_SCALE_STEPS`,
-   `REFINEMENT_VERTICAL_OFFSETS`, `REFINEMENT_BASE_SPEC`). The same A/B/Same
-   response flow runs them; logs include `phase=refinement`.
-7. After the last trial the probe logs the winner with full parameters and a
-   config-ready line, resets scale, stops the inspect camera/session, restores
-   the previous preview state, removes its updateable, hides the response rows,
-   and logs `done`:
+5. Screening: incumbent starts at `V0 baseline` and is compared against the
+   agent-defined screening list in `ScaleProbe.buildScreeningPlan()` (default
+   reuses `buildInteractivePlan()`: V1..V22 plus V99 old nested control = 23
+   opponents). Each trial logs
+   `trial=<n> phase=screening view=<view> change=method:<spec> A="..." B="..." pair=A,B`,
+   per-show lines `show=<view> trial=<n> side=A|B`, and completion
+   `trial=<n> phase=screening view=<view> A=V0 B=V1 choice=B winner=V1`.
+   The first accepted B immediately locks that method/pose and switches to
+   local refinement; remaining unrelated screening candidates are not walked.
+   If every screening candidate is rejected, local refinement runs around the
+   surviving incumbent (baseline uses `REFINEMENT_BASE_SPEC = "geoRoot"`).
+6. Adaptive local refinement: each trial changes exactly one local parameter of
+   the incumbent while keeping the same `spec`, `view`, and (when present)
+   `verticalOffset`. Default preferred direction is `+1` with
+   `REFINEMENT_SCALE_STEP = 0.05`, so repeated B wins progress
+   `1.15 -> 1.20 -> 1.25` with only scale changing. Rejecting with `A`, `Same`,
+   or `Neither` keeps the incumbent and tries the next untested neighbor:
+   opposite direction first (`-0.05`), then larger ordered deltas from
+   `REFINEMENT_SCALE_STEPS = {0.05, -0.05, 0.10, -0.10}`; after scale neighbors
+   are exhausted, configured `REFINEMENT_VERTICAL_OFFSETS` deltas (default
+   empty; one offset change at the same scale/spec) are tried. Evaluated
+   candidate signatures (`spec`/scale/verticalOffset/view) are recorded in
+   `interactive.evaluated` and skipped, so the same pair is never repeated;
+   `INTERACTIVE_MAX_TRIALS = 200` guarantees finite termination. Logs include
+   `phase=refinement`, `change=scale+0.05 from=1.15 to=1.2` (or
+   `change=verticalOffset+0.05 from=0 to=0.05`), and `choice=neither` stays
+   distinct while keeping the incumbent. `REFINEMENT_ENABLED = false` disables
+   local refinement and finishes with the incumbent.
+7. When no untested local neighbor remains, the probe logs the winner with full
+   parameters (including `verticalOffset` when present) and a config-ready line,
+   resets scale, stops the inspect camera/session, restores the previous
+   preview state, removes its updateable, hides the response rows, and logs
+   `done`:
 
    ```text
-   [UPPROBE] interactive winner: R2 geo+styleRoots+perBone s=1.2 scale=1.2 method=composite:geo+styleRoots+perBone view=side
-   [UPPROBE] final: characterScale="1.2" characterScaleMethod="composite:geo+styleRoots+perBone" candidate=R2 label="geo+styleRoots+perBone s=1.2" view=side
+   [UPPROBE] interactive start screening=24 refinement=local views=side trials=23
+   [UPPROBE] trial=1 phase=screening view=side change=method:geo A="V0 baseline s=1" B="V1 geo s=1.15" pair=V0,V1
+   [UPPROBE] trial=1 phase=screening view=side A=V0 B=V1 choice=B winner=V1
+   [UPPROBE] interactive refinement start base=V1 scale=1.15 method=geo view=side
+   [UPPROBE] trial=2 phase=refinement view=side change=scale+0.05 from=1.15 to=1.2 A="V1 geo s=1.15" B="R1 geo s=1.2" pair=V1,R1
+   [UPPROBE] trial=2 phase=refinement view=side A=V1 B=R1 choice=B winner=R1
+   [UPPROBE] trial=3 phase=refinement view=side change=scale+0.05 from=1.2 to=1.25 A="R1 geo s=1.2" B="R2 geo s=1.25" pair=R1,R2
+   [UPPROBE] trial=3 phase=refinement view=side A=R1 B=R2 choice=A winner=R1
+   [UPPROBE] interactive winner: R1 geo s=1.2 scale=1.2 method=geo view=side
+   [UPPROBE] final: characterScale="1.2" characterScaleMethod="geo" candidate=R1 label="geo s=1.2" view=side
    [UPPROBE] summary: screenshots=off (ok=0, failed=0)
    [UPPROBE] done screenshots=off (ok=0, failed=0)
    ```
@@ -123,7 +148,7 @@ no interactive trial is active.
 
 | Keys | Action |
 |---|---|
-| **Ctrl+F5** | Run Scale Probe — start the interactive A/B tournament/refinement session (`upScaleProbe`) |
+| **Ctrl+F5** | Run Scale Probe — start the interactive A/B screening + adaptive local refinement session (`upScaleProbe`) |
 | **Ctrl+F1** | Probe Views — optional cycle `all` → `side+front` → `side` → `front` → `driver` → `side+driver` → `front+driver` (session-only; resets to `all` on restart) |
 | **Ctrl+F2** | `THIS: A` / `THIS: B` — pick the image currently on screen (only the letter changes) |
 | **Ctrl+F3** | `Same` — keep the incumbent, logged `choice=same` |
@@ -190,7 +215,7 @@ subset (`side`/`front`/`driver`) into
 ## Console commands (developer console)
 
 The console is optional for normal probe operation — **Ctrl+F5** starts the
-interactive tournament and **Ctrl+F2/F3/F4** respond (`THIS` / `Same` /
+interactive screening/refinement probe and **Ctrl+F2/F3/F4** respond (`THIS` / `Same` /
 `Neither`). To enable the developer
 console: quit the game, edit `game.xml` and set
 `<development><controls>true</controls></development>` (leave `openDevConsole`
@@ -201,7 +226,7 @@ is **not** the developer console.
 
 | Command | Purpose |
 |---|---|
-| `upScaleProbe` | Run the interactive A/B tournament/refinement probe (same as Ctrl+F5) |
+| `upScaleProbe` | Run the interactive A/B screening + adaptive local refinement probe (same as Ctrl+F5) |
 | `upScaleProbeBatch` | Run the scripted batch matrix probe (dev-only) |
 | `upTuneStart [seatIndex]` | Bind/rebind backend tuning to occupied or nearest injected vehicle (default seat 1) |
 | `upTuneTarget <mode>` | Select backend tuning mode by config attribute name (e.g. `rootOffset`, `ikLeftArmOffset`, `characterScale`) |
@@ -279,7 +304,7 @@ logged. Each switch logs `TUNE inspect camera view=<view> active=... expected=..
   `translations/translation_en.xml`; the validator also checks every mod action
   has an `input_<action>` entry. Only `UP_COMBINE_MEMBER`, `UP_PROBE_VIEWS`,
   `UP_PROBE_PICK_A`, `UP_PROBE_PICK_B`, and `UP_PROBE_PICK_SAME` are registered.
-- **Old build loaded:** check `log.txt` for `Version: 0.2.19.0` and
+- **Old build loaded:** check `log.txt` for `Version: 0.2.20.0` and
   `tuning action registered: UP_COMBINE_MEMBER` (old `UP_TUNE_*` /
   `UP_SCALE_METHOD` / `UP_DEBUG_DUMP_CHAR` / `UP_TOGGLE_DEBUG_SEATS` actions are
   gone). If you see an older version, you copied the stale zip; run
@@ -320,7 +345,7 @@ logged. Each switch logs `TUNE inspect camera view=<view> active=... expected=..
   `hierarchy style(N):` (N=0 means the HumanModel style fields are not loaded
   yet/not exposed); candidates targeting `styleRoots` then log
   `candidate ... apply failed: selector 'styleRoots' resolved 0 live nodes` and
-  are skipped clearly while the tournament/batch continues. The driver view log
+  are skipped clearly while screening/refinement/batch continues. The driver view log
   line includes `source=spec_enterable.cameras[...]`,
   `source=i3dMappings:indoorCamera1`, `source=i3dMappings:playerSkin+head`, or
   `source=fallback:offset`. If an individual capture view fails, check that line;

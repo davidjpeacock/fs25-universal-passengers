@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.19.0</version>
+    <version>0.2.20.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,11 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.2.20.0
+- Interactive probe now locks a winning screening method/pose and switches immediately to adaptive local refinement instead of walking the remaining unrelated matrix entries; if all screening candidates are rejected, refinement continues around the surviving incumbent.
+- Each refinement trial changes exactly one parameter of the same method/pose: directional scale steps (default preferred +0.05, e.g. 1.15 -> 1.20 -> 1.25), opposite direction then larger ordered steps on rejection, then reserved vertical-offset deltas when configured. Evaluated candidate signatures are deduped and a safety trial cap guarantees finite termination without cycles.
+- Minimal Help Menu is unchanged (THIS: A/B, Same, Neither, Run Scale Probe, Probe views); detailed change/pair/winner logs remain in [UPPROBE] for the agent.
+
 v0.2.19.0
 - Simplified probe Help Menu for the user: removed candidate/geo labels from the user-facing rows and switched to one changing "THIS: A/B" row. F2 picks the image currently on screen (the label changes only between THIS: A and THIS: B as the probe alternates), F3 is Same, and F4 is Neither. Neither keeps the incumbent and logs choice=neither distinctly. F5 still starts Run Scale Probe and F1 remains Probe Views; candidate details stay in the [UPPROBE] logs for the agent.
 

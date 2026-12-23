@@ -2,16 +2,22 @@
     FS25 Universal Passengers
     ScaleProbe: characterScale experiment harness (plan §10.16 + probe v3).
 
-    Ctrl+F4 / ScaleProbe.run() starts the interactive A/B tournament:
+    Ctrl+F5 / ScaleProbe.run() starts the interactive A/B probe:
       - preview is forced on and one inspect camera is reused;
       - the incumbent (starts at V0 baseline) is compared against each
-        agent-defined candidate B, auto-alternating A/B on AB_SWITCH_MS while
-        the Help Menu shows the active side and response keys;
-      - responses are accepted only after one full A/B cycle: Pick A
-        (Ctrl+F2) / Same (Ctrl+F5) keep the incumbent, Pick B (Ctrl+F3)
-        promotes B; the first response advances automatically;
-      - after the tournament, an agent-defined refinement phase around the
-        winner uses the same A/B/Same flow;
+        agent-defined screening candidate B, auto-alternating A/B on
+        AB_SWITCH_MS while the Help Menu shows the active side and keys;
+      - responses are accepted only after one full A/B cycle: THIS
+        (Ctrl+F2) resolves to A or B for the image on screen, Same (Ctrl+F3)
+        and Neither (Ctrl+F4) keep the incumbent, and B promotes the
+        candidate; the first response advances automatically;
+      - on the first screening win the probe locks that method/pose and
+        immediately switches to adaptive local refinement (one-parameter
+        scale neighbors in a preferred direction, then the opposite
+        direction and ordered steps, then reserved vertical-offset deltas),
+        deduping evaluated signatures and skipping already-tested options;
+      - if screening candidates are all rejected, local refinement runs
+        around the surviving incumbent (baseline uses REFINEMENT_BASE_SPEC);
       - the final winner is logged with config-ready characterScale /
         characterScaleMethod parameters.
 
@@ -43,12 +49,17 @@ ScaleProbe.DEFAULT_VIEW = "side"
 -- PNGs. When enabled, A/B/winner snapshots use the same sandbox-safe queue.
 ScaleProbe.INTERACTIVE_CAPTURE = false
 ScaleProbe.INTERACTIVE_CAPTURE_DELAY_MS = 300
--- Agent-editable refinement plan around the tournament winner. Disable with
--- REFINEMENT_ENABLED = false; scale steps are deltas from the winner scale.
+-- Agent-editable local refinement around the locked method/pose. Disable with
+-- REFINEMENT_ENABLED = false. Each refinement trial changes exactly one local
+-- parameter: scale first (preferred direction by REFINEMENT_SCALE_STEP, then
+-- opposite direction and the ordered REFINEMENT_SCALE_STEPS deltas), then
+-- REFINEMENT_VERTICAL_OFFSETS deltas (scalar or vector) while keeping scale.
 ScaleProbe.REFINEMENT_ENABLED = true
 ScaleProbe.REFINEMENT_BASE_SPEC = "geoRoot"
-ScaleProbe.REFINEMENT_SCALE_STEPS = {-0.05, 0.05, -0.10, 0.10}
+ScaleProbe.REFINEMENT_SCALE_STEP = 0.05
+ScaleProbe.REFINEMENT_SCALE_STEPS = {0.05, -0.05, 0.10, -0.10}
 ScaleProbe.REFINEMENT_VERTICAL_OFFSETS = {}
+ScaleProbe.INTERACTIVE_MAX_TRIALS = 200
 ScaleProbe.INTERACTIVE_START_ID = nil
 ScaleProbe.VIEW_PRESETS = {
     {"side", "front", "driver"},
@@ -446,61 +457,14 @@ function ScaleProbe.buildInteractivePlan()
     return plan
 end
 
----Build the agent-defined refinement candidates around a tournament winner.
--- Scale deltas are added to the winner's scale using its spec (or
--- REFINEMENT_BASE_SPEC when the baseline won). Disable with
--- REFINEMENT_ENABLED = false.
--- @param table|nil winner
+---Build the default screening candidate list (agent-editable).
+-- Default reuses buildInteractivePlan(); override either builder to customize.
 -- @return table candidates
-function ScaleProbe.buildRefinementPlan(winner)
-    local candidates = {}
-    if ScaleProbe.REFINEMENT_ENABLED ~= true or winner == nil then
-        return candidates
+function ScaleProbe.buildScreeningPlan()
+    if type(ScaleProbe.buildInteractivePlan) == "function" then
+        return ScaleProbe.buildInteractivePlan()
     end
-    local baseScale = tonumber(winner.scale) or 1.0
-    local baseSpec = winner.spec
-    if baseSpec == nil or winner.kind == "baseline" then
-        baseSpec = ScaleProbe.REFINEMENT_BASE_SPEC or "geoRoot"
-    end
-    local baseView = winner.view or ScaleProbe.DEFAULT_VIEW or "side"
-    local winnerName = tostring(winner.name or winner.id or "winner")
-    local index = 0
-    local seenScales = {}
-    for _, delta in ipairs(ScaleProbe.REFINEMENT_SCALE_STEPS or {}) do
-        local scale = baseScale + (tonumber(delta) or 0)
-        if scale > 0.05 then
-            local key = string.format("%.4f", scale)
-            if not seenScales[key] then
-                seenScales[key] = true
-                index = index + 1
-                candidates[#candidates + 1] = {
-                    id = string.format("R%d", index),
-                    name = string.format("%s s=%s", winnerName, formatNumber(scale)),
-                    label = string.format("%s s=%s", winnerName, formatNumber(scale)),
-                    scale = scale,
-                    spec = baseSpec,
-                    verticalOffset = winner.verticalOffset,
-                    view = baseView,
-                    phase = "refinement"
-                }
-            end
-        end
-    end
-    for _, offset in ipairs(ScaleProbe.REFINEMENT_VERTICAL_OFFSETS or {}) do
-        index = index + 1
-        candidates[#candidates + 1] = {
-            id = string.format("R%d", index),
-            name = string.format("%s verticalOffset", winnerName),
-            label = string.format("%s verticalOffset=%s", winnerName,
-                type(offset) == "table" and formatVector(offset) or tostring(offset)),
-            scale = baseScale,
-            spec = baseSpec,
-            verticalOffset = offset,
-            view = baseView,
-            phase = "refinement"
-        }
-    end
-    return candidates
+    return {}
 end
 
 local function getCandidateShortLabel(candidate)
@@ -532,6 +496,226 @@ local function getCandidateView(candidate)
         return tostring(candidate.view)
     end
     return tostring(ScaleProbe.DEFAULT_VIEW or "side")
+end
+
+local function formatOffsetValue(offset)
+    if offset == nil then
+        return "0"
+    end
+    if type(offset) == "table" then
+        return formatVector(offset)
+    end
+    return formatNumber(tonumber(offset) or 0)
+end
+
+local function getCandidateEffectiveSpec(candidate)
+    if candidate ~= nil and candidate.kind ~= "baseline" and candidate.spec ~= nil then
+        return tostring(candidate.spec)
+    end
+    return tostring(ScaleProbe.REFINEMENT_BASE_SPEC or "geoRoot")
+end
+
+---Build the stable candidate signature used for dedupe/termination.
+-- @param table|nil candidate
+-- @return string signature (spec|scale|verticalOffset|view)
+function ScaleProbe.getCandidateSignature(candidate)
+    if candidate == nil then
+        return "?"
+    end
+    return string.format("%s|s=%s|vo=%s|view=%s",
+        getCandidateEffectiveSpec(candidate),
+        formatNumber(tonumber(candidate.scale) or 1.0),
+        formatOffsetValue(candidate.verticalOffset),
+        getCandidateView(candidate))
+end
+
+local function getCandidateBaseName(candidate)
+    if candidate == nil then
+        return "winner"
+    end
+    local name = tostring(candidate.name or candidate.label or candidate.id or "winner")
+    name = name:gsub(" verticalOffset=.*$", "")
+    name = name:gsub(" s=%-?%d+%.?%d*$", "")
+    if name == "" then
+        name = tostring(candidate.id or "winner")
+    end
+    return name
+end
+
+local function formatChangeText(change)
+    if type(change) ~= "table" then
+        return tostring(change or "none")
+    end
+    local kind = tostring(change.kind or "?")
+    if kind == "scale" then
+        local delta = tonumber(change.delta) or 0
+        local sign = delta >= 0 and "+" or ""
+        return string.format("scale%s%s from=%s to=%s", sign, formatNumber(delta),
+            formatNumber(tonumber(change.from) or 0), formatNumber(tonumber(change.to) or 0))
+    elseif kind == "verticalOffset" then
+        local sign = ""
+        if type(change.delta) == "number" and change.delta >= 0 then
+            sign = "+"
+        end
+        return string.format("verticalOffset%s%s from=%s to=%s", sign,
+            formatOffsetValue(change.delta), formatOffsetValue(change.from),
+            formatOffsetValue(change.to))
+    end
+    return string.format("%s from=%s to=%s", kind,
+        formatOffsetValue(change.from), formatOffsetValue(change.to))
+end
+
+local function addVerticalOffset(baseOffset, delta)
+    if type(delta) == "table" then
+        local base = {0, 0, 0}
+        if type(baseOffset) == "table" then
+            base = {tonumber(baseOffset[1]) or 0, tonumber(baseOffset[2]) or 0,
+                tonumber(baseOffset[3]) or 0}
+        elseif baseOffset ~= nil then
+            local scalar = tonumber(baseOffset) or 0
+            base = {scalar, scalar, scalar}
+        end
+        return {
+            base[1] + (tonumber(delta[1]) or 0),
+            base[2] + (tonumber(delta[2]) or 0),
+            base[3] + (tonumber(delta[3]) or 0)
+        }
+    end
+    if delta == nil then
+        return nil
+    end
+    local base = 0
+    if type(baseOffset) == "table" then
+        base = tonumber(baseOffset[2]) or 0
+    elseif baseOffset ~= nil then
+        base = tonumber(baseOffset) or 0
+    end
+    return base + (tonumber(delta) or 0)
+end
+
+local function buildScaleDeltas(preferredDir)
+    local dir = tonumber(preferredDir) or 1
+    if dir < 0 then
+        dir = -1
+    else
+        dir = 1
+    end
+    local step = math.abs(tonumber(ScaleProbe.REFINEMENT_SCALE_STEP) or 0.05)
+    local deltas = {}
+    local seen = {}
+    local function add(delta)
+        delta = tonumber(delta) or 0
+        if math.abs(delta) < 0.000001 then
+            return
+        end
+        local key = string.format("%.4f", delta)
+        if not seen[key] then
+            seen[key] = true
+            deltas[#deltas + 1] = delta
+        end
+    end
+    if step > 0 then
+        add(dir * step)
+        add(-dir * step)
+    end
+    for _, delta in ipairs(ScaleProbe.REFINEMENT_SCALE_STEPS or {}) do
+        add(delta)
+    end
+    return deltas
+end
+
+local function roundNumber(value)
+    return math.floor((tonumber(value) or 0) * 1000000 + 0.5) / 1000000
+end
+
+local function buildRefinementCandidates(incumbent, options)
+    local candidates = {}
+    if ScaleProbe.REFINEMENT_ENABLED ~= true or incumbent == nil then
+        return candidates
+    end
+    options = options or {}
+    local evaluated = options.evaluated or {}
+    local rejected = options.rejected or {}
+    local incumbentSignature = ScaleProbe.getCandidateSignature(incumbent)
+    local baseScale = tonumber(incumbent.scale) or 1.0
+    local baseSpec = getCandidateEffectiveSpec(incumbent)
+    local baseView = getCandidateView(incumbent)
+    local baseName = getCandidateBaseName(incumbent)
+    local nextId = tonumber(options.nextId) or 1
+    local function isTested(signature)
+        return signature == incumbentSignature or evaluated[signature] == true
+            or rejected[signature] == true
+    end
+    local function makeCandidate(fields)
+        local candidate = {
+            id = string.format("R%d", nextId),
+            name = fields.name,
+            label = fields.label,
+            scale = fields.scale,
+            spec = baseSpec,
+            verticalOffset = fields.verticalOffset,
+            view = baseView,
+            phase = "refinement",
+            change = fields.change
+        }
+        local signature = ScaleProbe.getCandidateSignature(candidate)
+        if isTested(signature) then
+            return false
+        end
+        nextId = nextId + 1
+        candidates[#candidates + 1] = candidate
+        return true
+    end
+    for _, delta in ipairs(buildScaleDeltas(options.preferredScaleDir)) do
+        local newScale = roundNumber(baseScale + delta)
+        if newScale > 0.05 then
+            local label = string.format("%s s=%s", baseName, formatNumber(newScale))
+            makeCandidate({
+                name = label,
+                label = label,
+                scale = newScale,
+                verticalOffset = incumbent.verticalOffset,
+                change = {kind = "scale", delta = delta, from = baseScale, to = newScale}
+            })
+        end
+    end
+    for _, delta in ipairs(ScaleProbe.REFINEMENT_VERTICAL_OFFSETS or {}) do
+        local newOffset = addVerticalOffset(incumbent.verticalOffset, delta)
+        if newOffset ~= nil then
+            local offsetText = formatOffsetValue(newOffset)
+            makeCandidate({
+                name = string.format("%s verticalOffset=%s", baseName, offsetText),
+                label = string.format("%s s=%s verticalOffset=%s", baseName,
+                    formatNumber(baseScale), offsetText),
+                scale = baseScale,
+                verticalOffset = newOffset,
+                change = {kind = "verticalOffset", delta = delta,
+                    from = incumbent.verticalOffset, to = newOffset}
+            })
+        end
+    end
+    return candidates
+end
+
+---Build the next untested local refinement candidate around the incumbent.
+-- Each candidate changes exactly one local parameter (scale, then reserved
+-- vertical offset) while keeping the incumbent's spec/view/method fixed.
+-- @param table|nil incumbent
+-- @param table|nil options {evaluated, rejected, preferredScaleDir, nextId}
+-- @return table|nil candidate
+function ScaleProbe.buildNextRefinementCandidate(incumbent, options)
+    local candidates = buildRefinementCandidates(incumbent, options)
+    return candidates[1]
+end
+
+---Build all untested local refinement candidates around a winner.
+-- Compatibility/diagnostic helper for the ordered local neighbors; the
+-- interactive state machine asks buildNextRefinementCandidate() one at a time.
+-- @param table|nil winner
+-- @param table|nil options
+-- @return table candidates
+function ScaleProbe.buildRefinementPlan(winner, options)
+    return buildRefinementCandidates(winner, options)
 end
 
 local function getProbeModel()
@@ -1326,8 +1510,9 @@ local function logInteractiveWinner()
                 formatNumber(tonumber(winner.verticalOffset) or 0))
         end
     end
-    log(string.format("interactive winner: %s scale=%s method=%s view=%s",
-        getCandidateLogLabel(winner), formatNumber(scale), tostring(method), tostring(view)))
+    log(string.format("interactive winner: %s scale=%s method=%s view=%s%s",
+        getCandidateLogLabel(winner), formatNumber(scale), tostring(method), tostring(view),
+        verticalSuffix))
     log(string.format('final: characterScale="%s" characterScaleMethod="%s" candidate=%s label="%s" view=%s%s',
         formatNumber(scale), tostring(method), tostring(winner.id),
         tostring(winner.name or winner.label or ""), tostring(view), verticalSuffix))
@@ -1345,7 +1530,7 @@ function ScaleProbe.getInteractiveHelp()
         active = true,
         phase = interactive.phase,
         trial = trial ~= nil and trial.number or 0,
-        total = trial ~= nil and trial.total or (interactive.trialTotal or 0),
+        total = trial ~= nil and (trial.total or 0) or 0,
         showing = trial ~= nil and trial.showing or nil,
         ready = trial ~= nil and (trial.abSwitches or 0) >= 2,
         view = trial ~= nil and trial.view or nil
@@ -1357,37 +1542,86 @@ function ScaleProbe.getInteractiveHelp()
     return help
 end
 
-local function startInteractiveTrial()
+local function finishInteractive(winner)
+    local interactive = ScaleProbe.interactive
+    ScaleProbe.finalWinner = winner
+    if interactive ~= nil then
+        interactive.winner = winner
+        interactive.incumbent = winner
+        interactive.incumbentSignature = ScaleProbe.getCandidateSignature(winner)
+        interactive.currentTrial = nil
+        interactive.currentCandidate = nil
+    end
+    if ScaleProbe.interactiveCaptureConfigured and interactive ~= nil then
+        local view = getCandidateView(winner)
+        if ScaleProbe.inspectReady and UP.Tuning ~= nil
+            and type(UP.Tuning.setInspectView) == "function" then
+            pcall(UP.Tuning.setInspectView, view)
+        end
+        applyInteractiveCandidate(winner)
+        enqueueInteractiveCapture("winner", view, 0)
+        interactive.finishing = true
+        refreshHelp()
+        return
+    end
+    ScaleProbe.finish(true)
+end
+
+local function getTrialChangeText(candidate, phase)
+    if candidate == nil then
+        return "none"
+    end
+    if phase == "refinement" and type(candidate.change) == "table" then
+        return formatChangeText(candidate.change)
+    end
+    if candidate.kind == "baseline" then
+        return "baseline"
+    end
+    return "method:" .. tostring(candidate.spec or ScaleProbe.REFINEMENT_BASE_SPEC or "geoRoot")
+end
+
+local function startInteractiveTrial(candidate, phase)
     local interactive = ScaleProbe.interactive
     if interactive == nil then
         return
     end
-    local opponent = interactive.opponents[interactive.opponentIndex]
-    if opponent == nil then
-        ScaleProbe.finalWinner = interactive.incumbent
-        ScaleProbe.finish(true)
+    phase = phase or interactive.phase or "screening"
+    local maxTrials = tonumber(ScaleProbe.INTERACTIVE_MAX_TRIALS) or 200
+    if (interactive.trialCounter or 0) >= maxTrials then
+        log(string.format("interactive cap reached max=%d winner=%s", maxTrials,
+            tostring(interactive.incumbent ~= nil and interactive.incumbent.id or "none")))
+        finishInteractive(interactive.incumbent)
         return
     end
     local a = interactive.incumbent
-    local b = opponent
+    if candidate == nil or a == nil then
+        finishInteractive(a)
+        return
+    end
+    interactive.phase = phase
+    interactive.trialCounter = (interactive.trialCounter or 0) + 1
+    local trialNumber = interactive.trialCounter
+    local b = candidate
     local view = getCandidateView(b)
     if ScaleProbe.inspectReady and UP.Tuning ~= nil
         and type(UP.Tuning.setInspectView) == "function" then
         local callOk, switched, switchMessage = pcall(UP.Tuning.setInspectView, view)
         if not callOk or switched ~= true then
             log(string.format("trial=%d view=%s switch failed: %s",
-                interactive.opponentIndex, tostring(view),
+                trialNumber, tostring(view),
                 tostring(callOk and switchMessage or switched)))
         end
     end
     local stateA = applyInteractiveCandidate(a)
+    local changeText = getTrialChangeText(b, phase)
     local trial = {
-        number = interactive.opponentIndex,
-        total = #interactive.opponents,
-        phase = interactive.phase,
+        number = trialNumber,
+        phase = phase,
         a = a,
         b = b,
         view = view,
+        change = b.change,
+        changeText = changeText,
         showing = "A",
         abSwitches = 1,
         elapsed = 0,
@@ -1397,13 +1631,13 @@ local function startInteractiveTrial()
         cameraReassertLogged = false
     }
     interactive.currentTrial = trial
-    interactive.trialNumber = trial.number
-    interactive.trialTotal = trial.total
-    local phaseSuffix = interactive.phase == "refinement" and " phase=refinement" or ""
-    log(string.format('trial=%d/%d view=%s A="%s" B="%s" pair=%s,%s%s',
-        trial.number, trial.total, tostring(view),
+    interactive.currentCandidate = b
+    interactive.evaluated = interactive.evaluated or {}
+    interactive.evaluated[ScaleProbe.getCandidateSignature(b)] = true
+    log(string.format('trial=%d phase=%s view=%s change=%s A="%s" B="%s" pair=%s,%s',
+        trial.number, tostring(phase), tostring(view), changeText,
         getCandidateLogLabel(a), getCandidateLogLabel(b),
-        tostring(a.id), tostring(b.id), phaseSuffix))
+        tostring(a.id), tostring(b.id)))
     log(string.format("show=%s trial=%d side=A showing=A", tostring(view), trial.number))
     if ScaleProbe.interactiveCaptureConfigured then
         enqueueInteractiveCapture(string.format("trial%02d_A", trial.number), view)
@@ -1430,27 +1664,92 @@ local function switchInteractiveSide(trial)
     refreshHelp()
 end
 
-local function finishInteractive(winner)
-    local interactive = ScaleProbe.interactive
-    ScaleProbe.finalWinner = winner
-    if interactive ~= nil then
-        interactive.winner = winner
-        interactive.incumbent = winner
-        interactive.currentTrial = nil
-    end
-    if ScaleProbe.interactiveCaptureConfigured and interactive ~= nil then
-        local view = getCandidateView(winner)
-        if ScaleProbe.inspectReady and UP.Tuning ~= nil
-            and type(UP.Tuning.setInspectView) == "function" then
-            pcall(UP.Tuning.setInspectView, view)
-        end
-        applyInteractiveCandidate(winner)
-        enqueueInteractiveCapture("winner", view, 0)
-        interactive.finishing = true
-        refreshHelp()
+local function logRefinementStart(interactive)
+    local incumbent = interactive ~= nil and interactive.incumbent or nil
+    if incumbent == nil then
         return
     end
-    ScaleProbe.finish(true)
+    log(string.format("interactive refinement start base=%s scale=%s method=%s view=%s",
+        tostring(incumbent.id), formatNumber(tonumber(incumbent.scale) or 1.0),
+        getCandidateEffectiveSpec(incumbent), getCandidateView(incumbent)))
+end
+
+local function startNextRefinementTrial()
+    local interactive = ScaleProbe.interactive
+    if interactive == nil then
+        return
+    end
+    local incumbent = interactive.incumbent
+    if ScaleProbe.REFINEMENT_ENABLED ~= true then
+        finishInteractive(incumbent)
+        return
+    end
+    local nextId = (interactive.refinementCounter or 0) + 1
+    local candidate = ScaleProbe.buildNextRefinementCandidate(incumbent, {
+        evaluated = interactive.evaluated,
+        rejected = interactive.rejectedForIncumbent,
+        preferredScaleDir = interactive.preferredScaleDir,
+        nextId = nextId
+    })
+    if candidate == nil then
+        finishInteractive(incumbent)
+        return
+    end
+    interactive.refinementCounter = nextId
+    startInteractiveTrial(candidate, "refinement")
+end
+
+local function enterRefinement(reason)
+    local interactive = ScaleProbe.interactive
+    if interactive == nil then
+        return
+    end
+    local incumbent = interactive.incumbent
+    if incumbent == nil then
+        finishInteractive(nil)
+        return
+    end
+    if ScaleProbe.REFINEMENT_ENABLED ~= true then
+        finishInteractive(incumbent)
+        return
+    end
+    interactive.phase = "refinement"
+    interactive.preferredScaleDir = 1
+    interactive.rejectedForIncumbent = {}
+    interactive.incumbentSignature = ScaleProbe.getCandidateSignature(incumbent)
+    interactive.visitedIncumbents = interactive.visitedIncumbents or {}
+    interactive.visitedIncumbents[interactive.incumbentSignature] = true
+    interactive.evaluated = interactive.evaluated or {}
+    interactive.evaluated[interactive.incumbentSignature] = true
+    logRefinementStart(interactive)
+    startNextRefinementTrial()
+end
+
+local function startNextScreeningTrial()
+    local interactive = ScaleProbe.interactive
+    if interactive == nil then
+        return
+    end
+    local plan = interactive.screeningPlan or {}
+    local incumbent = interactive.incumbent
+    local incumbentSignature = ScaleProbe.getCandidateSignature(incumbent)
+    interactive.evaluated = interactive.evaluated or {}
+    local index = interactive.screeningIndex or 1
+    while index <= #plan do
+        local candidate = plan[index]
+        index = index + 1
+        interactive.screeningIndex = index
+        if candidate ~= nil then
+            local signature = ScaleProbe.getCandidateSignature(candidate)
+            if signature ~= incumbentSignature and interactive.evaluated[signature] ~= true then
+                startInteractiveTrial(candidate, "screening")
+                return
+            end
+            log(string.format("screening skip candidate=%s reason=evaluated",
+                tostring(candidate.id)))
+        end
+    end
+    enterRefinement("screening-exhausted")
 end
 
 local function completeInteractiveTrial(choice)
@@ -1462,11 +1761,14 @@ local function completeInteractiveTrial(choice)
     if trial == nil then
         return
     end
-    local winner = choice == "B" and trial.b or trial.a
-    local phaseSuffix = trial.phase == "refinement" and " phase=refinement" or ""
-    log(string.format("trial=%d view=%s A=%s B=%s choice=%s winner=%s%s",
-        trial.number, tostring(trial.view), tostring(trial.a.id), tostring(trial.b.id),
-        tostring(choice), tostring(winner.id), phaseSuffix))
+    local incumbent = trial.a
+    local candidate = trial.b
+    local winner = choice == "B" and candidate or incumbent
+    local sigB = ScaleProbe.getCandidateSignature(candidate)
+    log(string.format("trial=%d phase=%s view=%s A=%s B=%s choice=%s winner=%s",
+        trial.number, tostring(trial.phase), tostring(trial.view),
+        tostring(trial.a.id), tostring(trial.b.id),
+        tostring(choice), tostring(winner.id)))
     table.insert(ScaleProbe.results, {
         trial = trial.number,
         phase = trial.phase,
@@ -1474,47 +1776,58 @@ local function completeInteractiveTrial(choice)
         a = trial.a.id,
         b = trial.b.id,
         choice = choice,
-        winner = winner.id
+        winner = winner.id,
+        change = trial.changeText
     })
-    interactive.incumbent = winner
     interactive.currentTrial = nil
-    interactive.opponentIndex = (interactive.opponentIndex or 1) + 1
-    if interactive.opponentIndex <= #interactive.opponents then
-        startInteractiveTrial()
-        return
-    end
-    if interactive.phase == "tournament" then
-        local refinements = ScaleProbe.buildRefinementPlan(winner)
-        if type(refinements) == "table" and #refinements > 0 then
-            interactive.phase = "refinement"
-            interactive.opponents = refinements
-            interactive.opponentIndex = 1
-            interactive.trialTotal = #refinements
-            log(string.format("interactive refinement start candidates=%d base=%s scale=%s method=%s",
-                #refinements, tostring(winner.id), formatNumber(winner.scale or 1.0),
-                tostring(winner.spec or ScaleProbe.REFINEMENT_BASE_SPEC or "geoRoot")))
-            startInteractiveTrial()
+    interactive.currentCandidate = nil
+    interactive.evaluated = interactive.evaluated or {}
+    interactive.evaluated[sigB] = true
+    interactive.rejectedForIncumbent = interactive.rejectedForIncumbent or {}
+    if choice == "B" then
+        interactive.incumbent = candidate
+        interactive.incumbentSignature = sigB
+        interactive.visitedIncumbents = interactive.visitedIncumbents or {}
+        interactive.visitedIncumbents[sigB] = true
+        if trial.phase == "screening" then
+            enterRefinement("screening-win")
             return
         end
+        interactive.rejectedForIncumbent = {}
+        local change = candidate ~= nil and candidate.change or nil
+        if type(change) == "table" and change.kind == "scale" then
+            local delta = tonumber(change.delta) or 0
+            if delta > 0 then
+                interactive.preferredScaleDir = 1
+            elseif delta < 0 then
+                interactive.preferredScaleDir = -1
+            end
+        end
+        startNextRefinementTrial()
+        return
     end
-    finishInteractive(winner)
+    interactive.rejectedForIncumbent[sigB] = true
+    interactive.incumbent = incumbent
+    interactive.incumbentSignature = ScaleProbe.getCandidateSignature(incumbent)
+    if trial.phase == "screening" then
+        startNextScreeningTrial()
+        return
+    end
+    startNextRefinementTrial()
 end
 
-local function beginInteractiveTournament()
+local function beginInteractiveSession()
     local interactive = ScaleProbe.interactive
     if interactive == nil then
         return
     end
-    if #(interactive.opponents or {}) == 0 then
-        ScaleProbe.finalWinner = interactive.incumbent
-        ScaleProbe.finish(true)
-        return
-    end
-    interactive.phase = "tournament"
-    interactive.opponentIndex = 1
-    interactive.trialTotal = #interactive.opponents
     ScaleProbe.phase = "interactive"
-    startInteractiveTrial()
+    interactive.phase = "screening"
+    if #(interactive.screeningPlan or {}) > 0 then
+        startNextScreeningTrial()
+    else
+        enterRefinement("screening-empty")
+    end
 end
 
 local function updateInteractive(dt)
@@ -1535,7 +1848,11 @@ local function updateInteractive(dt)
     end
     local trial = interactive.currentTrial
     if trial == nil then
-        startInteractiveTrial()
+        if interactive.phase == "screening" then
+            startNextScreeningTrial()
+        else
+            startNextRefinementTrial()
+        end
         return
     end
     if trial.pendingResponse ~= nil then
@@ -1799,7 +2116,7 @@ local function updateInternal(dt)
                 getNodeName(playerModel.skeleton), getNodeName(playerModel.mesh)))
             prepareInspectCamera()
             if ScaleProbe.mode == "interactive" then
-                beginInteractiveTournament()
+                beginInteractiveSession()
             else
                 ScaleProbe.stepIndex = 1
                 ScaleProbe.phase = "next"
@@ -1960,7 +2277,7 @@ local function startProbeSession(mode)
 
     local interactivePlan = nil
     if mode == "interactive" then
-        interactivePlan = ScaleProbe.buildInteractivePlan()
+        interactivePlan = ScaleProbe.buildScreeningPlan()
         if type(interactivePlan) ~= "table" or #interactivePlan == 0 then
             return false, "no interactive candidates configured"
         end
@@ -2046,10 +2363,10 @@ local function startProbeSession(mode)
                 end
             end
         end
-        local opponents = {}
+        local screeningPlan = {}
         for _, candidate in ipairs(interactivePlan) do
             if candidate ~= startCandidate then
-                opponents[#opponents + 1] = candidate
+                screeningPlan[#screeningPlan + 1] = candidate
             end
         end
         local uniqueViews = {}
@@ -2061,16 +2378,23 @@ local function startProbeSession(mode)
                 uniqueViews[#uniqueViews + 1] = view
             end
         end
-        local refinementPreview = ScaleProbe.buildRefinementPlan(startCandidate)
+        local startSignature = ScaleProbe.getCandidateSignature(startCandidate)
+        local evaluated = {}
+        evaluated[startSignature] = true
         ScaleProbe.interactive = {
-            phase = "tournament",
-            plan = interactivePlan,
+            phase = "screening",
             incumbent = startCandidate,
-            opponents = opponents,
-            opponentIndex = 1,
-            trialTotal = #opponents,
-            trialNumber = 0,
+            incumbentSignature = startSignature,
+            screeningPlan = screeningPlan,
+            screeningIndex = 1,
+            currentCandidate = nil,
             currentTrial = nil,
+            evaluated = evaluated,
+            visitedIncumbents = {[startSignature] = true},
+            preferredScaleDir = 1,
+            rejectedForIncumbent = {},
+            trialCounter = 0,
+            refinementCounter = 0,
             captures = {},
             finishing = false,
             winner = nil
@@ -2079,9 +2403,9 @@ local function startProbeSession(mode)
         ScaleProbe.stepQueue = {}
         ScaleProbe.stepIndex = 0
         interactiveStartInfo = {
-            candidates = #interactivePlan,
-            trials = #opponents,
-            refinement = type(refinementPreview) == "table" and #refinementPreview or 0,
+            screening = #interactivePlan,
+            trials = #screeningPlan,
+            refinement = ScaleProbe.REFINEMENT_ENABLED == true and "local" or "off",
             views = table.concat(uniqueViews, ",")
         }
     else
@@ -2115,8 +2439,8 @@ local function startProbeSession(mode)
         preActive and "already-on" or "turned-on", preActive and "on" or "off"))
     log(string.format("config views=%s", table.concat(ScaleProbe.runViews, ",")))
     if mode == "interactive" then
-        log(string.format("interactive start candidates=%d refinement=%d views=%s trials=%d",
-            interactiveStartInfo.candidates, interactiveStartInfo.refinement,
+        log(string.format("interactive start screening=%d refinement=%s views=%s trials=%d",
+            interactiveStartInfo.screening, interactiveStartInfo.refinement,
             interactiveStartInfo.views, interactiveStartInfo.trials))
         if ScaleProbe.interactiveCaptureConfigured then
             logValidationCapability()
