@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.2.20.3</version>
+    <version>0.3.0.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,84 +12,12 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
-v0.2.20.3
-- Apply the driver character's lower cameraMinDistance only while the local player is in the passenger seat, restoring the original value in the driver seat so the driver camera no longer clips the driver's own character.
-
-v0.2.20.2
-- Lower the injected vehicle's driver character cameraMinDistance to 0.1 at runtime (session-only) so the passenger indoor camera no longer culls the driver in narrow cabs.
-
-v0.2.20.1
-- Tuned the Valtra T-Series and S-Series passenger seat pose (rootOffset and IK arm/foot offsets) so the hat clears the cab roof and feet/arms sit planted.
-- Restored the Ctrl+F7 passenger seat debug preview toggle (action, key binding, l10n, and input registration) and added per-frame preview IK/idle/visibility updates.
-- Live IK offset/rotation and characterRotation tuning now refreshes the seat VehicleCharacter IK chains in the preview.
-
-v0.2.20.0
-- Interactive probe now locks a winning screening method/pose and switches immediately to adaptive local refinement instead of walking the remaining unrelated matrix entries; if all screening candidates are rejected, refinement continues around the surviving incumbent.
-- Each refinement trial changes exactly one parameter of the same method/pose: directional scale steps (default preferred +0.05, e.g. 1.15 -> 1.20 -> 1.25), opposite direction then larger ordered steps on rejection, then reserved vertical-offset deltas when configured. Evaluated candidate signatures are deduped and a safety trial cap guarantees finite termination without cycles.
-- Minimal Help Menu is unchanged (THIS: A/B, Same, Neither, Run Scale Probe, Probe views); detailed change/pair/winner logs remain in [UPPROBE] for the agent.
-
-v0.2.19.0
-- Simplified probe Help Menu for the user: removed candidate/geo labels from the user-facing rows and switched to one changing "THIS: A/B" row. F2 picks the image currently on screen (the label changes only between THIS: A and THIS: B as the probe alternates), F3 is Same, and F4 is Neither. Neither keeps the incumbent and logs choice=neither distinctly. F5 still starts Run Scale Probe and F1 remains Probe Views; candidate details stay in the [UPPROBE] logs for the agent.
-
-v0.2.18.0
-- Removed the mouse HUD overlay/mouse-cursor hooks after in-game usability issues; the interactive probe now uses the Help Menu function keys again with clearer active-image markers and literal key names.
-- Selection keys are grouped: Ctrl+F2 Pick A, Ctrl+F3 Pick B, Ctrl+F4 Same/unsure; Ctrl+F5 now starts Run Scale Probe and Ctrl+F1 remains Probe Views. Help Menu rows show WAIT before the full A/B cycle, then mark the currently displayed side with "▶ A/B SHOWING — Ctrl+F2/F3 picks it" and label the other side "Pick ... instead". Same semantics, logging, tournament/refinement, and cleanup are unchanged.
-
-v0.2.17.0
-- Interactive probe HUD: the probe now draws a bottom-center HUD panel with three large mouse-clickable buttons (Pick A, Pick B, Same / unsure) and automatically shows the mouse cursor while active (restoring it on cleanup). The button for the currently displayed image is highlighted green and labeled "PICK THIS IMAGE - A/B"; the other side says "Pick A/B instead"; buttons stay disabled with a WAIT prompt until one full A/B cycle completes, then switch to a READY prompt. HUD clicks route through the same ScaleProbe.submitResponse path (keyboard Ctrl+F2/F3/F5 remain as hidden fallbacks), consume clicks inside the panel, and are session-only/local/no-op on dedicated servers.
-- Help Menu response rows are removed (only Run Scale Probe and Probe Views remain visible); old tuning/preview controls stay removed.
-
-v0.2.16.0
-- Interactive A/B tournament/refinement scale probe via Ctrl+F4: the probe automatically alternates A and B on the inspect camera on a timer, requires one full A/B cycle, and accepts a single response via Ctrl+F2 (Pick A), Ctrl+F3 (Pick B), or Ctrl+F5 (Same/unsure). Same/unsure keeps the incumbent winner; B promotes the candidate; the session advances automatically through the tournament and a winner-based refinement phase, then logs the winner and config-ready characterScale/characterScaleMethod parameters. The old scripted batch matrix remains available via the console-only upScaleProbeBatch command.
-- Removed live seat-tuning controls, scale-recipe cycling, and debug preview/dump hotkeys from the Help Menu and default bindings; backend Tuning/CharacterScaler functions, inspect camera, and console commands (upTune*, upScaleMethod, upScaleCombine, upDebugDumpCharacter, upScaleProbe, upScaleProbeBatch) are retained.
-- Simplified Help Menu shows only Run Scale Probe (Ctrl+F4), Probe Views (Ctrl+F1, optional override), and the live A/B/Same response rows during a trial. All probe/view state remains session-only and local, with sandbox-safe capture validation and no persistence/sync.
-
-v0.2.15.0
-- Scale probe view selection in the Help Menu: new Ctrl+F1 Probe views action cycles all -> side+front -> side -> front -> driver -> side+driver -> front+driver (session-only, defaults to all). Ctrl+F4 still runs the probe using the selected views; capture queue/logs/summary follow the enabled view count.
-
-v0.2.14.0
-- Probe v2: multi-view inspect capture (side, front, driver-seat in-cab) with one reused root-linked camera, named view profiles, driver-indoor-camera resolution with fallback logging, and queued per-view async validation (probe_<step>_<view>.png; all 3 views per variant; summary count = variants x 3).
-- Expanded characterScale experiment matrix (V0-V22 + V99 old ALL control, 24 variants): perBone is always run; new selectors/methods geoPerBone, attachments, styleRoots (live HumanModel style nodes), characterLink, skeletonRoot, animationRoot, playerF, and explicit composite:<selectors> combinations. Per-branch diagnostics now include body/style world-scale ratios plus ancestry nested double-scale flags (uniform requires all branches and no nesting), and a compact baseline hierarchy dump.
-- Sandbox-safe screenshot validation retained (never calls io.open; fileExists/getFileSize async flow unchanged). Probe timing shortened for 3-view captures (hold 3 s, screenshot delay 1.5 s, validation 2.5 s).
-
-v0.2.13.0
-- Probe capture validation no longer calls the forbidden io.open(path, "rb") fallback (FS25 rejects read opens; the repeated validation read-open zeroed the rendered PNGs and spammed the log). Validation is now sandbox-safe: missing files fail via fileExists, an optional getFileSize API detects zero-byte files when present, and otherwise a present file is accepted via fileExists-only validation. Added a one-time capture-validation capability diagnostic log; renderScreenshot capture retained.
-
-v0.2.12.0
-- Probe inspect-camera look direction and screenshot capture repaired: the inspect camera is now linked directly under the scene root (ScreenshotStudio pattern; no intermediate base node) with linkage verification logged as linked=true; setWorldDirection uses the engine convention (camera minus seat) with both dir= (engine argument) and look= (seat-facing direction) logged; probe captures use renderScreenshot (1920x1080 png, proven editor args) with saveScreenshot fallback, asynchronous non-empty file validation (up to 2.5 s), and per-step method=/size= log lines. INVALID semantics unchanged.
-
-v0.2.11.0
-- Probe inspect-camera repair: the inspect camera is now linked under a base transform node, addCamera's real return value is checked, activation is verified by active-camera readback with a raw setCamera fallback, and the pose/activation is refreshed per probe frame (with a camera-reasserted diagnostic). Probe screenshots are validated on disk and logged per step with result/size/active camera; the summary and done lines include screenshots=OK|FAIL counts and runs with no valid screenshots are marked INVALID (no valid visual evidence). Numeric probe diagnostics still print.
-
-v0.2.10.0
-- characterScale experiment hardening: hotkey recipes pruned to exactly-once candidates GEO -> GEO+ROOT (new default) -> GEO+SKEL -> GEO+ANCHOR (nested combined recipes removed as mathematically non-uniform: scaling nested hierarchy levels multiplies factors). Added scripted upScaleProbe / Ctrl+F4 probe (V0 baseline, geo* methods at 1.15 with per-step bone/rigid ratios, node/local/world-scale and ancestry logging, automatic pivot compensation when drift exceeds 2 cm, old ALL control, gated per-bone proportional V5), new geo/geoRoot/geoSkel/geoAnchor/perBone methods, pivot compensation, and deprecated upScaleCombine. Docs record the engine model and one-launch probe workflow.
-
-v0.2.9.0
-- Replaced the two-key characterScale method/membership controls with one named-recipe cycle: Ctrl+F6 next recipe, Ctrl+F4 previous recipe over ALL (combined all four members; new default) -> SKEL+COMP -> SKELETON -> COMPONENTS -> ROOT -> ANCHOR -> LINK; empty sets are unreachable from hotkeys and custom sets remain console-only via upScaleCombine. Widened and enlarged the tuning Help Menu for readability (800 px lines, larger text) with mode-gated rows: Recipe i/n NAME only in characterScale mode (with a no-live-target warning when applicable), Axis only for vector modes, the + bigger / + axis row listed above - smaller / - axis, and the character dump row visible only while the preview character is active. Combined ancestry warnings now log once per recipe change instead of on every nudge.
-
-v0.2.8.0
-- Added the combined characterScale method (new default) with runtime mix-and-match membership: one consistent scale value applies to all selected members simultaneously (initial set skeleton+components), and every membership/method change atomically resets and re-composes so no stale scaling remains. Ctrl+F4 toggles the next combined member (toggle-then-advance; Help Menu labels show the live set and next member); Ctrl+F6 now cycles combined -> skeleton -> components -> root -> anchor -> link. Added upScaleCombine console command to set the exact member set, and TUNE DONE now includes scaleMethod="combined:..." (or the single method name). Added optional characterScaleMethod config attribute and offline validator checks/warnings.
-
-v0.2.7.0
-- Added hotkeys: Ctrl+F6 cycles the characterScale method (skeleton -> components -> root -> anchor) and Ctrl+F5 dumps the preview character node tree (no developer console required). Added the new components scale method (scales the player i3d component root nodes, isolating the only set that moved skinned geometry in v0.2.4.0). Corrected characterScale rationale: skeleton-only scaling moves only rigid bone-attached parts (hat/hair), not skinned body/clothing. Updated upScaleMethod usage to include components.
-
-v0.2.6.0
-- characterScale now scales only the HumanModel skeleton (skinned body/clothing follow bone skinning; mesh/style-node scale was bypassed except for rigid hats). Added dev-only upScaleMethod [skeleton|root|anchor] console command to compare scaling targets in one launch. Raised the character node dump depth to 10.
-
-v0.2.5.0
-- Debug seat preview (Ctrl+F7) now works on foot by targeting the nearest vehicle with passenger seats within ~20 m, with user/local-player/helper style fallbacks. Swapped + / - keys: Ctrl+F2 is Up/plus, Ctrl+F3 is Down/minus. characterScale now scales rendered geometry roots only (mesh + style nodes), keeping the skeleton untouched for uniform scaling and connected limbs. Added upDebugDumpCharacter console command to dump the preview character node tree.
-
-v0.2.4.0
-- characterScale now scales the actual HumanModel skeleton, mesh, and style/clothing/headgear asset nodes (not just the external anchor), and reapplies when character models/styles load. Added scale asset-root diagnostic logging and explicit scale key-direction logging/help text.
-
-v0.2.3.0
-- Tuning keys are Ctrl-only again; enlarged/wider Help Menu while tuning is active; characterScale now scales IK target offsets proportionally so body, limbs, and hats shrink/grow together.
-
-v0.2.2.0
-- Live seat tuning overhaul: all mod keys now use Ctrl+Shift; two Up/Down keys adjust the current mode/axis; live Help Menu status/counter; Done key dumps TUNE DONE values; camera offset/rotation tuning now updates VehicleCamera cache; add characterScale tuning; add action l10n entries.
-
-v0.2.1.0
-- Add pre-Phase 2 harness: live seat tuning hotkeys/console commands (Ctrl+F8..F12, Ctrl+F2..F6), per-chain IK config overrides, offline config validator, upTestRun self-test, and deterministic inspect camera. Hotkeys are visible in the vanilla Help Menu.
+v0.3.0.0
+- Tuned the Valtra T-Series and S-Series passenger seat pose (rootOffset and IK arm/foot offsets) so the hat clears the cab roof and feet/arms sit planted; restored the Ctrl+F7 debug preview toggle with per-frame preview IK/idle/visibility updates, and live tuning now refreshes seat IK chains.
+- Apply the injected vehicle's driver character lower cameraMinDistance (0.1) only while the local player is in the passenger seat, restoring the original value in the driver seat so the passenger camera no longer culls the driver and the driver camera no longer clips the driver's own character (session-only, injected vehicles only).
+- Removed the descoped scaling-experiment code, config attributes, probe/tuning actions, translations, validator checks, and documentation; kept the upTune* console tuning loop, inspect camera, debug character dump, self-test, offline validator, and scripted batch capture (upScaleProbeBatch).
+- Ctrl+F7 seat preview ignores toggling on outside the 20 m range of a vehicle with passenger seats (warning only, no state or camera change) and turns off cleanly using the recorded preview vehicle even after walking away.
+- Added tools/probe_diff.py for offline pixel-diff comparison of batch capture screenshots.
 
 v0.2.0.1
 - Tune Valtra T-Series and S-Series passenger rig inward to stop clipping through the cab side.
@@ -107,31 +35,11 @@ v0.1.0.0
 
     <actions>
         <action name="UP_TOGGLE_DEBUG_SEATS" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_COMBINE_MEMBER" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_PROBE_VIEWS" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_PROBE_PICK_THIS" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_PROBE_PICK_SAME" category="ONFOOT VEHICLE" axisType="HALF"/>
-        <action name="UP_PROBE_PICK_NEITHER" category="ONFOOT VEHICLE" axisType="HALF"/>
     </actions>
 
     <inputBinding>
         <actionBinding action="UP_TOGGLE_DEBUG_SEATS">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f7"/>
-        </actionBinding>
-        <actionBinding action="UP_COMBINE_MEMBER">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f5"/>
-        </actionBinding>
-        <actionBinding action="UP_PROBE_VIEWS">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f1"/>
-        </actionBinding>
-        <actionBinding action="UP_PROBE_PICK_THIS">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f2"/>
-        </actionBinding>
-        <actionBinding action="UP_PROBE_PICK_SAME">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f3"/>
-        </actionBinding>
-        <actionBinding action="UP_PROBE_PICK_NEITHER">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f4"/>
         </actionBinding>
     </inputBinding>
 
@@ -143,7 +51,6 @@ v0.1.0.0
         <sourceFile filename="src/RigBuilder.lua"/>
         <sourceFile filename="src/SeatInjector.lua"/>
         <sourceFile filename="src/InputUtil.lua"/>
-        <sourceFile filename="src/CharacterScaler.lua"/>
         <sourceFile filename="src/ScaleProbe.lua"/>
         <sourceFile filename="src/Tuning.lua"/>
         <sourceFile filename="src/Debug.lua"/>

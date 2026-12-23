@@ -1,6 +1,7 @@
 --[[
     FS25 Universal Passengers
-    Tuning: live seat tuning harness (console commands + hotkeys + dump).
+    Tuning: console-driven live seat tuning harness (config-attribute-space
+    nudging/setting, TUNE DONE dump, deterministic inspect camera).
 
     All tuning writes only local scene-graph state on runtime-created rig nodes;
     nothing is persisted or synced. The shipped config/vehicles.xml remains the
@@ -49,8 +50,6 @@ local function formatVector(vector)
     return formatNumber(vector[1]) .. " " .. formatNumber(vector[2]) .. " " .. formatNumber(vector[3])
 end
 
-local AXIS_NAMES = {"X", "Y", "Z"}
-
 local function isLiveNode(node)
     if node == nil or node == 0 then
         return false
@@ -91,15 +90,6 @@ Tuning.INSPECT_VIEWS = {
 Tuning.INSPECT_VIEW_ORDER = {"side", "front", "driver"}
 Tuning.DRIVER_HEAD_OFFSET = {0, 1.2, 0}
 
-local ACTIONS = {
-    COMBINE_MEMBER = "UP_COMBINE_MEMBER",
-    PROBE_VIEWS = "UP_PROBE_VIEWS",
-    PROBE_PICK_THIS = "UP_PROBE_PICK_THIS",
-    PROBE_PICK_SAME = "UP_PROBE_PICK_SAME",
-    PROBE_PICK_NEITHER = "UP_PROBE_PICK_NEITHER"
-}
-Tuning.ACTIONS = ACTIONS
-
 Tuning.TARGETS = {
     {name = "rootOffset", kind = "translation", node = "root", attr = "rootOffset"},
     {name = "characterRotation", kind = "rotation", node = "character", attr = "characterRotation"},
@@ -131,13 +121,6 @@ for _, chainDef in ipairs(IK_CHAINS) do
     })
 end
 
-table.insert(Tuning.TARGETS, {
-    name = "characterScale",
-    kind = "scale",
-    node = "character",
-    attr = "characterScale"
-})
-
 local TARGET_BY_NAME = {}
 for index, def in ipairs(Tuning.TARGETS) do
     TARGET_BY_NAME[def.name:lower()] = {index = index, def = def}
@@ -147,20 +130,11 @@ Tuning.TRANSLATION_STEP_FINE = 0.01
 Tuning.TRANSLATION_STEP_COARSE = 0.05
 Tuning.ROTATION_STEP_FINE = 1
 Tuning.ROTATION_STEP_COARSE = 5
-Tuning.SCALE_STEP_FINE = 0.01
-Tuning.SCALE_STEP_COARSE = 0.05
 
-Tuning.stepIndex = 1 -- 1 = fine, 2 = coarse
 Tuning.session = nil
 Tuning.inspect = nil
 Tuning.registerWarned = false
 Tuning.ikRefreshWarned = false
-Tuning.helpLimitState = nil
-Tuning.helpStyleActive = false
-Tuning.helpStoreHooked = false
-Tuning.helpWarned = false
-Tuning.vcCharacterLoadedHooked = false
-Tuning.vcSetDirtyHooked = false
 
 ---Find a target definition by config attribute name (case-insensitive).
 -- @param string name
@@ -194,28 +168,12 @@ local function getVehicleLabel(vehicle)
 end
 Tuning.getVehicleLabel = getVehicleLabel
 
-local function getEntryScalar(entry)
-    return entry.baseScale + entry.scaleAccum
-end
-
 local function getEntryValue(entry)
     return addVector(entry.baseAttr, entry.accum)
 end
 
 local function getEntryString(entry)
-    if entry.def.kind == "scale" then
-        return formatNumber(getEntryScalar(entry))
-    end
     return formatVector(getEntryValue(entry))
-end
-
-local function getStateScale(entry)
-    local state = entry ~= nil and entry.state or nil
-    local scaleEntry = state ~= nil and state.targets ~= nil and state.targets.characterScale or nil
-    if scaleEntry ~= nil and scaleEntry.def ~= nil and scaleEntry.def.kind == "scale" then
-        return getEntryScalar(scaleEntry)
-    end
-    return 1.0
 end
 
 ---Find the VehicleCharacter object associated with a rig seat.
@@ -328,38 +286,31 @@ function Tuning.captureRigState(rig, vehicle, rigIndex)
                 vehicleCamera = state.vehicleCamera
             }
 
-            if def.kind == "scale" then
-                local sx, sy, sz = getScale(node)
-                entry.baseNode = {sx, sy, sz}
-                entry.baseScale = rig.characterScale or seatConfig.characterScale or 1.0
-                entry.scaleAccum = 0
+            if def.kind == "translation" then
+                local x, y, z = getTranslation(node)
+                entry.baseNode = {x, y, z}
             else
-                if def.kind == "translation" then
-                    local x, y, z = getTranslation(node)
-                    entry.baseNode = {x, y, z}
-                else
-                    local x, y, z = getRotation(node)
-                    entry.baseNode = {x, y, z}
-                end
-
-                local baseAttr = nil
-                local templateDefault = nil
-                if def.ikField ~= nil then
-                    local effective = rig.ikEffective ~= nil and rig.ikEffective[def.chain] or nil
-                    baseAttr = effective ~= nil and effective[def.ikField] or nil
-                    local defaults = rig.ikDefaults ~= nil and rig.ikDefaults[def.chain] or nil
-                    templateDefault = defaults ~= nil and defaults[def.ikField] or nil
-                    if templateDefault ~= nil then
-                        templateDefault = copyVector(templateDefault)
-                    end
-                else
-                    baseAttr = seatConfig[def.attr]
-                end
-
-                entry.baseAttr = copyVector(baseAttr or {0, 0, 0})
-                entry.templateDefault = templateDefault
-                entry.accum = {0, 0, 0}
+                local x, y, z = getRotation(node)
+                entry.baseNode = {x, y, z}
             end
+
+            local baseAttr = nil
+            local templateDefault = nil
+            if def.ikField ~= nil then
+                local effective = rig.ikEffective ~= nil and rig.ikEffective[def.chain] or nil
+                baseAttr = effective ~= nil and effective[def.ikField] or nil
+                local defaults = rig.ikDefaults ~= nil and rig.ikDefaults[def.chain] or nil
+                templateDefault = defaults ~= nil and defaults[def.ikField] or nil
+                if templateDefault ~= nil then
+                    templateDefault = copyVector(templateDefault)
+                end
+            else
+                baseAttr = seatConfig[def.attr]
+            end
+
+            entry.baseAttr = copyVector(baseAttr or {0, 0, 0})
+            entry.templateDefault = templateDefault
+            entry.accum = {0, 0, 0}
 
             state.targets[def.name] = entry
         end
@@ -409,41 +360,13 @@ function Tuning.applyState(entry)
     local def = entry.def
     local base = entry.baseNode
 
-    if def.kind == "scale" then
-        local scale = getEntryScalar(entry)
-        setScale(entry.node, 1, 1, 1)
-        local state = entry.state
-        if state ~= nil then
-            if state.rig ~= nil then
-                state.rig.characterScale = scale
-            end
-            local vehicleCharacter = state.vehicleCharacter
-            local playerModel = vehicleCharacter ~= nil and vehicleCharacter.playerModel or nil
-            local lastNodes = nil
-            if playerModel ~= nil and UP.CharacterScaler ~= nil then
-                local anchorNode = state.rig ~= nil and state.rig.nodes ~= nil and state.rig.nodes.character or nil
-                local ok, scaleOk, nodes = pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
-                if ok and scaleOk and type(nodes) == "table" and #nodes > 0 then
-                    lastNodes = nodes
-                end
-            end
-            state.lastScaleNodes = lastNodes
-        end
-        if entry.state ~= nil and entry.state.targets ~= nil then
-            for _, other in pairs(entry.state.targets) do
-                if other ~= entry and other.def ~= nil and other.def.ikField == "offset" then
-                    Tuning.applyState(other)
-                end
-            end
-        end
-    elseif def.kind == "translation" then
+    if def.kind == "translation" then
         local x = base[1] + entry.accum[1]
         local y = base[2] + entry.accum[2]
         local z = base[3] + entry.accum[3]
         if def.ikField == "offset" then
             local value = addVector(entry.baseAttr, entry.accum)
-            local scale = getStateScale(entry)
-            x, y, z = value[1] * scale, value[2] * scale, value[3] * scale
+            x, y, z = value[1], value[2], value[3]
         end
         setTranslation(entry.node, x, y, z)
         if def.node == "camera" then
@@ -466,85 +389,6 @@ function Tuning.applyState(entry)
     end
 end
 
-local function findRigForVehicleCharacter(vehicleCharacter)
-    local vehicle = vehicleCharacter ~= nil and vehicleCharacter.vehicle or nil
-    if vehicle == nil then
-        return nil, nil
-    end
-    local spec = vehicle.spec_enterablePassenger
-    local seats = spec ~= nil and spec.passengerSeats or nil
-    local record = UP.SeatInjector ~= nil and UP.SeatInjector.injectedVehicles[vehicle] or nil
-    if seats == nil or record == nil or record.rigs == nil then
-        return nil, nil
-    end
-    for i, seat in ipairs(seats) do
-        if seat.vehicleCharacter == vehicleCharacter then
-            return record.rigs[i], i
-        end
-    end
-    return nil, nil
-end
-
----Re-apply the stored characterScale when a VehicleCharacter model/style loads.
--- @param table vehicleCharacter
-function Tuning.applyStoredScaleToVehicleCharacter(vehicleCharacter)
-    if vehicleCharacter == nil or g_dedicatedServer ~= nil then
-        return
-    end
-    local rig = findRigForVehicleCharacter(vehicleCharacter)
-    if rig == nil then
-        return
-    end
-    local scale = rig.characterScale
-    if scale == nil and rig.seatConfig ~= nil then
-        scale = rig.seatConfig.characterScale
-    end
-    if scale == nil or math.abs(scale - 1.0) < 0.0001 then
-        return
-    end
-    local playerModel = vehicleCharacter.playerModel
-    if playerModel ~= nil and UP.CharacterScaler ~= nil then
-        local anchorNode = rig.nodes ~= nil and rig.nodes.character or nil
-        local methodSpec = rig.seatConfig ~= nil and rig.seatConfig.characterScaleMethod or nil
-        if methodSpec ~= nil and type(UP.CharacterScaler.parseMethodSpec) == "function" then
-            local parsed, err = UP.CharacterScaler.parseMethodSpec(methodSpec)
-            if parsed ~= nil then
-                pcall(UP.CharacterScaler.resetScale, playerModel)
-                pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode}, parsed)
-            elseif UP.warn ~= nil then
-                UP.warn(string.format("invalid characterScaleMethod '%s' on %s seat: %s",
-                    tostring(methodSpec), getVehicleLabel(vehicleCharacter.vehicle), tostring(err)))
-            end
-        else
-            pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
-        end
-    end
-end
-
----Re-apply a character scale under the current CharacterScaler method.
--- Resets any previously scaled node first so switching methods does not leave
--- the old target scaled.
--- @param table|nil rig
--- @param table|nil vehicleCharacter
--- @param number|nil scale
--- @return boolean applied
-function Tuning.reapplyScale(rig, vehicleCharacter, scale)
-    if vehicleCharacter == nil or scale == nil then
-        return false
-    end
-    local playerModel = vehicleCharacter.playerModel
-    if playerModel == nil or UP.CharacterScaler == nil then
-        return false
-    end
-    local anchorNode = rig ~= nil and rig.nodes ~= nil and rig.nodes.character or nil
-    local resetOk = pcall(UP.CharacterScaler.resetScale, playerModel)
-    if not resetOk then
-        return false
-    end
-    local ok, applied = pcall(UP.CharacterScaler.applyScale, playerModel, scale, {anchorNode = anchorNode})
-    return ok and applied == true
-end
-
 local function getSessionRig(session)
     if session == nil or session.rigs == nil then
         return nil
@@ -557,156 +401,6 @@ local function getSessionState(session)
         return nil
     end
     return session.rigStates[session.rigIndex or 1]
-end
-
-local function pushHelpLimit()
-    if InputHelpDisplay == nil then
-        return
-    end
-    if Tuning.helpLimitState == nil then
-        Tuning.helpLimitState = {
-            max = InputHelpDisplay.MAX_NUM_ELEMENTS,
-            high = InputHelpDisplay.MAX_NUM_ELEMENTS_HIGH_PRIORITY
-        }
-    end
-    local originalMax = Tuning.helpLimitState.max or 0
-    InputHelpDisplay.MAX_NUM_ELEMENTS = math.max(originalMax, 16)
-end
-
-local function popHelpLimit()
-    if InputHelpDisplay == nil or Tuning.helpLimitState == nil then
-        return
-    end
-    InputHelpDisplay.MAX_NUM_ELEMENTS = Tuning.helpLimitState.max
-    InputHelpDisplay.MAX_NUM_ELEMENTS_HIGH_PRIORITY = Tuning.helpLimitState.high
-end
-
-local function applyExpandedHelpDimensions(instance)
-    if instance == nil then
-        return
-    end
-    local width, height = instance:scalePixelValuesToScreenVector(800, 34)
-    instance.lineBg:setDimension(width, height)
-    instance.helpAnchorOffsetX, instance.helpAnchorOffsetY = instance:scalePixelValuesToScreenVector(810, -34)
-
-    local partWidth = instance:scalePixelToScreenWidth(7)
-    instance.lineBgLeft:setDimension(partWidth, height)
-    instance.lineBgScale:setDimension(0, height)
-    instance.lineBgRight:setDimension(partWidth, height)
-
-    local comboWidth, comboHeight = instance:scalePixelValuesToScreenVector(800, 68)
-    instance.comboBg:setDimension(comboWidth, comboHeight)
-
-    instance.lineOffsetY = instance:scalePixelToScreenHeight(7)
-    instance.textSize = instance:scalePixelToScreenHeight(18)
-    instance.textOffsetX, instance.textOffsetY = instance:scalePixelValuesToScreenVector(18, 10)
-    instance.comboTextOffsetX, instance.comboTextOffsetY = instance:scalePixelValuesToScreenVector(18, 40)
-    instance.comboSeparatorOffsetX, instance.comboSeparatorOffsetY = instance:scalePixelValuesToScreenVector(0, 34)
-    instance.comboIconWidth, instance.comboIconHeight = instance:scalePixelValuesToScreenVector(32, 32)
-    instance.separatorHorizontal:setDimension(width, g_pixelSizeY)
-
-    local verticalSeparatorHeight = instance:scalePixelToScreenHeight(32)
-    instance.separatorVertical:setDimension(g_pixelSizeX, verticalSeparatorHeight)
-    instance.keyButtonOverlay:setMinWidth(instance:scalePixelToScreenWidth(47))
-    instance.glyphButtonOverlay:setMinWidth(instance:scalePixelToScreenWidth(47))
-end
-
-local function refreshHelpDimensions()
-    local help = g_currentMission ~= nil and g_currentMission.hud ~= nil
-        and g_currentMission.hud.inputHelp or nil
-    if help ~= nil and type(help.storeScaledValues) == "function" then
-        pcall(help.storeScaledValues, help)
-    end
-end
-
-if InputHelpDisplay ~= nil and type(InputHelpDisplay.storeScaledValues) == "function"
-    and not Tuning.helpStoreHooked then
-    Tuning.helpStoreHooked = true
-    local originalStoreScaledValues = InputHelpDisplay.storeScaledValues
-    InputHelpDisplay.storeScaledValues = function(self, ...)
-        local result = originalStoreScaledValues(self, ...)
-        if Tuning.helpStyleActive == true then
-            local ok, err = pcall(applyExpandedHelpDimensions, self)
-            if not ok and not Tuning.helpWarned and UP.warn ~= nil then
-                Tuning.helpWarned = true
-                UP.warn("could not resize tuning help display: " .. tostring(err))
-            end
-        end
-        return result
-    end
-end
-
-local function updateHelpInternal()
-    if g_dedicatedServer ~= nil or UP.InputUtil == nil then
-        return
-    end
-
-    local session = Tuning.session
-    local interactiveHelp = nil
-    local scalerMod = UP.ScaleProbe
-    if scalerMod ~= nil and type(scalerMod.getInteractiveHelp) == "function" then
-        local ok, help = pcall(scalerMod.getInteractiveHelp)
-        if ok and help ~= nil then
-            interactiveHelp = help
-        end
-    end
-
-    local active = session ~= nil or interactiveHelp ~= nil
-    if active then
-        pushHelpLimit()
-    else
-        popHelpLimit()
-    end
-
-    local styleChanged = (Tuning.helpStyleActive == true) ~= active
-    Tuning.helpStyleActive = active
-    if styleChanged then
-        refreshHelpDimensions()
-    end
-
-    local probeViewsText = "Probe views: all"
-    if scalerMod ~= nil and type(scalerMod.getSelectedViewsLabel) == "function" then
-        local labelOk, label = pcall(scalerMod.getSelectedViewsLabel)
-        if labelOk and label ~= nil then
-            probeViewsText = "Probe views: " .. tostring(label)
-        end
-    end
-
-    local pickThisText = "THIS: A"
-    local pickSameText = "Same"
-    local pickNeitherText = "Neither"
-    local responseVisible = false
-    if interactiveHelp ~= nil and (interactiveHelp.trial or 0) > 0 then
-        responseVisible = true
-        if interactiveHelp.showing == "B" then
-            pickThisText = "THIS: B"
-        else
-            pickThisText = "THIS: A"
-        end
-    end
-
-    UP.InputUtil.setActionVisible(ACTIONS.COMBINE_MEMBER, true)
-    UP.InputUtil.setActionText(ACTIONS.COMBINE_MEMBER, "Run Scale Probe")
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_VIEWS, true)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_VIEWS, probeViewsText)
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_THIS, responseVisible)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_THIS, pickThisText)
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_SAME, responseVisible)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_SAME, pickSameText)
-    UP.InputUtil.setActionVisible(ACTIONS.PROBE_PICK_NEITHER, responseVisible)
-    UP.InputUtil.setActionText(ACTIONS.PROBE_PICK_NEITHER, pickNeitherText)
-end
-
----Refresh the live Help Menu labels/visibility for the current tuning state.
-function Tuning.updateHelp()
-    if g_dedicatedServer ~= nil then
-        return
-    end
-    local ok, err = pcall(updateHelpInternal)
-    if not ok and not Tuning.helpWarned and UP.warn ~= nil then
-        Tuning.helpWarned = true
-        UP.warn("could not update tuning help labels: " .. tostring(err))
-    end
 end
 
 ---Find the occupied injected vehicle, else the nearest injected vehicle within 20 m.
@@ -772,9 +466,6 @@ function Tuning.bind(vehicle, record, rigIndex)
     local rigStates = {}
     for i, rig in ipairs(record.rigs) do
         rigStates[i] = Tuning.captureRigState(rig, vehicle, i)
-        if rigStates[i].vehicleCharacter ~= nil then
-            Tuning.applyStoredScaleToVehicleCharacter(rigStates[i].vehicleCharacter)
-        end
     end
 
     Tuning.session = {
@@ -784,11 +475,9 @@ function Tuning.bind(vehicle, record, rigIndex)
         rigs = record.rigs,
         rigStates = rigStates,
         rigIndex = selected,
-        targetIndex = 1,
-        axisIndex = 1
+        targetIndex = 1
     }
 
-    Tuning.updateHelp()
     return true, string.format("TUNE session bound: %s (%d rig(s), seat %d, mode=%s)",
         getVehicleLabel(vehicle), #record.rigs, selected, Tuning.TARGETS[1].name)
 end
@@ -840,16 +529,6 @@ function Tuning.stop()
             UP.log("TUNE session ended")
         end
     end
-    Tuning.updateHelp()
-end
-
----Toggle tuning mode on/off.
-function Tuning.toggle()
-    if Tuning.session ~= nil then
-        Tuning.stop()
-        return false, "TUNE session ended"
-    end
-    return Tuning.start()
 end
 
 ---Ensure an active, still-valid tuning session exists.
@@ -882,57 +561,10 @@ function Tuning.setTargetByName(name)
     if UP.log ~= nil then
         UP.log("TUNE mode: " .. def.name)
     end
-    Tuning.updateHelp()
     return true, def.name
-end
-
----Cycle the active tuning target/mode.
--- @return boolean ok, string message
-function Tuning.cycleMode()
-    local session = Tuning.session
-    if session == nil then
-        return false, "no active tuning session"
-    end
-    session.targetIndex = (session.targetIndex % #Tuning.TARGETS) + 1
-    local def = Tuning.TARGETS[session.targetIndex]
-    if UP.log ~= nil then
-        UP.log("TUNE mode: " .. def.name)
-    end
-    Tuning.updateHelp()
-    return true, def.name
-end
-Tuning.cycleTarget = Tuning.cycleMode
-
----Cycle the active axis X -> Y -> Z.
--- @return boolean ok, string message
-function Tuning.cycleAxis()
-    local session = Tuning.session
-    if session == nil then
-        return false, "no active tuning session"
-    end
-    session.axisIndex = ((session.axisIndex or 1) % 3) + 1
-    local axisName = AXIS_NAMES[session.axisIndex]
-    if UP.log ~= nil then
-        UP.log("TUNE axis: " .. axisName)
-    end
-    Tuning.updateHelp()
-    return true, axisName
-end
-
----Toggle fine/coarse nudge steps.
--- @return boolean ok, string message
-function Tuning.toggleStep()
-    Tuning.stepIndex = (Tuning.stepIndex % 2) + 1
-    local mode = Tuning.stepIndex == 1 and "fine" or "coarse"
-    if UP.log ~= nil then
-        UP.log("TUNE step: " .. mode)
-    end
-    Tuning.updateHelp()
-    return true, mode
 end
 
 ---Add a config-attribute-space delta to a named target.
--- For scalar characterScale, only dx is used as the uniform delta.
 -- @param string attrName
 -- @param number dx
 -- @param number dy
@@ -953,43 +585,19 @@ function Tuning.nudgeAttr(attrName, dx, dy, dz)
         return false, "mode '" .. def.name .. "' is not available on this rig"
     end
 
-    if def.kind == "scale" then
-        entry.scaleAccum = entry.scaleAccum + (dx or 0)
-    else
-        entry.accum[1] = entry.accum[1] + dx
-        entry.accum[2] = entry.accum[2] + dy
-        entry.accum[3] = entry.accum[3] + dz
-    end
+    entry.accum[1] = entry.accum[1] + dx
+    entry.accum[2] = entry.accum[2] + dy
+    entry.accum[3] = entry.accum[3] + dz
     Tuning.applyState(entry)
 
     local message = string.format('%s="%s"', def.name, getEntryString(entry))
     if UP.log ~= nil then
         UP.log("TUNE nudge " .. message)
-        if def.kind == "scale" then
-            local state = getSessionState(session)
-            local nodes = state ~= nil and state.lastScaleNodes or nil
-            local names = {}
-            for _, node in ipairs(nodes or {}) do
-                local name = "?"
-                if node ~= nil and entityExists(node) and getName ~= nil then
-                    local ok, nodeName = pcall(getName, node)
-                    if ok and nodeName ~= nil then
-                        name = tostring(nodeName)
-                    end
-                end
-                names[#names + 1] = name
-            end
-            local method = UP.CharacterScaler ~= nil and UP.CharacterScaler.method or "?"
-            UP.log(string.format("TUNE scale %s (method=%s) applied to node '%s'",
-                formatNumber(getEntryScalar(entry)), tostring(method), table.concat(names, ", ")))
-        end
     end
-    Tuning.updateHelp()
     return true, message
 end
 
 ---Set a named target to absolute config-attribute-space values.
--- For scalar characterScale, x is the uniform scale value.
 -- @param string attrName
 -- @param number x
 -- @param number y
@@ -1010,70 +618,14 @@ function Tuning.setAttr(attrName, x, y, z)
         return false, "mode '" .. def.name .. "' is not available on this rig"
     end
 
-    if def.kind == "scale" then
-        entry.scaleAccum = x - entry.baseScale
-    else
-        entry.accum = subVector({x, y, z}, entry.baseAttr)
-    end
+    entry.accum = subVector({x, y, z}, entry.baseAttr)
     Tuning.applyState(entry)
 
     local message = string.format('%s="%s"', def.name, getEntryString(entry))
     if UP.log ~= nil then
         UP.log("TUNE set " .. message)
     end
-    Tuning.updateHelp()
     return true, message
-end
-
----Nudge the currently selected mode/axis with the active step size.
--- @param integer sign -1 = down/minus, 1 = up/plus
--- @param string|nil sourceKey Optional action key for diagnostic logging
--- @return boolean ok, string message
-function Tuning.nudgeSelected(sign, sourceKey)
-    local session = Tuning.session
-    if session == nil then
-        return false, "no active tuning session"
-    end
-    local def = Tuning.TARGETS[session.targetIndex]
-    if def == nil then
-        return false, "no mode selected"
-    end
-
-    local step
-    if def.kind == "rotation" then
-        step = Tuning.stepIndex == 2 and Tuning.ROTATION_STEP_COARSE or Tuning.ROTATION_STEP_FINE
-    elseif def.kind == "scale" then
-        step = Tuning.stepIndex == 2 and Tuning.SCALE_STEP_COARSE or Tuning.SCALE_STEP_FINE
-    else
-        step = Tuning.stepIndex == 2 and Tuning.TRANSLATION_STEP_COARSE or Tuning.TRANSLATION_STEP_FINE
-    end
-
-    local ok, message
-    if def.kind == "scale" then
-        ok, message = Tuning.nudgeAttr(def.name, sign * step, 0, 0)
-    else
-        local axis = session.axisIndex or 1
-        local delta = {0, 0, 0}
-        delta[axis] = sign * step
-        ok, message = Tuning.nudgeAttr(def.name, delta[1], delta[2], delta[3])
-    end
-
-    if ok and UP.log ~= nil then
-        UP.log(string.format("TUNE key %s (%s) -> %s",
-            tostring(sourceKey or "?"),
-            sign < 0 and "DOWN/minus" or "UP/plus",
-            tostring(message)))
-    end
-    return ok, message
-end
-
-local function formatScaleMethodSpec(method)
-    method = tostring(method or "?")
-    if method == "combined" and UP.CharacterScaler ~= nil
-        and type(UP.CharacterScaler.formatCombinedSet) == "function" then
-        return "combined:" .. UP.CharacterScaler.formatCombinedSet()
-    end
-    return method
 end
 
 local function buildDumpLine(vehicle, rig, state, seatIndex)
@@ -1085,20 +637,14 @@ local function buildDumpLine(vehicle, rig, state, seatIndex)
     for _, def in ipairs(Tuning.TARGETS) do
         local entry = state.targets[def.name]
         if entry ~= nil then
-            if def.kind == "scale" then
-                addAttr(def.name, formatNumber(getEntryScalar(entry)))
-                local method = UP.CharacterScaler ~= nil and UP.CharacterScaler.method or "?"
-                addAttr("scaleMethod", formatScaleMethodSpec(method))
-            else
-                local value = getEntryValue(entry)
-                if def.ikField ~= nil then
-                    local defaultValue = entry.templateDefault or {0, 0, 0}
-                    if vectorsDiffer(value, defaultValue) then
-                        addAttr(def.name, formatVector(value))
-                    end
-                else
+            local value = getEntryValue(entry)
+            if def.ikField ~= nil then
+                local defaultValue = entry.templateDefault or {0, 0, 0}
+                if vectorsDiffer(value, defaultValue) then
                     addAttr(def.name, formatVector(value))
                 end
+            else
+                addAttr(def.name, formatVector(value))
             end
         end
     end
@@ -1547,7 +1093,7 @@ function Tuning.setInspectView(viewName)
     return true, "inspect view=" .. tostring(resolved.name)
 end
 
----Start the deterministic inspect camera (agent fallback only).
+---Start the deterministic inspect camera.
 -- @param table|nil offset Optional vehicle-local offset from the seat anchor
 -- @param string|nil viewName Optional named view (side/front/driver)
 -- @return boolean ok, string message
@@ -1752,61 +1298,6 @@ function Tuning.toggleInspect()
     return Tuning.startInspect()
 end
 
----Cycle the ScaleProbe inspect-view preset (Help Menu Ctrl+F1 action).
--- @param integer|nil direction 1 = next (default), -1 = previous
--- @return boolean ok, string message
-function Tuning.cycleProbeViews(direction)
-    if g_dedicatedServer ~= nil then
-        return false, "unavailable on dedicated server"
-    end
-    if UP.ScaleProbe == nil or type(UP.ScaleProbe.cycleViewPreset) ~= "function" then
-        return false, "ScaleProbe unavailable"
-    end
-    local label, views = UP.ScaleProbe.cycleViewPreset(direction or 1)
-    local viewText = type(views) == "table" and table.concat(views, ",") or tostring(label)
-    if UP.log ~= nil then
-        UP.log(string.format("TUNE probe views: %s (%s)", tostring(label), viewText))
-    end
-    Tuning.updateHelp()
-    return true, label
-end
-
----Handle a registered tuning input action.
-function Tuning.onAction(actionName)
-    if g_dedicatedServer ~= nil then
-        return
-    end
-    local key = actionName
-    if UP.InputUtil ~= nil and UP.InputUtil.resolveActionKey ~= nil then
-        key = UP.InputUtil.resolveActionKey(actionName) or actionName
-    end
-
-    if key == ACTIONS.COMBINE_MEMBER then
-        if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.run) == "function" then
-            local ok, result = pcall(UP.ScaleProbe.run)
-            if not ok and UP.warn ~= nil then
-                UP.warn("scale probe failed: " .. tostring(result))
-            end
-        elseif UP.warn ~= nil then
-            UP.warn("ScaleProbe unavailable; Ctrl+F5 disabled")
-        end
-    elseif key == ACTIONS.PROBE_VIEWS then
-        Tuning.cycleProbeViews(1)
-    elseif key == ACTIONS.PROBE_PICK_THIS then
-        if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.submitResponse) == "function" then
-            pcall(UP.ScaleProbe.submitResponse, "this")
-        end
-    elseif key == ACTIONS.PROBE_PICK_SAME then
-        if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.submitResponse) == "function" then
-            pcall(UP.ScaleProbe.submitResponse, "same")
-        end
-    elseif key == ACTIONS.PROBE_PICK_NEITHER then
-        if UP.ScaleProbe ~= nil and type(UP.ScaleProbe.submitResponse) == "function" then
-            pcall(UP.ScaleProbe.submitResponse, "neither")
-        end
-    end
-end
-
 -- Console command callbacks -------------------------------------------------
 
 function Tuning:consoleCommandStart(seatIndex)
@@ -1848,14 +1339,6 @@ function Tuning:consoleCommandSet(attr, x, y, z)
     if def == nil then
         return "unknown mode '" .. tostring(attr) .. "'"
     end
-    if def.kind == "scale" then
-        local xv = tonumber(x)
-        if xv == nil then
-            return "usage: upTuneSet characterScale <value>"
-        end
-        local setOk, setMessage = Tuning.setAttr(def.name, xv, xv, xv)
-        return setMessage
-    end
     local xv, yv, zv = tonumber(x), tonumber(y), tonumber(z)
     if xv == nil or yv == nil or zv == nil then
         return "usage: upTuneSet <mode> <x> <y> <z>"
@@ -1876,14 +1359,6 @@ function Tuning:consoleCommandNudge(attr, dx, dy, dz)
     if def == nil then
         return "unknown mode '" .. tostring(attr) .. "'"
     end
-    if def.kind == "scale" then
-        local dxv = tonumber(dx)
-        if dxv == nil then
-            return "usage: upTuneNudge characterScale <delta>"
-        end
-        local nudgeOk, nudgeMessage = Tuning.nudgeAttr(def.name, dxv, 0, 0)
-        return nudgeMessage
-    end
     local dxv, dyv, dzv = tonumber(dx), tonumber(dy), tonumber(dz)
     if dxv == nil or dyv == nil or dzv == nil then
         return "usage: upTuneNudge <mode> <dx> <dy> <dz>"
@@ -1902,222 +1377,6 @@ end
 
 function Tuning:consoleCommandDone()
     return Tuning:consoleCommandPrint()
-end
-
-local function formatParsedScaleSpec(parsed)
-    if parsed ~= nil and parsed.method == "combined" then
-        if UP.CharacterScaler ~= nil and type(UP.CharacterScaler.formatCombinedSet) == "function" then
-            return "combined:" .. UP.CharacterScaler.formatCombinedSet()
-        end
-        return "combined"
-    end
-    return parsed ~= nil and parsed.method or "?"
-end
-
-local function applyParsedScaleSpec(parsed)
-    local scaler = UP.CharacterScaler
-    if scaler == nil or parsed == nil then
-        return false, "CharacterScaler unavailable"
-    end
-    if parsed.method == "combined" and parsed.members ~= nil then
-        local ordered = {}
-        for _, member in ipairs(scaler.MEMBER_ORDER or {}) do
-            if parsed.members[member] then
-                table.insert(ordered, member)
-            end
-        end
-        local ok, err = scaler.setCombinedMembers(ordered)
-        if not ok then
-            return false, err
-        end
-    end
-    scaler.method = parsed.method
-    scaler.currentSpec = parsed
-    if type(scaler.syncRecipeIndex) == "function" then
-        scaler.syncRecipeIndex()
-    end
-    return true
-end
-
-function Tuning:consoleCommandScaleMethod(method)
-    if g_dedicatedServer ~= nil then
-        return "unavailable on dedicated server"
-    end
-    if UP.CharacterScaler == nil then
-        return "CharacterScaler unavailable"
-    end
-    if method == nil or method == "" then
-        local parsed = UP.CharacterScaler.parseMethodSpec(UP.CharacterScaler.method or "geoRoot")
-        return "scale method=" .. formatParsedScaleSpec(parsed)
-    end
-    local parsed, err = UP.CharacterScaler.parseMethodSpec(method)
-    if parsed == nil then
-        local names = {}
-        for _, candidate in ipairs(UP.CharacterScaler.METHODS or {"combined", "skeleton", "components", "root", "anchor", "link", "geo", "geoRoot", "geoSkel", "geoAnchor", "perBone"}) do
-            table.insert(names, candidate)
-        end
-        return "usage: upScaleMethod [combined[:members]|" .. table.concat(names, "|") .. "] (" .. tostring(err) .. ")"
-    end
-    return Tuning.applyScaleMethod(method)
-end
-
----Reset all applied character scale targets and re-apply the stored scale
--- under the current CharacterScaler method/membership.
--- @return number currentScale, boolean appliedAny
-function Tuning.recomposeScale()
-    local currentScale = 1.0
-    local appliedAny = false
-    local session = Tuning.session
-    if session ~= nil and session.rigs ~= nil and session.rigStates ~= nil then
-        for i, rig in ipairs(session.rigs) do
-            local state = session.rigStates[i]
-            local scale = nil
-            if state ~= nil and state.targets ~= nil and state.targets.characterScale ~= nil then
-                scale = getEntryScalar(state.targets.characterScale)
-                currentScale = scale
-            elseif rig ~= nil then
-                scale = rig.characterScale or (rig.seatConfig ~= nil and rig.seatConfig.characterScale) or 1.0
-                currentScale = scale
-            end
-            local vehicleCharacter = state ~= nil and state.vehicleCharacter or nil
-            if Tuning.reapplyScale(rig, vehicleCharacter, scale) then
-                appliedAny = true
-            end
-        end
-    elseif UP.SeatInjector ~= nil then
-        for vehicle, record in pairs(UP.SeatInjector.injectedVehicles) do
-            if vehicle ~= nil and type(record) == "table" and record.rigs ~= nil then
-                local spec = vehicle.spec_enterablePassenger
-                local seats = spec ~= nil and spec.passengerSeats or nil
-                for i, rig in ipairs(record.rigs) do
-                    local scale = rig.characterScale or (rig.seatConfig ~= nil and rig.seatConfig.characterScale) or 1.0
-                    currentScale = scale
-                    local seat = seats ~= nil and seats[i] or nil
-                    local vehicleCharacter = seat ~= nil and seat.vehicleCharacter or nil
-                    if Tuning.reapplyScale(rig, vehicleCharacter, scale) then
-                        appliedAny = true
-                    end
-                end
-            end
-        end
-    end
-    return currentScale, appliedAny
-end
-
----Switch the active characterScale method/spec and re-apply the current
--- stored scale to the bound session (or registry fallback).
--- @param string method Method name or combined:<members> spec
--- @return string message
-function Tuning.applyScaleMethod(method)
-    if UP.CharacterScaler == nil then
-        return "CharacterScaler unavailable"
-    end
-    local parsed, err = UP.CharacterScaler.parseMethodSpec(method)
-    if parsed == nil then
-        return string.format("invalid scale method spec '%s': %s", tostring(method), tostring(err))
-    end
-    local ok, setErr = applyParsedScaleSpec(parsed)
-    if not ok then
-        return tostring(setErr)
-    end
-    local currentScale, appliedAny = Tuning.recomposeScale()
-    local specText = formatParsedScaleSpec(parsed)
-
-    if UP.log ~= nil then
-        UP.log(string.format("TUNE scale method switched to %s (current scale %s)",
-            specText, formatNumber(currentScale)))
-    end
-    Tuning.updateHelp()
-    local result = string.format("scale method=%s (current scale %s)",
-        specText, formatNumber(currentScale))
-    if not appliedAny then
-        result = result .. " (no loaded character model to reapply)"
-    end
-    return result
-end
-
----Cycle the named characterScale recipe via hotkey (Ctrl+F6 next; Ctrl+F4 is
--- the scale probe) and atomically reset + re-compose the stored scale.
--- @param integer|nil direction 1 = next (default), -1 = previous
--- @return boolean ok, string message
-function Tuning.cycleRecipe(direction)
-    if g_dedicatedServer ~= nil then
-        return false, "unavailable on dedicated server"
-    end
-    local scaler = UP.CharacterScaler
-    if scaler == nil or type(scaler.cycleRecipe) ~= "function" then
-        return false, "CharacterScaler recipes unavailable"
-    end
-    local index, name, spec, err = scaler.cycleRecipe(direction)
-    if index == nil then
-        local message = tostring(err or "no recipe")
-        if UP.warn ~= nil then
-            UP.warn("TUNE recipe cycle failed: " .. message)
-        end
-        return false, message
-    end
-    local currentScale, appliedAny = Tuning.recomposeScale()
-    local total = #(scaler.RECIPES or {})
-    local message = string.format("TUNE recipe: %d/%d %s (%s) (current scale %s)",
-        index, total, name, spec, formatNumber(currentScale))
-    if UP.log ~= nil then
-        UP.log(message)
-    end
-    Tuning.updateHelp()
-    local result = string.format("recipe %d/%d %s (%s) (current scale %s)",
-        index, total, name, spec, formatNumber(currentScale))
-    if not appliedAny then
-        result = result .. " (no loaded character model to reapply)"
-    end
-    return true, result
-end
-
----Console command upScaleCombine callback: set exact combined membership.
--- @return string message
-function Tuning:consoleCommandScaleCombine(...)
-    if g_dedicatedServer ~= nil then
-        return "unavailable on dedicated server"
-    end
-    if UP.CharacterScaler == nil or type(UP.CharacterScaler.setCombinedMembers) ~= "function" then
-        return "CharacterScaler combined membership unavailable"
-    end
-    local order = UP.CharacterScaler.MEMBER_ORDER or {"skeleton", "components", "root", "anchor"}
-    local usage = "usage: upScaleCombine [" .. table.concat(order, "|") .. "]..."
-
-    local memberList = {}
-    local argCount = select("#", ...)
-    local args = {...}
-    for i = 1, argCount do
-        local value = args[i]
-        if value ~= nil then
-            for token in tostring(value):gmatch("%S+") do
-                table.insert(memberList, token:lower())
-            end
-        end
-    end
-
-    if #memberList == 0 then
-        return string.format("combined set = %s; %s",
-            UP.CharacterScaler.formatCombinedSet(), usage)
-    end
-
-    local ok, err = UP.CharacterScaler.setCombinedMembers(memberList)
-    if not ok then
-        return tostring(err) .. "; " .. usage
-    end
-    if type(UP.CharacterScaler.syncRecipeIndex) == "function" then
-        UP.CharacterScaler.syncRecipeIndex()
-    end
-
-    local setText = UP.CharacterScaler.formatCombinedSet()
-    if UP.log ~= nil then
-        UP.log("TUNE combined set = " .. setText)
-    end
-    if UP.CharacterScaler.method == "combined" then
-        Tuning.recomposeScale()
-    end
-    Tuning.updateHelp()
-    return "combined set = " .. setText
 end
 
 function Tuning:consoleCommandInspect(arg1, arg2, arg3, arg4)
@@ -2167,68 +1426,9 @@ function Tuning:consoleCommandInspect(arg1, arg2, arg3, arg4)
     return startMessage
 end
 
--- VehicleCharacter model-load hooks ---------------------------------------
-
-local function installVehicleCharacterHooks()
-    if g_dedicatedServer ~= nil or VehicleCharacter == nil then
-        return
-    end
-    if type(VehicleCharacter.characterLoaded) == "function" and not Tuning.vcCharacterLoadedHooked then
-        Tuning.vcCharacterLoadedHooked = true
-        local original = VehicleCharacter.characterLoaded
-        VehicleCharacter.characterLoaded = function(self, ...)
-            local result = original(self, ...)
-            pcall(Tuning.applyStoredScaleToVehicleCharacter, self)
-            return result
-        end
-    end
-    if type(VehicleCharacter.setDirty) == "function" and not Tuning.vcSetDirtyHooked then
-        Tuning.vcSetDirtyHooked = true
-        local original = VehicleCharacter.setDirty
-        VehicleCharacter.setDirty = function(self, setAllDirty)
-            local result = original(self, setAllDirty)
-            if setAllDirty then
-                pcall(Tuning.applyStoredScaleToVehicleCharacter, self)
-            end
-            return result
-        end
-    end
-end
-
-installVehicleCharacterHooks()
-
 -- Registration --------------------------------------------------------------
 
 if g_dedicatedServer == nil then
-    if UP.InputUtil ~= nil then
-        local playerContext = PlayerInputComponent ~= nil and PlayerInputComponent.INPUT_CONTEXT_NAME or "PLAYER"
-        local vehicleContext = Vehicle ~= nil and Vehicle.INPUT_CONTEXT_NAME or "VEHICLE"
-
-        Tuning.playerTarget = UP.InputUtil.createTarget(playerContext, Tuning.onAction)
-        Tuning.vehicleTarget = UP.InputUtil.createTarget(vehicleContext, Tuning.onAction)
-
-        local function addAction(actionKey, text, visible)
-            local options = {
-                text = text,
-                logLabel = "tuning action registered: ",
-                priority = GS_PRIO_LOW,
-                visible = visible == true
-            }
-            UP.InputUtil.addAction(playerContext, Tuning.playerTarget, actionKey, options)
-            UP.InputUtil.addAction(vehicleContext, Tuning.vehicleTarget, actionKey, options)
-        end
-
-        addAction(ACTIONS.COMBINE_MEMBER, "Run Scale Probe", true)
-        addAction(ACTIONS.PROBE_VIEWS, "Probe views: all", true)
-        addAction(ACTIONS.PROBE_PICK_THIS, "THIS: A", false)
-        addAction(ACTIONS.PROBE_PICK_SAME, "Same", false)
-        addAction(ACTIONS.PROBE_PICK_NEITHER, "Neither", false)
-
-        Tuning.updateHelp()
-    elseif UP.warn ~= nil then
-        UP.warn("InputUtil unavailable; tuning keys disabled")
-    end
-
     if addConsoleCommand ~= nil then
         local commands = {
             {"upTuneStart", "Bind live seat tuning to the occupied or nearest injected vehicle", "consoleCommandStart", "seatIndex[optional]"},
@@ -2237,9 +1437,7 @@ if g_dedicatedServer == nil then
             {"upTuneNudge", "Nudge a live tuning attribute by config-space deltas", "consoleCommandNudge", "attr; dx; dy; dz"},
             {"upTunePrint", "Log the current TUNE DONE attribute line(s)", "consoleCommandPrint"},
             {"upTuneDone", "Log the current TUNE DONE attribute line(s)", "consoleCommandDone"},
-            {"upTuneInspect", "Toggle the deterministic inspect camera", "consoleCommandInspect", "[on|off|toggle]; [x]; [y]; [z]"},
-            {"upScaleMethod", "Switch characterScale target method (dev-only diagnostic)", "consoleCommandScaleMethod", "[combined[:members]|skeleton|components|root|anchor|link|geo|geoRoot|geoSkel|geoAnchor|perBone]"},
-            {"upScaleCombine", "Deprecated dev-only: set the combined characterScale member set", "consoleCommandScaleCombine", "[skeleton|components|root|anchor]..."}
+            {"upTuneInspect", "Toggle the deterministic inspect camera", "consoleCommandInspect", "[on|off|toggle]; [x]; [y]; [z]"}
         }
         for _, command in ipairs(commands) do
             local ok, err

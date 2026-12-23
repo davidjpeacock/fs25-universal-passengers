@@ -17,12 +17,8 @@ DEFAULT_GAME_DIR = "/games/SteamLibrary/steamapps/common/Farming Simulator 25"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = REPO_ROOT / "config" / "vehicles.xml"
 RIG_BUILDER = REPO_ROOT / "src" / "RigBuilder.lua"
-CHARACTER_SCALER = REPO_ROOT / "src" / "CharacterScaler.lua"
 MODDESC_PATH = REPO_ROOT / "modDesc.xml"
 TRANSLATION_PATH = REPO_ROOT / "translations" / "translation_en.xml"
-
-DEFAULT_SCALE_METHODS = ["combined", "skeleton", "components", "root", "anchor", "link", "geo", "geoRoot", "geoSkel", "geoAnchor", "perBone", "geoPerBone", "attachments", "styleRoots", "characterLink", "skeletonRoot", "animationRoot", "playerF", "composite"]
-DEFAULT_COMBINED_MEMBERS = ["skeleton", "components", "root", "anchor"]
 
 MAPPING_ATTRS = [
     "anchorMapping",
@@ -209,25 +205,6 @@ def parse_template_keys(path):
     return keys
 
 
-def parse_string_array(path, field):
-    """Parse a simple `Name.field = {"a", "b", ...}` Lua string array."""
-    if not path.is_file():
-        return []
-    src = path.read_text(encoding="utf-8", errors="replace")
-    src = re.sub(r"--\[\[.*?\]\]", "", src, flags=re.S)
-    src = re.sub(r"--[^\n]*", "", src)
-    pattern = r"CharacterScaler\." + re.escape(field) + r"\s*=\s*\{([^}]*)\}"
-    match = re.search(pattern, src)
-    if match is None:
-        return []
-    values = []
-    for quoted in re.findall(r'"([^"]+)"|\'([^\']+)\'', match.group(1)):
-        value = quoted[0] or quoted[1]
-        if value:
-            values.append(value)
-    return values
-
-
 def main():
     game_dir = Path(os.environ.get("FS25_GAME_DIR", DEFAULT_GAME_DIR))
     config_path = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_CONFIG
@@ -260,13 +237,6 @@ def main():
         emit(False, f"could not parse RigBuilder.TEMPLATES from {RIG_BUILDER}")
     else:
         emit(True, f"RigBuilder templates parsed: {', '.join(sorted(template_keys))}")
-
-    known_scale_methods = parse_string_array(CHARACTER_SCALER, "METHODS") or DEFAULT_SCALE_METHODS
-    if not known_scale_methods:
-        known_scale_methods = DEFAULT_SCALE_METHODS
-    known_combined_members = parse_string_array(CHARACTER_SCALER, "MEMBER_ORDER") or DEFAULT_COMBINED_MEMBERS
-    if not known_combined_members:
-        known_combined_members = DEFAULT_COMBINED_MEMBERS
 
     # Check action l10n entries so the game does not log missing-l10n warnings.
     if MODDESC_PATH.is_file() and TRANSLATION_PATH.is_file():
@@ -409,58 +379,6 @@ def main():
             emit(attach in VALID_ATTACH,
                  f"{seat_label}: attach '{attach}' "
                  + ("valid" if attach in VALID_ATTACH else "invalid (expected deployedParent or anchorParent)"))
-
-            # Optional scalar characterScale must be a positive finite number.
-            scale_value = seat_el.get("characterScale")
-            if scale_value is not None:
-                try:
-                    scale_number = float(scale_value)
-                    scale_valid = math.isfinite(scale_number) and scale_number > 0
-                except ValueError:
-                    scale_valid = False
-                emit(scale_valid, f"{seat_label}: scalar characterScale "
-                                  + (f"valid ({scale_value})" if scale_valid else f"invalid '{scale_value}' (expected positive number)"))
-
-            # Optional characterScaleMethod: single method name or combined:member+...
-            scale_method_value = seat_el.get("characterScaleMethod")
-            if scale_method_value is not None:
-                raw = scale_method_value.strip()
-                known_scale_lower = {m.lower(): m for m in known_scale_methods}
-                known_members_lower = {m.lower(): m for m in known_combined_members}
-                method_valid = True
-                reason = ""
-                if ":" in raw:
-                    method_name, member_part = raw.split(":", 1)
-                    method_name = method_name.strip().lower()
-                    members = [tok.strip().lower() for tok in member_part.split("+") if tok.strip()]
-                    if method_name != "combined":
-                        method_valid = False
-                        reason = "members are only allowed with combined"
-                    elif method_name not in known_scale_lower:
-                        method_valid = False
-                        reason = f"unknown method '{method_name}'"
-                    elif not members:
-                        method_valid = False
-                        reason = "combined requires at least one member"
-                    else:
-                        bad_members = [m for m in members if m not in known_members_lower]
-                        if bad_members:
-                            method_valid = False
-                            reason = "unknown combined member(s): " + ", ".join(bad_members)
-                else:
-                    method_name = raw.lower()
-                    if method_name not in known_scale_lower:
-                        method_valid = False
-                        reason = f"unknown method '{method_name}'"
-                emit(method_valid, f"{seat_label}: characterScaleMethod "
-                                   + (f"valid ({scale_method_value})" if method_valid else f"invalid '{scale_method_value}' ({reason})"))
-                if method_valid and (raw.lower() == "combined" or raw.lower().startswith("combined:")):
-                    print(f"[WARN] {seat_label}: characterScaleMethod uses deprecated combined method "
-                          f"({scale_method_value}); prefer an exactly-once geo* recipe")
-
-            if scale_value is not None and scale_method_value is None:
-                print(f"[WARN] {seat_label}: characterScale set without characterScaleMethod "
-                      f"(inherits module default recipe GEO+ROOT / geoRoot)")
 
     if failures > 0:
         print(f"[FAIL] {failures} check(s) failed")

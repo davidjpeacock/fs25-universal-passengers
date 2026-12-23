@@ -1,19 +1,31 @@
 # FS25 Universal Passengers
 
-A Farming Simulator 25 script mod that enables multiplayer passenger seats on all
-base-game vehicles that have a passenger seat, and unlocks passenger seats in
-singleplayer.
+A Farming Simulator 25 script mod that adds passenger seats to base-game
+vehicles that have a passenger seat, using runtime seat injection, and unlocks
+passenger seats in singleplayer.
 
 ## Status
 
-Phase 1: Valtra T-Series and S-Series runtime seat injection (rig, IK targets,
-indoor camera, exit point) plus singleplayer unlock. Development tooling now
-centers on the interactive A/B `characterScale` screening and adaptive local
-refinement probe (Ctrl+F5) with a simplified Help Menu using grouped
-function-key response rows. Backend
-seat-tuning functions, the inspect camera, `CharacterScaler`, the offline config
-validator, the self-test sweep, and console-only diagnostics remain available to
-developers.
+- **Phase 1:** Valtra T-Series and S-Series runtime seat injection (rig, IK
+  targets, indoor camera, exit point) plus singleplayer unlock.
+- **Stage A:** Valtra T/S seat pose tuned in `config/vehicles.xml`
+  (`rootOffset="-0.1 -0.1 0.07"`, IK arm offsets `y=0.21`, IK foot offsets
+  `y=-0.43`, `characterRotation="0 0 0"` T-Series / `"5 0 0"` S-Series).
+  Restored the Ctrl+F7 preview action/binding; preview IK/idle/visibility
+  updates per frame; live tuning refreshes seat IK chains.
+- **Stage B:** `src/SeatInjector.lua` lowers only the injected vehicle's driver
+  `characterCameraMinDistance` to `0.1` while the local player is in the
+  passenger seat (`spec_enterablePassenger.passengerEntered == true`) and
+  restores the original value otherwise. Session-only, pcall-guarded, injected
+  vehicles only, no-op on dedicated servers. Verified in multiplayer: vanilla
+  Mack/Kubota/Škoda control vehicles were mutually visible; Valtra
+  driver↔passenger were mutually visible; the driver camera regression was
+  fixed; no near-plane clipping.
+- **Stage C:** Removed the descoped scaling-experiment code, attributes,
+  actions, translations, validator checks, and docs. Fixed Ctrl+F7 behavior
+  outside target range. Kept the `upTune*` console loop, inspect camera,
+  self-test, validator, debug character dump, and scripted batch capture, and
+  added `tools/probe_diff.py`.
 
 ## Build / install
 
@@ -21,250 +33,235 @@ developers.
 ./package.sh
 ```
 
-or manually:
+`./package.sh` packages `modDesc.xml`, `icon.dds`, `src/`, `config/`, and
+`translations/` directly to the profile mods folder:
 
-```sh
-zip -r "/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steamuser/Documents/My Games/FarmingSimulator2025/mods/FS25_UniversalPassengers.zip" \
-    modDesc.xml icon.dds src config translations -x '*.DS_Store'
-```
+`.../FarmingSimulator2025/mods/FS25_UniversalPassengers.zip`
 
-## Interactive A/B probe (Ctrl+F5)
+It does not copy the zip into the repository root, and binaries are not
+committed. Place the zip in the mods folder on every player's machine for
+multiplayer.
 
-The user-facing workflow requires only one start key and then the grouped
-response keys. No navigation, value editing, parameter selection, or camera
-manipulation is needed. All probe/view state is local scene-graph/session state,
-pcall-guarded, never persisted or synced, and a no-op on dedicated servers.
+## Ctrl+F7 debug seat preview
 
-1. Enable **Show Help Menu** in game settings, load a save, and walk within
-   ~5 m of the configured vehicle (e.g. the Valtra test tractor).
-2. Press **Ctrl+F5** once (or run console `upScaleProbe`). The probe forces the
-   preview character on, creates one verified inspect camera, and starts trial 1
-   on the inspect camera's `side` view.
-3. Watch **A** and **B** auto-alternate every `AB_SWITCH_MS` (1500 ms). The
-   widened Help Menu shows a deliberately minimal set of rows (no candidate or
-   geo names; those stay in the `[UPPROBE]` logs for the agent):
-   - **Ctrl+F2 — `THIS: A` / `THIS: B`**: one button row where only the letter
-     changes to match the image currently on screen; pressing it picks that
-     image;
-   - **Ctrl+F3 — `Same`**: keep the incumbent (logged as `choice=same`);
-   - **Ctrl+F4 — `Neither`**: keep the incumbent and log `choice=neither`.
-4. Responses are accepted only after one full A→B cycle has been shown. Before
-   that, keys are ignored/logged (`response ignored ... reason=not-ready`).
-   Once ready, the first response is accepted, switching stops, the choice is
-   logged, and the probe advances automatically. Pressing `THIS` resolves to A
-   when A is showing and B when B is showing. There is no timeout; the probe
-   keeps alternating until a response is pressed.
-5. Screening starts with incumbent `V0 baseline` and compares it against the
-   agent-defined screening list (`ScaleProbe.buildScreeningPlan()`, default
-   reusing `buildInteractivePlan()` / `buildInitialSteps()`: `V1`..`V22` plus
-   the `V99` old nested control). The first accepted candidate B immediately
-   locks that method/pose and switches to **adaptive local refinement**; the
-   remaining unrelated screening candidates are skipped. If every screening
-   candidate is rejected, local refinement runs around the surviving incumbent
-   (baseline uses `REFINEMENT_BASE_SPEC = "geoRoot"`).
-6. Local refinement changes exactly one parameter of the incumbent at a time,
-   keeping the same `spec`, `view`, and `verticalOffset` during scale trials.
-   Default progression: preferred direction `+1` by
-   `REFINEMENT_SCALE_STEP = 0.05` (`1.15 -> 1.20 -> 1.25` when B keeps
-   winning). Rejecting with `A`, `Same`, or `Neither` keeps the incumbent and
-   tries the next untested neighbor: opposite direction first (`-0.05`), then
-   the larger ordered deltas in `REFINEMENT_SCALE_STEPS = {0.05, -0.05, 0.10,
-   -0.10}`. Once scale neighbors are exhausted, configured
-   `REFINEMENT_VERTICAL_OFFSETS` deltas (default empty) are tried one offset at
-   a time at the same scale/spec. Evaluated candidate signatures
-   (`spec`/scale/verticalOffset/view) are recorded in `interactive.evaluated`
-   and skipped, so previous pairs never repeat; `INTERACTIVE_MAX_TRIALS = 200`
-   guarantees finite termination. `REFINEMENT_ENABLED = false` disables local
-   refinement and finishes with the incumbent. Builders/constants live in
-   `src/ScaleProbe.lua` (`buildScreeningPlan`, `buildNextRefinementCandidate`,
-   `buildRefinementPlan`, `REFINEMENT_*`, `INTERACTIVE_MAX_TRIALS`).
-7. When no untested local neighbor remains, the probe logs the winner and
-   config-ready parameters, resets the probe scale, stops the inspect
-   camera/session, restores the previous preview state, and logs `done`. Grep
-   `log.txt` for `[UPPROBE]` lines such as:
+`UP_TOGGLE_DEBUG_SEATS` (Left Ctrl + F7) toggles the passenger-seat preview
+character. The preview works on foot and in a vehicle. On foot it targets the
+nearest vehicle with passenger seats within 20 m. Style resolution tries the
+vehicle's user style, then the local player's own graphics style, then a random
+helper style.
 
-```text
-[UPPROBE] interactive start screening=24 refinement=local views=side trials=23
-[UPPROBE] trial=1 phase=screening view=side change=method:geo A="V0 baseline s=1" B="V1 geo s=1.15" pair=V0,V1
-[UPPROBE] show=side trial=1 side=A
-[UPPROBE] show=side trial=1 side=B
-[UPPROBE] trial=1 phase=screening view=side A=V0 B=V1 choice=B winner=V1
-[UPPROBE] interactive refinement start base=V1 scale=1.15 method=geo view=side
-[UPPROBE] trial=2 phase=refinement view=side change=scale+0.05 from=1.15 to=1.2 A="V1 geo s=1.15" B="R1 geo s=1.2" pair=V1,R1
-[UPPROBE] trial=2 phase=refinement view=side A=V1 B=R1 choice=B winner=R1
-[UPPROBE] trial=3 phase=refinement view=side change=scale+0.05 from=1.2 to=1.25 A="R1 geo s=1.2" B="R2 geo s=1.25" pair=R1,R2
-[UPPROBE] trial=3 phase=refinement view=side A=R1 B=R2 choice=A winner=R1
-[UPPROBE] interactive winner: R1 geo s=1.2 scale=1.2 method=geo view=side
-[UPPROBE] final: characterScale="1.2" characterScaleMethod="geo" candidate=R1 label="geo s=1.2" view=side
-[UPPROBE] done screenshots=off (ok=0, failed=0)
-```
+- **Near a configured vehicle:** toggles ON
+  (`debug seat preview: ON -> <vehicle> (<n> seat(s), style=<source>)`) and OFF
+  (`debug seat preview: OFF -> <vehicle>`).
+- **No suitable vehicle in range:** turning ON is ignored with
+  `debug seat preview ignored: no vehicle with passenger seats within 20 m`.
+  `DEBUG_ACTIVE`, `previewVehicle`, preview updateable, and camera/render state
+  are not touched.
+- **Turning OFF uses the recorded preview vehicle:** seat characters are cleared
+  on `Debug.previewVehicle` even if the player has walked away from it.
+- A vehicle without passenger seats is not a target; outside range (or in such a
+  vehicle with no configured target nearby) Ctrl+F7 behaves as on foot.
 
-8. Transcribe `characterScale` and `characterScaleMethod` from the `final:` line
-   into `config/vehicles.xml` and validate offline:
+`upDebugDumpCharacter` logs the targeted preview character node tree (names,
+translations, scales, visibility, depth up to 10).
+
+## Placement tuning loop (`upTune*` console commands)
+
+Tuning changes only the running vehicle's rig nodes in memory. Nothing is
+persisted or synced; `config/vehicles.xml` remains the deterministic source.
+The loop was used to tune the Valtra T/S values listed under Status.
+
+1. Load a save with the configured Valtra (or another configured injected
+   vehicle), walk to it, and press Ctrl+F7 to show the preview.
+2. Open the developer console and run `upTuneStart` (or
+   `upTuneStart <seatIndex>` for another seat). It binds to the occupied
+   injected vehicle, or the nearest injected vehicle within 20 m.
+3. Select a target by config attribute name: `upTuneTarget rootOffset`
+   (valid targets: `rootOffset`, `characterRotation`, `cameraOffset`,
+   `cameraRotation`, `ikLeftArmOffset`, `ikLeftArmRotation`,
+   `ikRightArmOffset`, `ikRightArmRotation`, `ikLeftFootOffset`,
+   `ikLeftFootRotation`, `ikRightFootOffset`, `ikRightFootRotation`).
+4. Adjust in config-attribute space. Example downward root move:
+
+   ```text
+   upTuneNudge rootOffset 0 -0.05 0
+   ```
+
+   Or set absolute values:
+
+   ```text
+   upTuneSet rootOffset -0.1 -0.1 0.07
+   ```
+
+   `upTuneNudge` and `upTuneSet` update the rig node immediately; character
+   rotation/IK targets refresh the seat `VehicleCharacter` IK chains and camera
+   targets sync the `VehicleCamera` cache.
+5. Check the hat/roof clearance from the indoor driver, indoor passenger, and
+   exterior views. Dropping `rootOffset` also lowers feet; compensate with
+   `ikLeftFootOffset` / `ikRightFootOffset` (or `ikLeftArmOffset` /
+   `ikRightArmOffset`) if feet float.
+6. Run `upTunePrint` (or `upTuneDone`) to log `TUNE DONE <vehicle> seat <n>:
+   <attr>="..." ...` for every seat.
+7. Transcribe the tuned attributes into `config/vehicles.xml`, validate offline:
 
    ```sh
    python3 tools/validate_config.py
    ```
 
-**Optional views override (Ctrl+F1):** `UP_PROBE_VIEWS` still cycles the Help
-Menu probe view presets `all` → `side+front` → `side` → `front` → `driver` →
-`side+driver` → `front+driver` (session-only, resets to `all` on restart). The
-interactive trial schedule owns the actual comparison view from each candidate's
-`view` field (default `side`), applied automatically through
-`Tuning.setInspectView`; Ctrl+F1 is an optional override/label and controls the
-batch capture view subset.
+8. Package (`./package.sh`), relaunch (cold load), confirm the pose and run
+   `upTestRun`.
 
-**Optional interactive snapshots:** snapshot capture is agent-configurable and
-off by default (`ScaleProbe.INTERACTIVE_CAPTURE = false`). When enabled, A/B and
-winner snapshots use the existing sandbox-safe async queue/filenames
-(`modSettings/UniversalPassengers/probe_trial<NN>_A_<view>.png`,
-`..._B_...`, `probe_winner_<view>.png`) without blocking the response loop.
-`io.open` is never called; validation uses `fileExists`/`getFileSize`. An
-interactive run with captures disabled is **not** marked `INVALID` for having no
-PNGs; a capture-enabled run that produces zero valid captures is marked
-`INVALID (no valid visual evidence)`.
+## Visibility loop (Stage B behavior)
 
-### Probe and response keys
-
-| Keys | Action |
-|---|---|
-| **Ctrl+F5** | Run Scale Probe — start the interactive A/B screening + adaptive local refinement session (`upScaleProbe`) |
-| **Ctrl+F1** | Probe Views — optional view-preset cycle (`all`, `side+front`, `side`, `front`, `driver`, `side+driver`, `front+driver`; session-only) |
-| **Ctrl+F2** | `THIS: A` / `THIS: B` — pick the image currently on screen (only the letter changes) |
-| **Ctrl+F3** | `Same` — keep the incumbent, logged as `choice=same` |
-| **Ctrl+F4** | `Neither` — keep the incumbent, logged as `choice=neither` |
-
-The selection keys are grouped **Ctrl+F2 / Ctrl+F3 / Ctrl+F4**, with **Ctrl+F5**
-starting the probe and **Ctrl+F1** cycling optional views. The old live-tuning
-controls, scale-recipe cycling, and debug preview/dump hotkeys are no longer
-registered in the Help Menu or default bindings. Backend
-`Tuning`/`CharacterScaler` functions, the inspect camera, and developer console
-commands remain available for diagnostics (console is optional; see
-[test/TESTING.md](test/TESTING.md) for enabling it).
-
-### Help Menu labels
-
-While the interactive probe runs, the Help Menu is temporarily widened/enlarged
-and the response rows appear during each trial. The user-facing rows are kept
-minimal and contain no candidate/geo labels:
+For an injected vehicle, `src/SeatInjector.lua` records the vanilla driver
+character's `characterCameraMinDistance`, uses
+`math.min(original, 0.1)` while the local player is seated as a passenger
+(`record.driverVisibilityRole` role `passenger`), and restores the original
+value in the driver/default role. It runs from a mission updateable on injected
+vehicles only; it is pcall-guarded, session-only, and skipped on dedicated
+servers. Role changes log:
 
 ```text
-Run Scale Probe              (Ctrl+F5)
-Probe views: all             (Ctrl+F1)
-THIS: A                      (Ctrl+F2)
-Same                         (Ctrl+F3)
-Neither                      (Ctrl+F4)
+driver visibility fallback: passenger view cameraMinDistance=0.1 (session-only) for <vehicle>
+driver visibility fallback: driver/default view cameraMinDistance=<original> (session-only) for <vehicle>
 ```
 
-When B is on screen, only the `THIS` row changes to `THIS: B`. Candidate names,
-method specs, trial numbers, and choices remain in the `[UPPROBE]` log lines for
-the agent. Response rows are hidden when no interactive trial is active. All
-state is session-only; dedicated servers are a no-op.
+Verification used two players: first ride vanilla passenger vehicles (Mack
+Anthem, Kubota RTV, Škoda) as a no-mod control; then ride the configured Valtra
+with one player in the driver seat and one passenger, checking that each can
+see the other from indoor cameras and that the driver camera no longer clips
+the driver's own character. No vanilla files are edited.
 
-## Debug seat preview (internal / console)
+## Scripted batch capture (`upScaleProbeBatch`)
 
-The passenger-seat preview character is toggled internally by the scale probe.
-There is no preview hotkey in the default UI. Developers can still dump the
-preview character node tree with the console command `upDebugDumpCharacter`.
-The preview works both on foot and in a vehicle; when on foot it targets the
-nearest vehicle with passenger seats within ~20 m. Its style falls back through
-the vehicle's user style, the local player's own style, and a random helper
-style.
+`upScaleProbeBatch` runs the console-only batch capture in `src/ScaleProbe.lua`.
+Tuning/capture state is local and session-only; dedicated servers are a no-op.
 
-## Backend tuning and `characterScale` (developer/console)
+1. Stand near the configured target vehicle and run `upScaleProbeBatch` in the
+   developer console.
+2. If preview is off, the probe enables it and restores the previous preview
+   state on finish. It waits up to 15 s for a passenger character model
+   (`model ready`); style-ready is preferred, with a 5 s grace timeout for
+   model-only readiness.
+3. It prepares the deterministic inspect camera, then for each entry in
+   `ScaleProbe.STEPS` (default `{{id = "baseline"}}`) runs optional
+   `step.apply(step, ctx)` under `pcall`, holds for `HOLD_MS=3000`, and captures
+   each view in `CAPTURE_VIEWS = {"side", "front", "driver"}` after
+   `SCREENSHOT_DELAY_MS=1500`.
+4. Output files: `modSettings/UniversalPassengers/probe_<stepId>_<view>.png`.
+   Capture uses `renderScreenshot` (1920×1080 png) with `saveScreenshot`
+   fallback, then asynchronous validation (`fileExists` and optional
+   `getFileSize`, validation window `SCREENSHOT_VALIDATE_MS=2500`). `io.open`
+   is never called.
+5. `[UPPROBE]` logs per-capture `screenshot <id> view=<view> result=ok|fail
+   method=<render_png|saveScreenshot> size=<n> path=<path> activeCam=<name>`,
+   `summary: screenshots=OK|FAIL (ok=<n>, failed=<n>)`, and `done ...`. Zero
+   valid captures logs `INVALID (no valid visual evidence)`.
 
-Tuning changes only the running vehicle's seat rig in memory; nothing is
-persisted or synced. The shipped `config/vehicles.xml` remains the deterministic
-source. The old live-tuning hotkeys and Help Menu rows have been removed, but
-the backend remains testable/usable through the developer console:
+`ScaleProbe.STEPS` is agent-editable for future scripted variants; `ctx`
+carries `vehicle`, `seatIndex`, `seat`, `vehicleCharacter`, `playerModel`,
+`anchorNode`, `rig`, `stepIndex`, and `views`.
 
-- `upTuneStart [seatIndex]`, `upTuneTarget <mode>`,
-  `upTuneSet <mode> <x> <y> <z>` (or `upTuneSet characterScale <value>`),
-  `upTuneNudge <mode> <dx> <dy> <dz>` (or `upTuneNudge characterScale <delta>`),
-  `upTunePrint` / `upTuneDone`, and `upTuneInspect [on|off|toggle] [x y z]`.
-- `upScaleMethod [combined[:members]|skeleton|components|root|anchor|link|geo|geoRoot|geoSkel|geoAnchor|perBone|geoPerBone|attachments|styleRoots|characterLink|skeletonRoot|animationRoot|playerF|composite:<selector>+...]`
-  switches the characterScale target method/spec and re-applies the current scale.
-- `upScaleCombine [skeleton|components|root|anchor]...` is deprecated dev-only
-  combined-membership diagnostic.
-- `upScaleProbe` runs the interactive A/B probe; `upScaleProbeBatch` runs the
-  old scripted batch matrix (V0–V22 + V99, selected views, async PNG capture) for
-  prior diagnostics.
-- `upDebugDumpCharacter` dumps the preview character node tree; `upTestRun` runs
-  the fleet self-test.
+## Offline pixel diff (`tools/probe_diff.py`)
 
-### characterScale: exactly-once recipes and engine model
+```sh
+python3 tools/probe_diff.py <baseline.png> <candidate.png> [more.png ...]
+```
 
-Earlier combined recipe attempts could never scale uniformly: scaling several
-nested hierarchy levels at once multiplies factors through the chain, so
-different parts receive s, s² or s³. The corrected rule is
-**exactly-once-per-chain**.
+Uses PIL + numpy. Each image is converted to RGB, resized to 320×180, and
+compared to the baseline with per-pixel max-channel absolute difference.
+Pixels with difference > 12 are counted as changed; output reports percent
+changed and the changed bounding box (`bbox=none` when identical). Missing or
+unreadable files produce an error and nonzero exit.
 
-- Skinned body/clothing vertices are computed in skeleton-relative space and
-  drawn through the skinned mesh's **component transform** (`GEO`), so only that
-  component root's scale reaches the skin, exactly once.
-- Rigid bone-attached parts (hat, hair, glasses) are drawn through their
-  bone-chain world transforms, so they follow scale applied to a single node of
-  their parent chain.
-- Scaling a nested ancestor *and* descendant double-scales whatever composes
-  through both; scale must enter each root→leaf render chain exactly once.
+Existing evidence PNGs can be compared offline, for example:
 
-The backend recipes are the four exactly-once candidates (`GEO` = `geo`,
-`GEO+ROOT` = `geoRoot` default, `GEO+SKEL` = `geoSkel`, `GEO+ANCHOR` =
-`geoAnchor`). Every recipe/method change atomically resets all applied targets to
-base scale/translation and re-composes the stored scale on the new full set. The
-old `combined` method and `upScaleCombine` remain parseable for config/validator
-compatibility but are deprecated. The interactive probe compares the broader
-agent-defined candidate matrix (including v2 selectors/composites such as
-`perBone`, `attachments`, `styleRoots`, `characterLink`, `skeletonRoot`,
-`animationRoot`, `playerF`, `geoPerBone`, and `composite:<selectors>`).
+```sh
+python3 tools/probe_diff.py \
+  "/games/.../modSettings/UniversalPassengers/probe_V0_side.png" \
+  "/games/.../modSettings/UniversalPassengers/probe_V1_side.png"
+```
 
-Config `<seat>` supports optional per-chain IK overrides (`ikLeftArmOffset`,
-`ikLeftArmRotation`, `ikRightArmOffset`, `ikRightArmRotation`,
-`ikLeftFootOffset`, `ikLeftFootRotation`, `ikRightFootOffset`,
-`ikRightFootRotation`), `characterScale` (default `1.0`), and
-`characterScaleMethod` (optional; a single method name such as `geoRoot`,
-`geoSkel`, `geoAnchor`, `geo`, `perBone`, `geoPerBone`, `attachments`,
-`styleRoots`, `characterLink`, `skeletonRoot`, `animationRoot`, `playerF`, or
-`composite:<selector>+...`; `combined:<member>+...` remains parseable but
-deprecated; absent inherits the module default recipe `GEO+ROOT` / `geoRoot`).
-The config attribute is deterministic and shipped with the mod, so cold loads
-reproduce the tuned scale recipe exactly. If `characterScale` is set without
-`characterScaleMethod`, the offline validator prints a warning because the seat
-inherits the default recipe; it also warns (not fails) on deprecated
-`combined:` usage.
+## Console commands
 
-Validate config offline (no game launch):
+The developer console is enabled in the profile `game.xml`
+(`<development><controls>true</controls></development>` — leave it enabled).
+Open it with the key between `Esc` and `1`.
+
+| Command | Purpose |
+|---|---|
+| `upTuneStart [seatIndex]` | Bind tuning to the occupied or nearest injected vehicle (default seat 1) |
+| `upTuneTarget <attr>` | Select tuning target by config attribute name |
+| `upTuneSet <attr> <x> <y> <z>` | Set target to absolute config-space values |
+| `upTuneNudge <attr> <dx> <dy> <dz>` | Add config-space deltas (m / rotation degrees) |
+| `upTunePrint` | Log `TUNE DONE` line(s) for the bound vehicle |
+| `upTuneDone` | Alias for `upTunePrint` |
+| `upTuneInspect [on\|off\|toggle] [x y z]` | Toggle the deterministic inspect camera, optional vehicle-local offset |
+| `upDebugDumpCharacter` | Dump the targeted preview character node tree to the log |
+| `upTestRun` | Run the self-test over configured vehicles in the mission |
+| `upScaleProbeBatch` | Run the scripted batch capture |
+
+## Inspect camera
+
+The inspect camera (`up_inspect_camera`) is created under the scene root,
+verified active by active-camera readback (raw `setCamera` fallback if needed),
+and deleted on stop. It is temporary session state, never persisted, and
+disabled on dedicated servers. `upTuneInspect` toggles it; optional `x y z`
+args give a vehicle-local seat offset.
+
+Named views (`Tuning.INSPECT_VIEWS`):
+
+- `side`: offset `{side * 2.2, 0.4, -0.5}`, fov 50, source `profile:side`.
+- `front`: offset `{0, 0.4, 2.5}`, fov 50, source `profile:front`.
+- `driver`: fov 68. Resolves the vehicle's indoor camera from
+  `spec_enterable.cameras` (`isInside`, `spec_enterable.cameras[index]:indoor`),
+  then i3dMappings `indoorCamera1` / `indoorCamera` / `indoorCamera2`, then
+  `playerSkin` + head offset (`i3dMappings:playerSkin+head`), then fallback
+  offset `{-side * 0.65, 0.9, -0.1}` (`fallback:offset`).
+
+Each switch/refresh logs `TUNE inspect camera view=<view> active=<name>
+expected=<name> ok=true linked=true camPos=(...) seatPos=(...) dir=(...) look=(...)
+dist=<m> source=<...> fov=<...>` and warns on distance mismatch > 0.3 m.
+Per-frame refresh updates the pose and re-asserts activation during capture.
+
+## Self-test and offline validator
+
+`upTestRun` logs one `[UPTEST]` block per configured vehicle in the mission:
+
+- config entry matches and H1 registry entry exists;
+- seat count matches config and `spec.available == true`;
+- all rig mappings resolve and exist (character, camera, exit, IK targets);
+- camera world position is within 3 m of the component root;
+- exit point lies within vehicle bounds + 2 m;
+- soft/log-only `interactionHelp` check when preview is active and the player is
+  near the exit point.
+
+Offline validator (no game launch):
 
 ```sh
 python3 tools/validate_config.py
 ```
 
-See [test/TESTING.md](test/TESTING.md) for the test-save recipe and probe
-workflow.
+Checks vehicle XML existence/containment under `data/vehicles/`, mapping ids in
+the vehicle `<i3dMapping>` list, `ikSet` template keys in `RigBuilder.TEMPLATES`,
+vector syntax (3 finite numbers), `attach` values (`deployedParent` /
+`anchorParent`), duplicate normalized filenames, redundant vanilla-passenger
+entries, and `input_<action>` l10n entries. It prints `[OK]`/`[FAIL]` per check
+and exits nonzero on failure.
+
+## Log discipline
+
+Grep only the relevant lines from `log.txt`:
+
+```sh
+grep -E '\[UniversalPassengers\]|\[UPTEST\]|TUNE|\[UPPROBE\]' log.txt
+```
+
+Do not dump the whole log file. See [test/TESTING.md](test/TESTING.md) for the
+test-save recipe and verification workflow.
 
 ## Prompts
 
-The "Enter vehicle (Passenger)" prompt uses the vanilla HUD help menu. If prompts
-are not visible, enable **Show Help Menu** in the game settings.
-
-## Testing
-
-### Install (both players)
-1. Drop FS25_UniversalPassengers.zip into your FS25 mods/ folder.
-2. Start FS25 and enable the mod.
-
-### Singleplayer
-1. Load a save with a Valtra T-Series or S-Series.
-2. Enter the tractor.
-3. Press **Ctrl+F5** to start the interactive scale probe (preview character is
-   spawned internally; see the probe workflow above), or use the vanilla
-   passenger entry prompt.
-4. Press Ctrl + G to switch to the passenger seat.
-5. Press C — you should switch to the passenger cab camera.
-
-### Multiplayer test
-1. Host a game where the save uses a Valtra T-Series or S-Series.
-2. Player 1 gets in the driver seat.
-3. Player 2 walks up to the tractor, gets “Enter vehicle (Passenger)”, press E.
-4. Passenger presses C to switch cameras, E to exit.
-5. Check log.txt for errors if anything fails.
+The "Enter vehicle (Passenger)" prompt uses the vanilla HUD help menu. Enable
+**Show Help Menu** in game settings if prompts are not visible. Only the
+Ctrl+F7 debug preview action is registered as a visible mod action.

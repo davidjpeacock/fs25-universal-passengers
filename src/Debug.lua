@@ -3,13 +3,15 @@
     In-mod passenger seat debug preview toggle + character node-tree dump.
 
     Key binding (modDesc.xml): Left Ctrl + F7 (UP_TOGGLE_DEBUG_SEATS,
-    toggle preview). The preview is also driven internally by the scale probe.
+    toggle preview). The scripted batch capture (upScaleProbeBatch) can also
+    turn the preview on while it runs.
     Console command: upDebugDumpCharacter (dump character tree).
 
     The preview works both on foot and in a vehicle. When the local player is
     not in a vehicle with passenger seats, the nearest such vehicle within
     ~20 m is targeted. The character style prefers the vehicle's user style,
     then the local player's own graphics style, then a random helper style.
+    When no suitable vehicle is in range, toggling on is ignored with a warning.
 ]]
 
 UP = UP or {}
@@ -254,6 +256,20 @@ function Debug:update(dt)
     end
 end
 
+local function clearPreviewSeats(vehicle)
+    local spec = vehicle ~= nil and vehicle.spec_enterablePassenger or nil
+    local seats = spec ~= nil and spec.passengerSeats or nil
+    if seats == nil then
+        return
+    end
+    for i = 1, #seats do
+        local ok, err = pcall(vehicle.setPassengerSeatCharacter, vehicle, i, nil)
+        if not ok and UP.warn ~= nil then
+            UP.warn("debug seat preview clear failed: " .. tostring(err))
+        end
+    end
+end
+
 local function toggleInternal()
     local ep = EnterablePassenger
     if ep == nil then
@@ -264,45 +280,64 @@ local function toggleInternal()
     end
 
     local wasActive = ep.DEBUG_ACTIVE == true
-    ep.DEBUG_ACTIVE = not wasActive -- flip global flag first (visibility gate)
+    local recordedVehicle = Debug.previewVehicle
 
-    local vehicle = Debug.resolveTargetVehicle()
-    if vehicle == nil then
-        ep.DEBUG_ACTIVE = wasActive -- revert, nothing to show
-        if UP.warn ~= nil then
-            UP.warn("debug seat preview: no vehicle with passenger seats within 20 m")
+    if wasActive or recordedVehicle ~= nil then
+        if recordedVehicle ~= nil then
+            clearPreviewSeats(recordedVehicle)
+        end
+        ep.DEBUG_ACTIVE = false
+        Debug.previewVehicle = nil
+        stopPreviewUpdateable()
+        if UP.log ~= nil then
+            UP.log("debug seat preview: OFF -> " .. (recordedVehicle ~= nil
+                and Debug.getVehicleLabel(recordedVehicle) or "none"))
         end
         return
     end
 
-    local spec = vehicle.spec_enterablePassenger
-    if ep.DEBUG_ACTIVE then
-        local style, source = Debug.resolveStyle(vehicle)
-        if style == nil then
-            ep.DEBUG_ACTIVE = wasActive
-            if UP.warn ~= nil then
-                UP.warn("debug seat preview: no player style available")
-            end
-            return
+    -- Turning ON: resolve and validate target + style before mutating state.
+    local vehicle = Debug.resolveTargetVehicle()
+    local spec = vehicle ~= nil and vehicle.spec_enterablePassenger or nil
+    if vehicle == nil or spec == nil or spec.passengerSeats == nil or #spec.passengerSeats == 0 then
+        if UP.warn ~= nil then
+            UP.warn("debug seat preview ignored: no vehicle with passenger seats within 20 m")
         end
+        return
+    end
+
+    local style, source = Debug.resolveStyle(vehicle)
+    if style == nil then
+        if UP.warn ~= nil then
+            UP.warn("debug seat preview ignored: no player style available")
+        end
+        return
+    end
+
+    ep.DEBUG_ACTIVE = true
+    local applied = 0
+    local ok, err = pcall(function()
         for i = 1, #spec.passengerSeats do
             vehicle:setPassengerSeatCharacter(i, style)
+            applied = i
         end
-        Debug.previewVehicle = vehicle
-        startPreviewUpdateable()
-        if UP.log ~= nil then
-            UP.log(string.format("debug seat preview: ON -> %s (%d seat(s), style=%s)",
-                Debug.getVehicleLabel(vehicle), #spec.passengerSeats, tostring(source)))
+    end)
+    if not ok then
+        for i = 1, applied do
+            pcall(vehicle.setPassengerSeatCharacter, vehicle, i, nil)
         end
-    else
-        for i = 1, #spec.passengerSeats do
-            vehicle:setPassengerSeatCharacter(i, nil)
+        ep.DEBUG_ACTIVE = wasActive
+        if UP.warn ~= nil then
+            UP.warn("debug seat preview failed: " .. tostring(err))
         end
-        Debug.previewVehicle = nil
-        stopPreviewUpdateable()
-        if UP.log ~= nil then
-            UP.log("debug seat preview: OFF -> " .. Debug.getVehicleLabel(vehicle))
-        end
+        return
+    end
+
+    Debug.previewVehicle = vehicle
+    startPreviewUpdateable()
+    if UP.log ~= nil then
+        UP.log(string.format("debug seat preview: ON -> %s (%d seat(s), style=%s)",
+            Debug.getVehicleLabel(vehicle), #spec.passengerSeats, tostring(source)))
     end
 end
 
@@ -432,7 +467,7 @@ local function dumpCharacterTree()
 end
 
 ---Dump the targeted preview character node tree to the log.
--- Shared by the upDebugDumpCharacter console command and Ctrl+F5 hotkey.
+-- Shared by the upDebugDumpCharacter console command.
 -- @return string result message
 function Debug.dumpCharacter()
     if g_dedicatedServer ~= nil then

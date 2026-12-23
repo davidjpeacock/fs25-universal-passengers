@@ -90,21 +90,6 @@ local function parseSeat(handle, key, vehicleEntry)
     seat.exitPointMapping = getString(handle, key, "exitPointMapping") or "exitPoint"
     seat.exitOffset = parseVector(getString(handle, key, "exitOffset"), {0, 0, 0})
 
-    local characterScaleValue = getString(handle, key, "characterScale")
-    if characterScaleValue ~= nil then
-        seat.characterScale = tonumber(characterScaleValue) or 1.0
-    else
-        seat.characterScale = 1.0
-    end
-
-    local characterScaleMethodValue = getString(handle, key, "characterScaleMethod")
-    if characterScaleMethodValue ~= nil then
-        characterScaleMethodValue = characterScaleMethodValue:gsub("^%s+", ""):gsub("%s+$", "")
-        if characterScaleMethodValue ~= "" then
-            seat.characterScaleMethod = characterScaleMethodValue
-        end
-    end
-
     -- Optional flat per-chain IK overrides; absent attributes stay nil so
     -- RigBuilder falls back to the selected ikSet template.
     for _, attr in ipairs(IK_ATTRIBUTES) do

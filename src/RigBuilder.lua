@@ -201,8 +201,6 @@ function RigBuilder.buildSeat(vehicle, seatConfig, seatIndex, usedIds)
         toRadians(seatConfig.characterRotation[1]),
         toRadians(seatConfig.characterRotation[2]),
         toRadians(seatConfig.characterRotation[3]))
-    local characterScale = seatConfig.characterScale or 1.0
-    rig.characterScale = characterScale
     rig.ids.character = charId
     rig.nodes.character = charNode
 
@@ -232,7 +230,7 @@ function RigBuilder.buildSeat(vehicle, seatConfig, seatIndex, usedIds)
 
             local id = uniqueId(chainDef.suffix)
             local node = createMappedGroup(vehicle, id, rootNode, componentRoot)
-            setTranslation(node, offset[1] * characterScale, offset[2] * characterScale, offset[3] * characterScale)
+            setTranslation(node, offset[1], offset[2], offset[3])
             setRotation(node, toRadians(rotation[1]), toRadians(rotation[2]), toRadians(rotation[3]))
             rig.targetMappings[chain] = {
                 id = id,
