@@ -53,6 +53,58 @@ VECTOR_ATTRS = [
 
 VALID_ATTACH = {"deployedParent", "anchorParent", "componentRoot"}
 VALID_MODES = {"anchor", "mirrorDriver"}
+CLUSTER_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+# Attributes whose effective values must agree across members of a cluster.
+# seatOffset is a measured per-vehicle placement value; mapping attributes are
+# per-vehicle wiring. Both are outside the tuning-attrs equality check.
+TUNING_DEFAULTS = {
+    "rootOffset": "0 0 0",
+    "characterRotation": "0 0 0",
+    "cameraOffset": "0 0.81 -0.06",
+    "cameraRotation": "-18 180 0",
+    "exitOffset": "0 0 0",
+}
+IK_TUNING_ATTRS = [
+    "ikLeftArmOffset", "ikLeftArmRotation",
+    "ikRightArmOffset", "ikRightArmRotation",
+    "ikLeftFootOffset", "ikLeftFootRotation",
+    "ikRightFootOffset", "ikRightFootRotation",
+]
+TUNING_ATTRS = list(TUNING_DEFAULTS.keys()) + ["ikSet"] + IK_TUNING_ATTRS
+
+
+def canonical_tuning_value(attr, value, ik_set):
+    if attr == "ikSet":
+        return value or "tractorCab"
+    if value is None:
+        if attr in TUNING_DEFAULTS:
+            value = TUNING_DEFAULTS[attr]
+        else:
+            return f"template:{ik_set or 'tractorCab'}"
+    tokens = value.split()
+    if len(tokens) != 3:
+        return value
+    try:
+        return " ".join(f"{float(token):.4f}" for token in tokens)
+    except ValueError:
+        return value
+
+
+def tuning_signature(vehicle_el):
+    """Return per-seat normalized tuning signature list for one active entry."""
+    sigs = []
+    for seat in vehicle_el.findall("seat"):
+        ik_set = seat.get("ikSet") or "tractorCab"
+        sig = {}
+        for attr in TUNING_ATTRS:
+            sig[attr] = canonical_tuning_value(attr, seat.get(attr), ik_set)
+        sigs.append(sig)
+    return sigs
+
+
+def signatures_equal(a, b):
+    return a == b
 
 # The 17 vanilla-passenger vehicles from plan section 2.3 (normalized).
 VANILLA_PASSENGER = {
@@ -323,6 +375,8 @@ def main():
 
     data_vehicles_dir = (game_dir / "data" / "vehicles").resolve()
     seen_normalized = set()
+    clusters = {}
+    cluster_members = {}
 
     for entry_index, vehicle_el in enumerate(vehicle_entries):
         filename = vehicle_el.get("filename")
@@ -372,6 +426,32 @@ def main():
         emit(mode in VALID_MODES,
              f"{label}: mode '{mode}' "
              + ("valid" if mode in VALID_MODES else "invalid (expected anchor or mirrorDriver)"))
+
+        # Cluster annotation and active/excluded seat-shape checks.
+        excluded = vehicle_el.get("excluded") == "true"
+        cluster_id = vehicle_el.get("cluster")
+        if excluded:
+            if cluster_id is not None:
+                emit(False, f"{label}: excluded entry must not carry cluster id")
+            if vehicle_el.find("seat") is not None:
+                emit(False, f"{label}: excluded entry must not carry <seat> elements")
+        else:
+            if cluster_id is None:
+                tuned = any(
+                    any(canonical_tuning_value(attr, seat.get(attr), seat.get("ikSet") or "tractorCab")
+                        != canonical_tuning_value(attr, None, "tractorCab")
+                        for attr in TUNING_ATTRS)
+                    for seat in vehicle_el.findall("seat"))
+                if tuned:
+                    emit_warn(f"{label}: unclustered active entry carries tuning attributes")
+                emit(False, f"{label}: active entry missing cluster id")
+            elif not CLUSTER_ID_RE.match(cluster_id):
+                emit(False, f"{label}: invalid cluster id '{cluster_id}' (expected [a-z0-9][a-z0-9_-]*)")
+            else:
+                clusters.setdefault(cluster_id, []).append(
+                    (label, tuning_signature(vehicle_el)))
+            if vehicle_el.find("seat") is None:
+                emit(False, f"{label}: active entry has no <seat> element")
 
         mapping_ids = set()
         ancestors = []
@@ -473,6 +553,35 @@ def main():
                 emit(attach in VALID_ATTACH,
                      f"{seat_label}: attach '{attach}' "
                      + ("valid" if attach in VALID_ATTACH else "invalid (expected deployedParent or anchorParent)"))
+
+    # Cluster consistency: identical tuning attributes within every cluster.
+    for cluster_id in sorted(clusters):
+        members = clusters[cluster_id]
+        first_label, first_sig = members[0]
+        mixed_members = []
+        mixed_attrs = set()
+        for label_, sig in members[1:]:
+            if not signatures_equal(first_sig, sig):
+                diff_attrs = []
+                if len(first_sig) != len(sig):
+                    diff_attrs.append("seatCount")
+                else:
+                    for idx, (sa, sb) in enumerate(zip(first_sig, sig)):
+                        for attr in TUNING_ATTRS:
+                            if sa[attr] != sb[attr]:
+                                diff_attrs.append(f"seat{idx + 1}.{attr}")
+                mixed_members.append(label_)
+                mixed_attrs.update(diff_attrs)
+        if mixed_members:
+            emit(False,
+                 f"cluster {cluster_id}: mixed tuning attrs between {first_label} and "
+                 f"{', '.join(mixed_members)} ({', '.join(sorted(mixed_attrs))})")
+        else:
+            emit(True,
+                 f"cluster {cluster_id}: {len(members)} member(s), tuning attrs consistent")
+    if clusters:
+        print(f"[OK] cluster summary: {len(clusters)} cluster(s), "
+              f"{sum(len(m) for m in clusters.values())} active vehicle(s)")
 
     if failures > 0:
         print(f"[FAIL] {failures} check(s) failed")

@@ -53,6 +53,24 @@ passenger seats in singleplayer.
   `upTuneDone` values were transcribed for T7/Puma, Fendt 900 Vario, Claas
   Lexion 8900, and Deutz-Fahr series8 (shared-geometry Puma and series7 given
   the same values); final tuned build packaged as `0.4.0.1`.
+- **Phase 3 offline fleet pass (2026-12-24, zero launches):** census measured
+  **170 enterable base-game vehicles** (157 own `<enterable>` + 13
+  `parentFile` children), 19 vanilla-passenger (auto-skip), **151 in-scope on
+  139 distinct i3d rigs**. Static geometry audit of the 80 unconfigured
+  in-scope vehicles (`docs/seat-audit-phase3.md`) added **33 active entries**
+  (26 unique rigs with measured `seatOffset` + 7 `parentFile` copies) and
+  **47 documented exclusions**. `config/vehicles.xml` now has **151 entries
+  = 72 active + 79 excluded**, with `cluster="cNN"` annotations on active
+  entries (62 measured-coordinate clusters; `Config.lua` ignores the
+  attribute): 7 clusters carry Stage A / Phase 2 tuned values and 55 clusters
+  are pending representative in-game tuning. Keeper tools added offline:
+  `tools/fleet_census.py` (census/parentFile/md5/config coverage),
+  `tools/i3d_shapes.py` (read-only `.i3d.shapes` v10 decoder),
+  `tools/seat_audit.py` (component-root seat patch auditor).
+  `tools/validate_config.py` now checks active/excluded entry shape, cluster
+  ids and identical tuning attributes within each cluster. `src/SeatInjector.lua`
+  and all runtime Lua are unchanged; in-game tuning/cold-load verification for
+  the new clusters (Work Items D/E) is pending.
 
 ## Build / install
 
@@ -98,7 +116,7 @@ Tuning changes only the running vehicle's rig nodes in memory. Nothing is
 persisted or synced; `config/vehicles.xml` remains the deterministic source.
 The loop was used to tune the Valtra T/S values listed under Status.
 
-Phase 2 config schema: anchor-mode vehicles use `<seat anchorMapping="..."
+Phase 2/3 config schema: anchor-mode vehicles use `<seat anchorMapping="..."
 attach="..."/>` plus their overrides; `attach` accepts `deployedParent`,
 `anchorParent`, or `componentRoot`. Mirror-mode vehicles use
 `<vehicle mode="mirrorDriver">` and a `<seat driverMapping="playerSkin"
@@ -106,7 +124,11 @@ seatOffset="x y z" .../>`. `seatOffset` is the measured offset from the driver
 anchor in component-root axes; `anchorMapping` and `attach` are unused in
 mirror mode. If `seatOffset` is omitted, the fallback mirror rule is used.
 `rootOffset` is applied after the anchor/seatOffset placement and remains the
-per-vehicle fine-tuning knob.
+per-vehicle fine-tuning knob. Active `<vehicle>` entries also carry
+`cluster="<id>"` (measured driver-anchor + seat-coordinate cluster); the
+runtime `Config.lua` reads only its named attributes and ignores `cluster`.
+The offline validator requires cluster ids on active entries and identical
+tuning attributes within each cluster.
 
 1. Load a save with the configured Valtra (or another configured injected
    vehicle), walk to it, and press Ctrl+F7 to show the preview.
@@ -286,10 +308,31 @@ numbers), `attach` values (`deployedParent` / `anchorParent` /
 `componentRoot`; skipped for mirror seats), duplicate normalized filenames,
 redundant vanilla-passenger entries, vehicle `mode` values (`anchor` /
 `mirrorDriver`), mirror-mode `driverMapping` (default `playerSkin`), indoor
-camera, exit point and shadow-focus mappings, warnings (not failures) for
-`parentFile` variants of vanilla-passenger vehicles, and `input_<action>` l10n
-entries. It prints `[OK]`/`[FAIL]` per check, `[WARN]` for parent variants,
-and exits nonzero on failure.
+camera, exit point and shadow-focus mappings, active `<seat>` presence /
+excluded-no-seat / cluster-id rules, identical tuning attributes within each
+cluster, warnings (not failures) for `parentFile` variants of vanilla-passenger
+vehicles, and `input_<action>` l10n entries. It prints `[OK]`/`[FAIL]` per
+check, a `cluster summary` line, `[WARN]` for parent variants, and exits
+nonzero on failure. Current config: 151 entries, 72 active (62 clusters), 79
+excluded.
+
+Offline keeper tools (zero launches, read-only):
+
+```sh
+python3 tools/fleet_census.py --list-unconfigured
+python3 tools/seat_audit.py --vehicle data/vehicles/fendt/vario300/vario300.xml
+python3 tools/i3d_shapes.py <path>/<file>.i3d.shapes --names
+```
+
+- `fleet_census.py` scans 612 vehicle roots (765 XMLs total; 143 sound XMLs of
+  which 122 contain `<enterable`), resolves `parentFile` chains + i3d/md5,
+  reports 170 enterable = 157 own + 13 children, 19 vanilla-passenger, 151
+  in-scope on 139 distinct i3d rigs, and config coverage.
+- `i3d_shapes.py` decodes `.i3d.shapes` v10 geometry (numpy cipher path with
+  pure fallback; MIT key table vendored — `tools/THIRD_PARTY.md`).
+- `seat_audit.py` reports cushion/backrest surface patches in the
+  component-root frame relative to the driver anchor; Phase 3 audit tables are
+  in `docs/seat-audit-phase3.md`.
 
 ## Log discipline
 

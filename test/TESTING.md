@@ -55,12 +55,33 @@ python3 tools/validate_config.py
 syntax (including `seatOffset`), `attach` values (`deployedParent`,
 `anchorParent`, or `componentRoot`), duplicate filenames, redundant
 vanilla-passenger entries, vehicle `mode` values, mirror-mode
-driver/indoor-camera/exit mappings, warnings (not failures) for
-vanilla-passenger parent variants, and action l10n entries; every check must
-print `[OK]` and exit 0. `./package.sh` writes only to the profile `mods/` folder
+driver/indoor-camera/exit mappings, active `<seat>` presence, excluded entries
+without seats/cluster ids, cluster ids on active entries, identical tuning
+attributes within each cluster (mixed attrs fail; unclustered tuned entries
+warn), warnings (not failures) for vanilla-passenger parent variants, and
+action l10n entries; every check must print `[OK]` and exit 0. A passing run
+prints the cluster summary (`62 cluster(s), 72 active vehicle(s)`) and
+`[OK] all checks passed (151 vehicle entries)`.
+`./package.sh` writes only to the profile `mods/` folder
 (`FS25_UniversalPassengers.zip`); do not copy the zip into the repository root
 or commit binaries. Verify the packaged `modDesc.xml` version matches the
 intended version and `descVersion="117"`.
+
+Offline keeper tools (zero launches, read-only):
+
+```sh
+python3 tools/fleet_census.py
+python3 tools/seat_audit.py --vehicle data/vehicles/fendt/vario300/vario300.xml
+python3 tools/i3d_shapes.py "/games/.../<vehicle>.i3d.shapes" --names
+```
+
+`fleet_census.py` must print `[OK] census PASS` with 170 enterable (157 own +
+13 parentFile children), 19 vanilla-passenger, 151 in-scope on 139 distinct i3d
+rigs, 72 active + 79 excluded config entries, and 0 configured entries outside
+the in-scope set. `seat_audit.py` prints candidate cushion/backrest patches in
+the component-root frame; `i3d_shapes.py` decodes v10 geometry with 0 unread
+shapes on known files. Phase 3 per-vehicle audit/cluster tables live in
+`docs/seat-audit-phase3.md`.
 
 ## Ctrl+F7 debug preview behavior
 
@@ -249,6 +270,41 @@ camera, exit point and shadow-focus mappings, warnings (not failures) on
 entries. Prints `[OK]`/`[FAIL]` per check and `[WARN]` for parent variants;
 exits nonzero on failure.
 
+## Phase 3 offline audit and cluster tuning loop
+
+Offline status (2026-12-24, zero launches): `tools/fleet_census.py` reports 170
+enterable vehicles = 157 own `<enterable>` + 13 `parentFile` children, 19
+vanilla-passenger, 151 in-scope on 139 distinct i3d rigs, and
+`config/vehicles.xml` coverage 151 = 72 active + 79 excluded.
+`tools/validate_config.py` passes all checks with cluster summary
+`62 cluster(s), 72 active vehicle(s)` and `151 vehicle entries`; 7 clusters
+carry Stage A / Phase 2 tuned values, 55 clusters are pending Work Item D
+representative in-game tuning. `docs/seat-audit-phase3.md` has the per-vehicle
+audit/exclusion record and the full cluster table. `src/SeatInjector.lua` is
+unchanged; `Config.lua` ignores `cluster` (it reads only named attributes).
+
+Cluster tuning batch loop (one representative per cluster, base model preferred
+over `parentFile` children; ask before editing save/money for vehicles not
+already present):
+
+1. Package (`./package.sh`) and cold-load a test save containing the batch
+   representatives. For the base-game test slot, buy/lease only the batch
+   vehicles; existing Phase 2 representative vehicles (Valtra T, T7/Puma,
+   Vario900, Lexion 8900, Deutz series7/8) are already tuned.
+2. For each representative, run Ctrl+F7 preview + `upTuneStart`/`upTuneTarget`/
+   `upTuneNudge`/`upTuneSet` (or the user's console tuning loop), then
+   `upTuneDone`; grep only `TUNE DONE` lines.
+3. Transcribe tuned attributes to the representative `<seat>` in
+   `config/vehicles.xml`, copy the exact tuning attrs to every member of that
+   cluster (keep each member's measured `seatOffset`), and keep `cluster="cNN"`
+   on all active entries.
+4. Run `python3 tools/validate_config.py` — mixed tuning attrs inside a cluster
+   must fail; unclustered active entries are rejected. Package and cold-load
+   verify the batch; run `upTestRun` and expect `[UPTEST]` PASS for present
+   representatives.
+5. Spot-check Ctrl+F7 preview per newly tuned cluster; do not do timed A/B
+   alternation or ad-hoc scaling probes (plan §7 rules 1, 2, 11.1).
+
 ## Phase 2 mirror-mode test loop
 
 1. `python3 tools/validate_config.py` must end with all checks passed and exit
@@ -311,6 +367,9 @@ per configured vehicle found in the mission:
 - exit point lies within vehicle bounds + 2 m;
 - soft/log-only `interactionHelp` check when preview is active and the player
   is near the exit point.
+
+Phase 3 cold-load verification is pending Work Item D/E (55 untuned clusters);
+do not claim the full fleet verified in game from the offline pass alone.
 
 ## Troubleshooting
 
