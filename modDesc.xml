@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.3.0.0</version>
+    <version>0.4.0.1</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,12 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.4.0.1
+- Update Claas Lexion 8900 passenger seat pose and IK offsets from final in-game tuning (rootOffset="-0.01 0 0" and tuned arm/foot offsets).
+
+v0.4.0.0
+- Phase 2 seat-audit revision: add mirrorDriver seat mode with optional measured per-seat seatOffset and component-root attachment, anchor-mode componentRoot attach, audited 49-vehicle batch (36 mirrorDriver entries with explicit seatOffset, Fendt 900 Vario anchored on seatCoDriver, 11 no-seat exclusions, Patriot 4450 folded-seat exclusion), validator mode/seatOffset/componentRoot/parentFile-chain checks, and in-game tuned seat poses/IK overrides for T7/Puma, Fendt 900 Vario, Lexion 8900, and Deutz-Fahr series7/8.
+
 v0.3.0.0
 - Tuned the Valtra T-Series and S-Series passenger seat pose (rootOffset and IK arm/foot offsets) so the hat clears the cab roof and feet/arms sit planted; restored the Ctrl+F7 debug preview toggle with per-frame preview IK/idle/visibility updates, and live tuning now refreshes seat IK chains.
 - Apply the injected vehicle's driver character lower cameraMinDistance (0.1) only while the local player is in the passenger seat, restoring the original value in the driver seat so the passenger camera no longer culls the driver and the driver camera no longer clips the driver's own character (session-only, injected vehicles only).

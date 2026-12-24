@@ -78,7 +78,11 @@ function SelfTest.checkRigMappings(vehicle, record)
     return false, string.format("%d/%d missing: %s", #missing, total, table.concat(missing, ","))
 end
 
----Check that each rig camera is close to the component root (catches bad parenting).
+local collectBounds
+
+---Check that each rig camera lies within vehicle bounds + ~2 m (catches bad parenting).
+-- Tall combine/tractor cabs exceed a fixed 3 m root distance, so use the same
+-- vehicle-bounds volume check as the exit point instead of an absolute radius.
 -- @param table vehicle
 -- @param table|nil record
 -- @return boolean ok, string detail
@@ -91,10 +95,14 @@ function SelfTest.checkCameraDistance(vehicle, record)
     if componentRoot == nil or not entityExists(componentRoot) then
         return false, "no component root"
     end
+    local bounds = collectBounds(vehicle)
+    if bounds == nil then
+        return false, "could not compute vehicle bounds"
+    end
 
     local rx, ry, rz = getWorldTranslation(componentRoot)
+    local margin = 2.0
     local maxDistance = 0
-    local maxRig = 1
 
     for i, rig in ipairs(record.rigs) do
         local cameraNode = rig.nodes ~= nil and rig.nodes.camera or nil
@@ -102,23 +110,22 @@ function SelfTest.checkCameraDistance(vehicle, record)
             return false, "missing camera on rig " .. i
         end
         local cx, cy, cz = getWorldTranslation(cameraNode)
+        if cx < bounds.minX - margin or cx > bounds.maxX + margin
+            or cy < bounds.minY - margin or cy > bounds.maxY + margin
+            or cz < bounds.minZ - margin or cz > bounds.maxZ + margin then
+            return false, string.format("rig %d camera outside bounds+2m", i)
+        end
         local dx, dy, dz = cx - rx, cy - ry, cz - rz
         local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
         if distance > maxDistance then
             maxDistance = distance
-            maxRig = i
         end
     end
 
-    local limit = 3.0
-    if maxDistance < limit then
-        return true, formatNumber(maxDistance) .. "m"
-    end
-    return false, string.format("%sm from root (limit %sm, rig %d)",
-        formatNumber(maxDistance), formatNumber(limit), maxRig)
+    return true, formatNumber(maxDistance) .. "m from root (inside bounds+2m)"
 end
 
-local function collectBounds(vehicle)
+collectBounds = function(vehicle)
     local minX, maxX, minY, maxY, minZ, maxZ
     local haveBounds = false
 

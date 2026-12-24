@@ -26,6 +26,33 @@ passenger seats in singleplayer.
   outside target range. Kept the `upTune*` console loop, inspect camera,
   self-test, validator, debug character dump, and scripted batch capture, and
   added `tools/probe_diff.py`.
+- **Phase 2 (seat-audit revision, 2026-12-23):** Added `mode="mirrorDriver"`
+  vehicle config with per-seat `driverMapping` (default `playerSkin`) and an
+  optional measured `seatOffset` from the driver anchor in component-root axes
+  (`+X` left, `+Y` up, `+Z` forward). `RigBuilder.buildSeat` attaches mirror rigs
+  to the static component root and places them at `driverAnchor + seatOffset`;
+  without `seatOffset` the fallback center branch uses the left-side `+0.65 m`
+  offset (offset drivers still mirror across the cab center). The 49 first-pass
+  batch entries were statically audited against shipped geometry
+  (`docs/seat-audit-phase2.md`): 36 mirror-mode vehicles have a modeled
+  left-side passenger seat and an explicit measured `seatOffset`; Fendt 900
+  Vario uses anchor mode on its explicit `seatCoDriver` node with
+  `attach="componentRoot"` (static component-root attachment while
+  `reverseDriving` animates the seat node); 11 vehicles have no passenger seat
+  and are excluded; Patriot 4450's folded left jump seat is static merged mesh
+  geometry with no node/animation to unfold and is excluded pending Phase 3
+  asset work. The 20 prior exclusions are unchanged. Anchor-mode Valtra entries
+  and `src/SeatInjector.lua` are unchanged (Stage B visibility applies to all
+  injected vehicles). Offline validator covers mode values, mirror
+  driver/indoor-camera/exit mappings through `parentFile` chains, `seatOffset`
+  and other vector attributes, `componentRoot` attach, and warns on
+  vanilla-passenger parent variants. Offline validation and a cold-load
+  `upTestRun` in test save slot 3 passed for the present vehicles (Valtra
+  T-Series, New Holland T7, Fendt 900 Vario, Claas Lexion 8900): 4 vehicles,
+  0 failed; excluded MLT841/Patriot 4450 were not injected. In-game
+  `upTuneDone` values were transcribed for T7/Puma, Fendt 900 Vario, Claas
+  Lexion 8900, and Deutz-Fahr series8 (shared-geometry Puma and series7 given
+  the same values); final tuned build packaged as `0.4.0.1`.
 
 ## Build / install
 
@@ -70,6 +97,16 @@ translations, scales, visibility, depth up to 10).
 Tuning changes only the running vehicle's rig nodes in memory. Nothing is
 persisted or synced; `config/vehicles.xml` remains the deterministic source.
 The loop was used to tune the Valtra T/S values listed under Status.
+
+Phase 2 config schema: anchor-mode vehicles use `<seat anchorMapping="..."
+attach="..."/>` plus their overrides; `attach` accepts `deployedParent`,
+`anchorParent`, or `componentRoot`. Mirror-mode vehicles use
+`<vehicle mode="mirrorDriver">` and a `<seat driverMapping="playerSkin"
+seatOffset="x y z" .../>`. `seatOffset` is the measured offset from the driver
+anchor in component-root axes; `anchorMapping` and `attach` are unused in
+mirror mode. If `seatOffset` is omitted, the fallback mirror rule is used.
+`rootOffset` is applied after the anchor/seatOffset placement and remains the
+per-vehicle fine-tuning knob.
 
 1. Load a save with the configured Valtra (or another configured injected
    vehicle), walk to it, and press Ctrl+F7 to show the preview.
@@ -231,7 +268,7 @@ Per-frame refresh updates the pose and re-asserts activation during capture.
 - config entry matches and H1 registry entry exists;
 - seat count matches config and `spec.available == true`;
 - all rig mappings resolve and exist (character, camera, exit, IK targets);
-- camera world position is within 3 m of the component root;
+- camera world position lies within vehicle bounds + 2 m;
 - exit point lies within vehicle bounds + 2 m;
 - soft/log-only `interactionHelp` check when preview is active and the player is
   near the exit point.
@@ -242,11 +279,16 @@ Offline validator (no game launch):
 python3 tools/validate_config.py
 ```
 
-Checks vehicle XML existence/containment under `data/vehicles/`, mapping ids in
-the vehicle `<i3dMapping>` list, `ikSet` template keys in `RigBuilder.TEMPLATES`,
-vector syntax (3 finite numbers), `attach` values (`deployedParent` /
-`anchorParent`), duplicate normalized filenames, redundant vanilla-passenger
-entries, and `input_<action>` l10n entries. It prints `[OK]`/`[FAIL]` per check
+Checks vehicle XML existence/containment under `data/vehicles/`, mapping ids
+in the vehicle `<i3dMapping>` list or its `parentFile` chain, `ikSet` template
+keys in `RigBuilder.TEMPLATES`, vector syntax including `seatOffset` (3 finite
+numbers), `attach` values (`deployedParent` / `anchorParent` /
+`componentRoot`; skipped for mirror seats), duplicate normalized filenames,
+redundant vanilla-passenger entries, vehicle `mode` values (`anchor` /
+`mirrorDriver`), mirror-mode `driverMapping` (default `playerSkin`), indoor
+camera, exit point and shadow-focus mappings, warnings (not failures) for
+`parentFile` variants of vanilla-passenger vehicles, and `input_<action>` l10n
+entries. It prints `[OK]`/`[FAIL]` per check, `[WARN]` for parent variants,
 and exits nonzero on failure.
 
 ## Log discipline

@@ -740,13 +740,16 @@ local function findDriverEyeLocal(vehicle, rig, componentRoot, seatNode)
         end
     end
 
-    -- 3) Driver character anchor mapping (playerSkin) plus an eye/head offset.
-    local driverAnchor = resolveMappingNode(vehicle, "playerSkin")
+    -- 3) Driver character anchor mapping (playerSkin or configured override)
+    -- plus an eye/head offset.
+    local driverMapping = rig ~= nil and rig.seatConfig ~= nil
+        and rig.seatConfig.driverMapping or "playerSkin"
+    local driverAnchor = resolveMappingNode(vehicle, driverMapping)
     local anchorLocal = worldToComponentLocal(driverAnchor, componentRoot)
     if anchorLocal ~= nil then
         local head = Tuning.DRIVER_HEAD_OFFSET
         return {anchorLocal[1] + head[1], anchorLocal[2] + head[2], anchorLocal[3] + head[3]},
-            "i3dMappings:playerSkin+head"
+            "i3dMappings:" .. tostring(driverMapping) .. "+head"
     end
     return nil, nil
 end

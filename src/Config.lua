@@ -77,6 +77,14 @@ local function parseSeat(handle, key, vehicleEntry)
     seat.anchorMapping = getString(handle, key, "anchorMapping") or "passengerSeat"
     seat.attach = getString(handle, key, "attach") or "deployedParent"
     seat.ikSet = getString(handle, key, "ikSet") or "tractorCab"
+    seat.driverMapping = getString(handle, key, "driverMapping") or "playerSkin"
+
+    -- Optional explicit mirror-mode placement offset from the driver anchor,
+    -- measured in the component-root frame (+X left, +Y up, +Z forward).
+    local seatOffsetValue = getString(handle, key, "seatOffset")
+    if seatOffsetValue ~= nil then
+        seat.seatOffset = parseVector(seatOffsetValue, {0, 0, 0})
+    end
 
     seat.rootOffset = parseVector(getString(handle, key, "rootOffset"), {0, 0, 0})
     seat.characterRotation = parseVector(getString(handle, key, "characterRotation"), {0, 0, 0})
@@ -116,6 +124,7 @@ local function parseVehicle(handle, key)
     local entry = {}
 
     entry.filename = getString(handle, key, "filename") or ""
+    entry.mode = getString(handle, key, "mode") or "anchor"
     entry.excluded = getBool(handle, key, "excluded", false)
     entry.seats = {}
 

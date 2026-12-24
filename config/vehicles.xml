@@ -35,5 +35,324 @@
                   shadowFocusBoxMapping="shadowFocusBox"
                   indoorCameraMapping="indoorCamera"/>
         </vehicle>
+
+        <!-- Tier 1: Fendt 900 Vario explicit co-driver seat node (animated by reverseDriving);
+             attach to componentRoot so the rig stays at the deployed static position. -->
+        <vehicle filename="data/vehicles/fendt/vario900/vario900.xml">
+            <seat anchorMapping="seatCoDriver"
+                  attach="componentRoot"
+                  ikSet="tractorCab"
+                  rootOffset="-0.12 -0.1 0.07"
+                  characterRotation="0 0 0"
+                  cameraOffset="0 0.81 -0.06"
+                  cameraRotation="-18 180 0"
+                  ikLeftArmOffset="0.12 0.23 0.25"
+                  ikRightArmOffset="-0.12 0.23 0.25"
+                  ikLeftFootOffset="0.16 -0.38 0.34"
+                  ikRightFootOffset="-0.11 -0.38 0.34"
+                  exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  indoorCameraMapping="indoorCamera"/>
+        </vehicle>
+
+        <!-- Phase 2 audited batch (mirrorDriver, explicit seatOffset from driver anchor): Tractors. -->
+        <vehicle filename="data/vehicles/fendt/vario300/vario300.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.57 -0.03 0.22" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/fendt/vario500/vario500.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.55 0.04 0.18" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/fendt/vario700/vario700.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.53 0.02 0.21" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/fendt/vario1000/vario1000.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.61 -0.01 0.20" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/series6M/series6M.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.54 -0.02 0.27" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/series6R/series6RLarge.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.55 -0.02 0.26" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/series6R/series6RExtraLarge.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.55 0.01 0.24" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/series7R/series7R.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.55 -0.02 0.14" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/series8R/series8R.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.55 0.00 0.13" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/series8RT/series8RT.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.55 0.01 0.14" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/series8RX/series8RX.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.55 -0.02 0.14" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/series9R/series9R.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.56 -0.03 0.24" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/series9RX830/series9RX830.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.57 0.02 0.15" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/caseIH/puma/puma.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.61 0.05 0.04" rootOffset="-0.09 -0.1 0.09"
+                  ikLeftArmOffset="0.12 0.21 0.25"
+                  ikRightArmOffset="-0.12 0.21 0.25"
+                  ikLeftFootOffset="0.16 -0.41 0.34"
+                  ikRightFootOffset="-0.11 -0.41 0.34"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/newHolland/t7/t7.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.61 0.05 0.04" rootOffset="-0.09 -0.1 0.09"
+                  ikLeftArmOffset="0.12 0.21 0.25"
+                  ikRightArmOffset="-0.12 0.21 0.25"
+                  ikLeftFootOffset="0.16 -0.41 0.34"
+                  ikRightFootOffset="-0.11 -0.41 0.34"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/caseIH/magnumT4B/magnumT4B.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.56 -0.02 0.10" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/caseIH/quadtrac715/quadtrac715.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.55 -0.07 -0.09" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/caseIH/vestrum130/vestrum130.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.54 0.02 0.16" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/newHolland/t8/t8.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.56 -0.02 0.10" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/deutzFahr/series6C/series6C.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.49 -0.03 0.30" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/deutzFahr/series7/series7.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.54 0.00 0.37" rootOffset="-0.1 -0.07 -0.01"
+                  ikLeftArmOffset="0.12 0.2 0.25"
+                  ikRightArmOffset="-0.12 0.18 0.25"
+                  ikLeftFootOffset="0.16 -0.44 0.31"
+                  ikRightFootOffset="-0.11 -0.44 0.31"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/deutzFahr/series8/series8.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.54 0.00 0.37" rootOffset="-0.1 -0.07 -0.01"
+                  ikLeftArmOffset="0.12 0.2 0.25"
+                  ikRightArmOffset="-0.12 0.18 0.25"
+                  ikLeftFootOffset="0.16 -0.44 0.31"
+                  ikRightFootOffset="-0.11 -0.44 0.31"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/claas/arion400/arion400.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.53 -0.03 0.27" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/claas/arion550/arion550.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.54 -0.01 0.13" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/claas/xerion12/xerion12.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.56 -0.05 -0.15" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/kubota/seriesM8/seriesM8.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.59 -0.11 0.31" rootOffset="0 0 0"/>
+        </vehicle>
+
+        <!-- Phase 2 audited batch (mirrorDriver, explicit seatOffset from driver anchor): Combines. -->
+        <vehicle filename="data/vehicles/johnDeere/seriesX9/seriesX9.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.58 -0.02 -0.02" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/seriesS7/seriesS7.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.58 -0.03 -0.05" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/johnDeere/series9000/series9000.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.56 -0.02 -0.03" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/newHolland/cr11/cr11.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.58 -0.08 -0.07" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/newHolland/fr780/fr780.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.58 -0.04 -0.03" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/newHolland/chSeries/chSeries.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.59 0.03 -0.11" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/caseIH/axialFlow150/axialFlow150.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.57 -0.05 -0.15" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/claas/lexion8900/lexion8900.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.60 -0.05 -0.11" rootOffset="-0.01 0 0"
+                  ikLeftArmOffset="0.12 0.22 0.25"
+                  ikRightArmOffset="-0.12 0.22 0.25"
+                  ikLeftFootOffset="0.16 -0.4 0.34"
+                  ikRightFootOffset="-0.11 -0.4 0.34"/>
+        </vehicle>
+
+        <!-- Phase 2 audited batch (mirrorDriver, explicit seatOffset from driver anchor): Self-propelled. -->
+        <vehicle filename="data/vehicles/krone/bigM450/bigM450.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.49 -0.15 -0.21" rootOffset="0 0 0"/>
+        </vehicle>
+        <vehicle filename="data/vehicles/ropa/tiger6S/tiger6S.xml" mode="mirrorDriver">
+            <seat ikSet="tractorCab" driverMapping="playerSkin"
+                  indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
+                  shadowFocusBoxMapping="shadowFocusBox"
+                  seatOffset="0.50 -0.03 -0.48" rootOffset="0 0 0"/>
+        </vehicle>
+
+        <!-- Phase 2 exclusions (kept out of injection; revisit in Phase 3). -->
+        <!-- Excluded: Cramped / reverse-articulated tiny cabs. -->
+        <vehicle filename="data/vehicles/antonioCarraro/mach4R/mach4R.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/antonioCarraro/tony10900TTR/tony10900TTR.xml" excluded="true"/>
+
+        <!-- Excluded: Rotating cabs (defer until rotation behavior is understood). -->
+        <vehicle filename="data/vehicles/manitou/m504/m504.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/merlo/ew25/ew25.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/sennebogen/g340/g340.xml" excluded="true"/>
+
+        <!-- Excluded: No real second seat. -->
+        <vehicle filename="data/vehicles/piaggio/ape50/ape50.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/jungheinrich/efgS50S/efgS50S.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/kubota/svl972/svl972.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/vermeer/zr5/zr5.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/jenz/cobraHybrid/cobraHybrid.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/impex/hannibalT50/hannibalT50.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/ropa/maus5/maus5.xml" excluded="true"/>
+
+        <!-- Excluded: Narrow vineyard/rice cabs. -->
+        <vehicle filename="data/vehicles/ero/grapeliner7000/grapeliner7000.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/gregoire/gl86/gl86.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/newHolland/braud9070L/braud9070L.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/newHolland/braud9090X/braud9090X.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/iseki/hj6130/hj6130.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/iseki/prj8d/prj8d.xml" excluded="true"/>
+
+        <!-- Excluded: Excavators. -->
+        <vehicle filename="data/vehicles/volvo/ec250DL/ec250DL.xml" excluded="true"/>
+        <vehicle filename="data/vehicles/volvo/ec380DL/ec380DL.xml" excluded="true"/>
+
+        <!-- Excluded: audited 2026-12-23; no physical passenger seat in the shipped model. -->
+        <!-- no modeled passenger seat: manitou/mlt841/mlt841.xml -->
+        <vehicle filename="data/vehicles/manitou/mlt841/mlt841.xml" excluded="true"/>
+        <!-- no modeled passenger seat: jcb/series547/series547.xml -->
+        <vehicle filename="data/vehicles/jcb/series547/series547.xml" excluded="true"/>
+        <!-- no modeled passenger seat: merlo/multifarmer449/multifarmer449.xml -->
+        <vehicle filename="data/vehicles/merlo/multifarmer449/multifarmer449.xml" excluded="true"/>
+        <!-- skid steer, no passenger seat: newHolland/l318/l318.xml -->
+        <vehicle filename="data/vehicles/newHolland/l318/l318.xml" excluded="true"/>
+        <!-- no modeled passenger seat: kramer/kt557/kt557.xml -->
+        <vehicle filename="data/vehicles/kramer/kt557/kt557.xml" excluded="true"/>
+        <!-- no modeled passenger seat: ponsse/bison/bison.xml -->
+        <vehicle filename="data/vehicles/ponsse/bison/bison.xml" excluded="true"/>
+        <!-- no modeled passenger seat: johnDeere/series848L/series848L.xml -->
+        <vehicle filename="data/vehicles/johnDeere/series848L/series848L.xml" excluded="true"/>
+        <!-- no modeled passenger seat: rottne/f20D/f20D.xml -->
+        <vehicle filename="data/vehicles/rottne/f20D/f20D.xml" excluded="true"/>
+        <!-- no modeled passenger seat: johnDeere/harvester1270G/harvester1270G.xml -->
+        <vehicle filename="data/vehicles/johnDeere/harvester1270G/harvester1270G.xml" excluded="true"/>
+        <!-- no modeled passenger seat: komatsu/harvester951/harvester951.xml -->
+        <vehicle filename="data/vehicles/komatsu/harvester951/harvester951.xml" excluded="true"/>
+        <!-- no modeled passenger seat: kubota/r640/r640.xml -->
+        <vehicle filename="data/vehicles/kubota/r640/r640.xml" excluded="true"/>
+
+        <!-- Excluded: left jump seat is modeled folded in a static merged interior mesh (no node/animation to unfold); revisit in Phase 3 with an asset split. -->
+        <vehicle filename="data/vehicles/caseIH/patriot50/patriot50.xml" excluded="true"/>
     </vehicles>
 </universalPassengers>

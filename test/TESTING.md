@@ -50,9 +50,13 @@ python3 tools/validate_config.py
 ./package.sh
 ```
 
-`validate_config.py` checks vehicle XML existence/containment, mapping ids,
-`ikSet` template keys, vector syntax, `attach` values, duplicate filenames,
-redundant vanilla-passenger entries, and action l10n entries; every check must
+`validate_config.py` checks vehicle XML existence/containment, mapping ids
+(including `parentFile` chain resolution), `ikSet` template keys, vector
+syntax (including `seatOffset`), `attach` values (`deployedParent`,
+`anchorParent`, or `componentRoot`), duplicate filenames, redundant
+vanilla-passenger entries, vehicle `mode` values, mirror-mode
+driver/indoor-camera/exit mappings, warnings (not failures) for
+vanilla-passenger parent variants, and action l10n entries; every check must
 print `[OK]` and exit 0. `./package.sh` writes only to the profile `mods/` folder
 (`FS25_UniversalPassengers.zip`); do not copy the zip into the repository root
 or commit binaries. Verify the packaged `modDesc.xml` version matches the
@@ -234,10 +238,66 @@ FS25_GAME_DIR="/games/SteamLibrary/steamapps/common/Farming Simulator 25" \
 ```
 
 Checks vehicle XML existence under `data/vehicles/`, containment in game
-`data/vehicles/`, mapping ids, `ikSet` template keys, vector syntax (3 finite
-numbers), `attach` values (`deployedParent` / `anchorParent`), duplicate
-filenames, vanilla-passenger redundancy, and `input_<action>` l10n entries.
-Prints `[OK]`/`[FAIL]` per check; exits nonzero on failure.
+`data/vehicles/`, mapping ids in the vehicle or its `parentFile` chain,
+`ikSet` template keys, vector syntax including `seatOffset` (3 finite
+numbers), `attach` values (`deployedParent` / `anchorParent` /
+`componentRoot`; skipped for mirror seats), duplicate filenames,
+vanilla-passenger redundancy, vehicle `mode` values (`anchor` /
+`mirrorDriver`), mirror-mode `driverMapping` (default `playerSkin`), indoor
+camera, exit point and shadow-focus mappings, warnings (not failures) on
+`parentFile` variants of vanilla-passenger vehicles, and `input_<action>` l10n
+entries. Prints `[OK]`/`[FAIL]` per check and `[WARN]` for parent variants;
+exits nonzero on failure.
+
+## Phase 2 mirror-mode test loop
+
+1. `python3 tools/validate_config.py` must end with all checks passed and exit
+   0. Config now has 36 `mode="mirrorDriver"` entries with explicit measured
+   `seatOffset` values and `ikSet="tractorCab"` / `driverMapping="playerSkin"`,
+   plus anchor-mode Valtra T/S and Fendt 900 Vario (`seatCoDriver`,
+   `attach="componentRoot"`). Excluded entries must not carry seats.
+2. Package and cold-load the test save. Grep `[UniversalPassengers]` for
+   `injected ... passenger seat(s) into <vehicle>` for configured vehicles in
+   the mission and for `singleplayer unlock active`; anchor and mirror entries
+   should both log injection.
+3. Run `upTestRun`: each configured vehicle in the mission must log `[UPTEST]`
+   PASS for `configEntry`, `registry`, `seatCount`, `available`,
+   `rigMappings`, `cameraDistance` (inside vehicle bounds + 2 m) and
+   `exitBounds` (+2 m).
+4. Use only verified real-seat representatives for visual review, e.g.
+   `caseIH/puma` / `newHolland/t7`, `johnDeere/series8R`,
+   `claas/lexion8900`, `fendt/vario900` (anchor + `reverseDriving` fold check),
+   `krone/bigM450`, and `ropa/tiger6S`. Do not use the rejected no-seat batch
+   entries (`manitou/mlt841`, `newHolland/l318`,
+   `johnDeere/harvester1270G`, `ponsse/bison`). Use Ctrl+F7 preview and the
+   `upTune*` loop with `rootOffset` (fine-tuning after `seatOffset`) and IK
+   offsets, then transcribe tuned `rootOffset`/IK values to
+   `config/vehicles.xml`, re-validate, package, and cold-load verify.
+5. Confirm the anchor-mode Valtra T/S entries still inject and pass the same
+   self-test; `src/SeatInjector.lua` is unchanged.
+
+Cold-load result (2026-12-23, `0.4.0.0` seat-audit revision, save slot 3):
+the game logged `Load mod: FS25_UniversalPassengers (Version: 0.4.0.0)`,
+`config loaded: 71 vehicle entries`, injection + singleplayer unlock for
+`valtra/tSeries`, `newHolland/t7` (mirrorDriver + seatOffset),
+`fendt/vario900` (anchor seatCoDriver + componentRoot), and
+`claas/lexion8900` (mirrorDriver + seatOffset); excluded no-seat
+`manitou/mlt841` and folded-seat `caseIH/patriot50` logged no injection.
+`upTestRun` reported all PASS assertions for all 4 present vehicles
+(`done: 4 vehicle(s), 0 failed`), including `rigMappings`, `cameraDistance`
+(now checked inside vehicle bounds + 2 m; tall combine/tractor cabs legitimately
+exceed 3 m from the component root), and `exitBounds`. No mod warnings or
+missing-l10n errors were logged.
+
+In-game tuning (2026-12-23, save slot 3): `upTuneDone` values were logged for
+`t7.xml`, `vario900.xml`, `lexion8900.xml`, and `series8.xml`.
+`manitou/mlt841` and `caseIH/patriot50` were confirmed to have no passenger
+injected. The tuned values were transcribed into `config/vehicles.xml`
+(`puma`/`t7` and `series7`/`series8` share their respective geometry and tuned
+values), with the final Lexion 8900 update (`rootOffset="-0.01 0 0"` and foot
+offsets) included in packaged version `0.4.0.1`. See
+`docs/seat-audit-phase2.md` for the static audit results, offsets, and tuned
+values.
 
 ## Self-test (`upTestRun`)
 
@@ -247,7 +307,7 @@ per configured vehicle found in the mission:
 - config entry matched and H1 registry entry exists;
 - seat count matches config and `spec.available == true`;
 - every rig mapping resolves and `entityExists` (character, camera, exit, IK);
-- camera world position is within 3 m of the component root;
+- camera world position lies within vehicle bounds + 2 m;
 - exit point lies within vehicle bounds + 2 m;
 - soft/log-only `interactionHelp` check when preview is active and the player
   is near the exit point.

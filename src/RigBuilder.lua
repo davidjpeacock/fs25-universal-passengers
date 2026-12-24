@@ -107,40 +107,92 @@ local function createMappedGroup(vehicle, id, parent, rootNode)
     return node
 end
 
+RigBuilder.MIRROR_DRIVER_OFFSET_THRESHOLD = 0.20
+-- Fallback left-side offset for center-seated drivers when a seat entry has no
+-- measured seatOffset. +X is the left side in the component-root frame.
+RigBuilder.MIRROR_CENTER_OFFSET = 0.65
+
+---Resolve the static first component root of a vehicle.
+-- @param table vehicle
+-- @return integer|nil node
+local function resolveComponentRoot(vehicle)
+    local component = vehicle.components ~= nil and vehicle.components[1] or nil
+    local node = component ~= nil and component.node or nil
+    if node == nil or not entityExists(node) then
+        return nil
+    end
+    return node
+end
+
 ---Build all passenger rig nodes for one seat and return their mapping ids.
+-- Anchor mode attaches at anchorMapping/attach; mirrorDriver mode derives the
+-- anchor from the driver character node and attaches to the component root.
+-- Mirror seats may provide an explicit measured seatOffset from the driver
+-- anchor; otherwise the fallback mirror rule is used.
 -- @param table vehicle
 -- @param table seatConfig Parsed seat config entry
 -- @param integer seatIndex 0-based seat index
 -- @param table usedIds Set of ids already used
 -- @return table|nil rig
 function RigBuilder.buildSeat(vehicle, seatConfig, seatIndex, usedIds)
-    local anchorNode = RigBuilder.resolveMapping(vehicle, seatConfig.anchorMapping)
-    if anchorNode == nil or not entityExists(anchorNode) then
-        if UP.warn ~= nil then
-            UP.warn(string.format("anchor mapping '%s' not found on %s",
-                tostring(seatConfig.anchorMapping), tostring(vehicle.configFileName)))
-        end
-        return nil
-    end
+    local isMirror = seatConfig.vehicleEntry ~= nil
+        and seatConfig.vehicleEntry.mode == "mirrorDriver"
+    local componentRoot = resolveComponentRoot(vehicle)
 
+    local anchorNode
     local parentNode
-    if seatConfig.attach == "deployedParent" then
-        -- Skip the animated folding node (passengerSeat) and its pivot, and
-        -- attach to the static parent (movingParts) so the rig stays upright
-        -- in the deployed position while the seat can still fold away.
-        local anchorParent = getParent(anchorNode)
-        parentNode = anchorParent ~= nil and getParent(anchorParent) or anchorParent
-    elseif seatConfig.attach == "anchorParent" then
-        parentNode = getParent(anchorNode)
-    else
-        parentNode = getParent(anchorNode)
-    end
+    local driverNode
 
-    if parentNode == nil or not entityExists(parentNode) then
-        if UP.warn ~= nil then
-            UP.warn("could not resolve rig parent node for " .. tostring(vehicle.configFileName))
+    if isMirror then
+        local driverMapping = seatConfig.driverMapping or "playerSkin"
+        driverNode = RigBuilder.resolveMapping(vehicle, driverMapping)
+        if driverNode == nil or not entityExists(driverNode) then
+            if UP.warn ~= nil then
+                UP.warn(string.format("driver mapping '%s' not found on %s",
+                    tostring(driverMapping), tostring(vehicle.configFileName)))
+            end
+            return nil
         end
-        return nil
+        anchorNode = driverNode
+        parentNode = componentRoot
+        if parentNode == nil then
+            if UP.warn ~= nil then
+                UP.warn("could not resolve component root for " .. tostring(vehicle.configFileName))
+            end
+            return nil
+        end
+    else
+        anchorNode = RigBuilder.resolveMapping(vehicle, seatConfig.anchorMapping)
+        if anchorNode == nil or not entityExists(anchorNode) then
+            if UP.warn ~= nil then
+                UP.warn(string.format("anchor mapping '%s' not found on %s",
+                    tostring(seatConfig.anchorMapping), tostring(vehicle.configFileName)))
+            end
+            return nil
+        end
+
+        if seatConfig.attach == "componentRoot" then
+            -- Keep the rig on the static component root so animated seat nodes
+            -- (e.g. fold-away co-driver seats) do not drag the passenger rig.
+            parentNode = componentRoot
+        elseif seatConfig.attach == "deployedParent" then
+            -- Skip the animated folding node (passengerSeat) and its pivot, and
+            -- attach to the static parent (movingParts) so the rig stays upright
+            -- in the deployed position while the seat can still fold away.
+            local anchorParent = getParent(anchorNode)
+            parentNode = anchorParent ~= nil and getParent(anchorParent) or anchorParent
+        elseif seatConfig.attach == "anchorParent" then
+            parentNode = getParent(anchorNode)
+        else
+            parentNode = getParent(anchorNode)
+        end
+
+        if parentNode == nil or not entityExists(parentNode) then
+            if UP.warn ~= nil then
+                UP.warn("could not resolve rig parent node for " .. tostring(vehicle.configFileName))
+            end
+            return nil
+        end
     end
 
     local template = RigBuilder.TEMPLATES[seatConfig.ikSet]
@@ -151,7 +203,7 @@ function RigBuilder.buildSeat(vehicle, seatConfig, seatIndex, usedIds)
         template = RigBuilder.TEMPLATES.tractorCab
     end
 
-    local componentRoot = vehicle.components ~= nil and vehicle.components[1] ~= nil and vehicle.components[1].node or parentNode
+    componentRoot = componentRoot or parentNode
     local modelId = tostring(vehicle.configFileName or "vehicle")
     modelId = modelId:match("([^/\\]+)%.xml$") or modelId
     modelId = modelId:gsub("[^%w]", "")
@@ -172,9 +224,31 @@ function RigBuilder.buildSeat(vehicle, seatConfig, seatIndex, usedIds)
     -- Anchor (seat) position in the static parent's local space, then apply
     -- the configurable root offset in vehicle/cabin axes.
     local ax, ay, az = localToLocal(anchorNode, parentNode, 0, 0, 0)
-    local rx = ax + (seatConfig.rootOffset[1] or 0)
-    local ry = ay + (seatConfig.rootOffset[2] or 0)
-    local rz = az + (seatConfig.rootOffset[3] or 0)
+    local rx, ry, rz
+    if isMirror then
+        local seatOffset = seatConfig.seatOffset
+        if seatOffset ~= nil then
+            -- Explicit per-vehicle seat offset measured from the driver anchor.
+            rx = ax + (seatOffset[1] or 0)
+            ry = ay + (seatOffset[2] or 0)
+            rz = az + (seatOffset[3] or 0)
+        else
+            -- Fallback rule: offset drivers mirror across the cab center;
+            -- center-seated drivers use the left-side (+X) offset.
+            if math.abs(ax) >= RigBuilder.MIRROR_DRIVER_OFFSET_THRESHOLD then
+                rx = -ax
+            else
+                rx = ax + RigBuilder.MIRROR_CENTER_OFFSET
+            end
+            ry = ay
+            rz = az
+        end
+    else
+        rx, ry, rz = ax, ay, az
+    end
+    rx = rx + (seatConfig.rootOffset[1] or 0)
+    ry = ry + (seatConfig.rootOffset[2] or 0)
+    rz = rz + (seatConfig.rootOffset[3] or 0)
 
     local rig = {
         ids = {},

@@ -35,6 +35,7 @@ MAPPING_DEFAULTS = {
 }
 
 VECTOR_ATTRS = [
+    "seatOffset",
     "rootOffset",
     "characterRotation",
     "cameraOffset",
@@ -50,7 +51,8 @@ VECTOR_ATTRS = [
     "ikRightFootRotation",
 ]
 
-VALID_ATTACH = {"deployedParent", "anchorParent"}
+VALID_ATTACH = {"deployedParent", "anchorParent", "componentRoot"}
+VALID_MODES = {"anchor", "mirrorDriver"}
 
 # The 17 vanilla-passenger vehicles from plan section 2.3 (normalized).
 VANILLA_PASSENGER = {
@@ -119,6 +121,51 @@ def resolve_case_insensitive(base_dir, relative):
             return None
         current = match
     return current
+
+
+def collect_vehicle_xml_chain(game_dir, vehicle_path):
+    """Collect <i3dMapping> ids and canonical parentFile ancestors.
+
+    Follows <parentFile xmlFilename="..."> recursively. The direct vehicle XML
+    read error is raised to the caller; missing/unreadable ancestors stop the
+    chain (their missing mappings surface in the per-mapping checks).
+    """
+    mapping_ids = set()
+    ancestors = []
+    seen = set()
+    current = vehicle_path
+    while current is not None:
+        key = str(current)
+        if key in seen:
+            break
+        seen.add(key)
+        try:
+            text = current.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            if current == vehicle_path:
+                raise
+            break
+        mapping_ids.update(re.findall(
+            r"<i3dMapping\b[^>]*\bid\s*=\s*[\"']([^\"']+)[\"']",
+            text,
+            flags=re.S,
+        ))
+        match = re.search(
+            r"<parentFile\b[^>]*\bxmlFilename\s*=\s*[\"']([^\"']+)[\"']",
+            text,
+            flags=re.S,
+        )
+        if match is None:
+            break
+        parent_canonical = canonical_relative(normalize_filename(match.group(1)))
+        ancestors.append(parent_canonical)
+        if not parent_canonical.startswith("data/"):
+            break
+        parent_path = resolve_case_insensitive(game_dir, parent_canonical)
+        if parent_path is None or not parent_path.is_file():
+            break
+        current = parent_path
+    return mapping_ids, ancestors
 
 
 def parse_template_keys(path):
@@ -219,6 +266,9 @@ def main():
             print(f"[FAIL] {message}")
             failures += 1
 
+    def emit_warn(message):
+        print(f"[WARN] {message}")
+
     if not game_dir.is_dir():
         emit(False, f"game directory not found: {game_dir}")
         return 1
@@ -317,34 +367,77 @@ def main():
                         vehicle_path = resolved
                         emit(True, f"{label}: vehicle XML exists")
 
+        # Check 7: configuration mode value.
+        mode = vehicle_el.get("mode") or "anchor"
+        emit(mode in VALID_MODES,
+             f"{label}: mode '{mode}' "
+             + ("valid" if mode in VALID_MODES else "invalid (expected anchor or mirrorDriver)"))
+
         mapping_ids = set()
+        ancestors = []
         if vehicle_path is not None:
             try:
-                vehicle_text = vehicle_path.read_text(encoding="utf-8", errors="replace")
-                mapping_ids = set(re.findall(
-                    r"<i3dMapping\b[^>]*\bid\s*=\s*[\"']([^\"']+)[\"']",
-                    vehicle_text,
-                    flags=re.S,
-                ))
+                mapping_ids, ancestors = collect_vehicle_xml_chain(game_dir, vehicle_path)
             except OSError as exc:
                 emit(False, f"{label}: could not read vehicle XML ({exc})")
                 vehicle_path = None
 
+        # Warn (not fail) on parentFile variants of vanilla-passenger vehicles:
+        # runtime skips them because the inherited XML has passenger data.
+        if vehicle_path is not None and canonical not in VANILLA_PASSENGER:
+            for ancestor in ancestors:
+                if ancestor in VANILLA_PASSENGER:
+                    emit_warn(f"{label}: parentFile variant of vanilla-passenger "
+                              f"{ancestor} (runtime auto-skips)")
+                    break
+
+        is_mirror = mode == "mirrorDriver"
         seats = vehicle_el.findall("seat")
         for seat_index, seat_el in enumerate(seats, start=1):
             seat_label = f"{label} seat {seat_index}"
 
-            # Check 2: referenced mapping ids exist in the vehicle XML.
+            # Check 2: referenced mapping ids exist in the vehicle XML or its
+            # parentFile chain.
             if vehicle_path is not None:
-                for attr in MAPPING_ATTRS:
-                    mapping_id = seat_el.get(attr)
-                    if mapping_id is None:
-                        mapping_id = MAPPING_DEFAULTS.get(attr)
-                    if mapping_id is None:
-                        continue
-                    exists = mapping_id in mapping_ids
-                    emit(exists, f"{seat_label}: mapping {attr} '{mapping_id}' "
-                                  + ("exists" if exists else "missing from vehicle <i3dMapping> list"))
+                if is_mirror:
+                    driver_id = seat_el.get("driverMapping") or "playerSkin"
+                    driver_exists = driver_id in mapping_ids
+                    emit(driver_exists,
+                         f"{seat_label}: mapping driverMapping '{driver_id}' "
+                         + ("exists" if driver_exists else "missing from vehicle/parentFile <i3dMapping> list"))
+                    for attr in ("exitPointMapping", "shadowFocusBoxMapping", "cameraMapping"):
+                        mapping_id = seat_el.get(attr)
+                        if mapping_id is None:
+                            mapping_id = MAPPING_DEFAULTS.get(attr)
+                        if mapping_id is None:
+                            continue
+                        exists = mapping_id in mapping_ids
+                        emit(exists, f"{seat_label}: mapping {attr} '{mapping_id}' "
+                                      + ("exists" if exists else "missing from vehicle/parentFile <i3dMapping> list"))
+                    indoor_id = seat_el.get("indoorCameraMapping")
+                    if indoor_id is not None:
+                        indoor_exists = indoor_id in mapping_ids
+                        emit(indoor_exists,
+                             f"{seat_label}: mapping indoorCameraMapping '{indoor_id}' "
+                             + ("exists" if indoor_exists else "missing from vehicle/parentFile <i3dMapping> list"))
+                    else:
+                        candidates = [name for name in ("indoorCamera1", "indoorCamera")
+                                      if name in mapping_ids]
+                        indoor_exists = len(candidates) > 0
+                        found = candidates[0] if indoor_exists else "indoorCamera1/indoorCamera"
+                        emit(indoor_exists,
+                             f"{seat_label}: indoor camera mapping '{found}' "
+                             + ("exists" if indoor_exists else "missing from vehicle/parentFile <i3dMapping> list"))
+                else:
+                    for attr in MAPPING_ATTRS:
+                        mapping_id = seat_el.get(attr)
+                        if mapping_id is None:
+                            mapping_id = MAPPING_DEFAULTS.get(attr)
+                        if mapping_id is None:
+                            continue
+                        exists = mapping_id in mapping_ids
+                        emit(exists, f"{seat_label}: mapping {attr} '{mapping_id}' "
+                                      + ("exists" if exists else "missing from vehicle <i3dMapping> list"))
 
             # Check 3: ikSet exists in RigBuilder.TEMPLATES.
             ik_set = seat_el.get("ikSet") or "tractorCab"
@@ -374,11 +467,12 @@ def main():
                 emit(valid, f"{seat_label}: vector {attr} "
                             + (f"valid ({value})" if valid else f"invalid '{value}' (expected 3 numbers)"))
 
-            # Check 4b: attach mode.
-            attach = seat_el.get("attach") or "deployedParent"
-            emit(attach in VALID_ATTACH,
-                 f"{seat_label}: attach '{attach}' "
-                 + ("valid" if attach in VALID_ATTACH else "invalid (expected deployedParent or anchorParent)"))
+            # Check 4b: attach mode (anchor mode only; unused in mirror mode).
+            if not is_mirror:
+                attach = seat_el.get("attach") or "deployedParent"
+                emit(attach in VALID_ATTACH,
+                     f"{seat_label}: attach '{attach}' "
+                     + ("valid" if attach in VALID_ATTACH else "invalid (expected deployedParent or anchorParent)"))
 
     if failures > 0:
         print(f"[FAIL] {failures} check(s) failed")
