@@ -83,6 +83,18 @@ passenger seats in singleplayer.
   `0.4.1.0`. Driver-camera visibility defects noted on MF 7S and Arion
   550 (driver could not see passenger; reverse not tested) are deferred to
   end of Phase 3.
+- **Phase 3 Work Item D batch 2 (2026-12-25):** tractor representative tuning
+  in save slot 3 covered 10 more clusters (`c08` Quadtrac 715/Steiger,
+  `c10` Arion 400, `c16` Deutz 6C with Same Virtus 135 RVShift copy,
+  `c21` MT1100, `c23` Vario 300, `c24` Vario 500, `c30` 6M, `c32` 6R Large
+  carryover, `c34` 8RX, `c37` 9RX830). `c16` tuning attrs were copied to
+  the shared-rig Virtus member (own measured `seatOffset` kept). A live
+  cold-load retune of `c32` (`rootOffset="-0.05 0 0"`) was transcribed and
+  repackaged. Transcriptions passed `validate_config.py` (**64 clusters,
+  72 active, 151 entries**; 29 tuned, 35 pending); cold-load `upTestRun`
+  reported **10 vehicles, 0 failed** and Ctrl+F7 spot-checks passed after
+  the `c32` retune (the Same Virtus copy target was not in the save, so it
+  was not part of the 10-vehicle run). Packaged as `0.4.1.0`.
 
 ## Build / install
 
