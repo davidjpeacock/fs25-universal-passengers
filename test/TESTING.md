@@ -60,7 +60,7 @@ without seats/cluster ids, cluster ids on active entries, identical tuning
 attributes within each cluster (mixed attrs fail; unclustered tuned entries
 warn), warnings (not failures) for vanilla-passenger parent variants, and
 action l10n entries; every check must print `[OK]` and exit 0. A passing run
-prints the cluster summary (`62 cluster(s), 72 active vehicle(s)`) and
+prints the cluster summary (`64 cluster(s), 72 active vehicle(s)`) and
 `[OK] all checks passed (151 vehicle entries)`.
 `./package.sh` writes only to the profile `mods/` folder
 (`FS25_UniversalPassengers.zip`); do not copy the zip into the repository root
@@ -277,9 +277,11 @@ enterable vehicles = 157 own `<enterable>` + 13 `parentFile` children, 19
 vanilla-passenger, 151 in-scope on 139 distinct i3d rigs, and
 `config/vehicles.xml` coverage 151 = 72 active + 79 excluded.
 `tools/validate_config.py` passes all checks with cluster summary
-`62 cluster(s), 72 active vehicle(s)` and `151 vehicle entries`; 7 clusters
-carry Stage A / Phase 2 tuned values, 55 clusters are pending Work Item D
-representative in-game tuning. `docs/seat-audit-phase3.md` has the per-vehicle
+`64 cluster(s), 72 active vehicle(s)` and `151 vehicle entries`; 19 clusters
+carry tuned values (7 Stage A / Phase 2 + 12 Work Item D batch 1) and 45
+clusters are pending representative in-game tuning. `c33` was split into
+`c33` (JD 7R), `c63` (JD 8R) and `c64` (JD 8RT) after batch-1 in-game tuning
+differed per model. `docs/seat-audit-phase3.md` has the per-vehicle
 audit/exclusion record and the full cluster table. `src/SeatInjector.lua` is
 unchanged; `Config.lua` ignores `cluster` (it reads only named attributes).
 
@@ -368,8 +370,10 @@ per configured vehicle found in the mission:
 - soft/log-only `interactionHelp` check when preview is active and the player
   is near the exit point.
 
-Phase 3 cold-load verification is pending Work Item D/E (55 untuned clusters);
-do not claim the full fleet verified in game from the offline pass alone.
+Phase 3 Work Item D batch 1 (2026-12-24) was cold-load verified in save slot 3
+(`upTestRun`: 13 vehicles, 0 failed; Ctrl+F7 spot-checks for the 12 tuned
+clusters). The remaining 45 clusters are pending; do not claim the full fleet
+verified in game from the offline pass alone.
 
 ## Troubleshooting
 

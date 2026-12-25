@@ -59,11 +59,11 @@ passenger seats in singleplayer.
   139 distinct i3d rigs**. Static geometry audit of the 80 unconfigured
   in-scope vehicles (`docs/seat-audit-phase3.md`) added **33 active entries**
   (26 unique rigs with measured `seatOffset` + 7 `parentFile` copies) and
-  **47 documented exclusions**. `config/vehicles.xml` now has **151 entries
+  **47 documented exclusions**. `config/vehicles.xml` has **151 entries
   = 72 active + 79 excluded**, with `cluster="cNN"` annotations on active
-  entries (62 measured-coordinate clusters; `Config.lua` ignores the
-  attribute): 7 clusters carry Stage A / Phase 2 tuned values and 55 clusters
-  are pending representative in-game tuning. Keeper tools added offline:
+  entries (`Config.lua` ignores the attribute); at offline completion this
+  was 62 measured-coordinate clusters (7 carrying Stage A / Phase 2 tuned
+  values, 55 pending representative in-game tuning). Keeper tools added offline:
   `tools/fleet_census.py` (census/parentFile/md5/config coverage),
   `tools/i3d_shapes.py` (read-only `.i3d.shapes` v10 decoder),
   `tools/seat_audit.py` (component-root seat patch auditor).
@@ -71,6 +71,18 @@ passenger seats in singleplayer.
   ids and identical tuning attributes within each cluster. `src/SeatInjector.lua`
   and all runtime Lua are unchanged; in-game tuning/cold-load verification for
   the new clusters (Work Items D/E) is pending.
+- **Phase 3 Work Item D batch 1 (2026-12-24):** tractor representative tuning
+  in save slot 3 covered 12 clusters (`c05` Magnum T4B, `c11` Arion 550,
+  `c22` Vario 1000, `c25` Vario 700, `c31` 6R ExtraLarge, `c33` 7R, `c36`
+  9R/9RX, `c42` Kubota M8, `c45` MF 7S, `c50` T8, plus new `c63` 8R and `c64`
+  8RT split out of `c33` after in-game tuning differed per model). `c32`
+  (6R Large) was not tuned in this session and remains pending. Transcriptions
+  passed `validate_config.py` (**64 clusters, 72 active, 151 entries**; 19
+  tuned, 45 pending); cold-load `upTestRun` reported **13 vehicles, 0 failed**
+  and Ctrl+F7 spot-checks were completed for the tuned batch. No version bump
+  (still `0.4.0.1`). Driver-camera visibility defects noted on MF 7S and Arion
+  550 (driver could not see passenger; reverse not tested) are deferred to
+  end of Phase 3.
 
 ## Build / install
 
@@ -313,7 +325,7 @@ excluded-no-seat / cluster-id rules, identical tuning attributes within each
 cluster, warnings (not failures) for `parentFile` variants of vanilla-passenger
 vehicles, and `input_<action>` l10n entries. It prints `[OK]`/`[FAIL]` per
 check, a `cluster summary` line, `[WARN]` for parent variants, and exits
-nonzero on failure. Current config: 151 entries, 72 active (62 clusters), 79
+nonzero on failure. Current config: 151 entries, 72 active (64 clusters), 79
 excluded.
 
 Offline keeper tools (zero launches, read-only):
