@@ -94,7 +94,7 @@ passenger seats in singleplayer.
   72 active, 151 entries**; 29 tuned, 35 pending); cold-load `upTestRun`
   reported **10 vehicles, 0 failed** and Ctrl+F7 spot-checks passed after
   the `c32` retune (the Same Virtus copy target was not in the save, so it
-  was not part of the 10-vehicle run). Packaged as `0.4.1.0`.
+  was not part of the 10-vehicle run). Packaged as `0.4.2.0`.
 
 ## Build / install
 
