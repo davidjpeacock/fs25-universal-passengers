@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.4.0.1</version>
+    <version>0.4.1.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.4.1.0
+- Phase 3 Work Item D batch 1 tractor tuning: in-game tuned seat poses/IK transcribed for 12 clusters (Case IH Magnum T4B, Claas Arion 550, Fendt Vario 1000, Fendt Vario 700, JD 6R ExtraLarge, JD 7R, JD 9R/9RX, Kubota M8, MF 7S, NH T8, and new c63/c64 JD 8R/8RT split from c33); c32 JD 6R Large remains pending. Validator: 64 clusters, 72 active, 151 entries; cold-load upTestRun: 13 vehicles, 0 failed.
+
 v0.4.0.1
 - Update Claas Lexion 8900 passenger seat pose and IK offsets from final in-game tuning (rootOffset="-0.01 0 0" and tuned arm/foot offsets).
 

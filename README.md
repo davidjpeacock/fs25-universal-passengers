@@ -79,8 +79,8 @@ passenger seats in singleplayer.
   (6R Large) was not tuned in this session and remains pending. Transcriptions
   passed `validate_config.py` (**64 clusters, 72 active, 151 entries**; 19
   tuned, 45 pending); cold-load `upTestRun` reported **13 vehicles, 0 failed**
-  and Ctrl+F7 spot-checks were completed for the tuned batch. No version bump
-  (still `0.4.0.1`). Driver-camera visibility defects noted on MF 7S and Arion
+  and Ctrl+F7 spot-checks were completed for the tuned batch. Packaged as
+  `0.4.1.0`. Driver-camera visibility defects noted on MF 7S and Arion
   550 (driver could not see passenger; reverse not tested) are deferred to
   end of Phase 3.
 
