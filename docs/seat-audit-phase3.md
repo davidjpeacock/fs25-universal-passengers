@@ -6,9 +6,12 @@ in-scope vehicles not configured after Phase 2, the updated fleet census,
 the 151-entry config shape, and the measured-coordinate cluster table.
 In-game representative tuning (Work Item D) ran tractor batch 1 on
 2026-12-24 (12 clusters tuned; `c33` split into `c33`/`c63`/`c64`),
-tractor batch 2 on 2026-12-25 (10 clusters tuned), and tractor batch 3 on
-2026-12-25 (8 clusters tuned); 27 clusters remain pending (see the cluster
-tuning column).
+tractor batch 2 on 2026-12-25 (10 clusters tuned), tractor batch 3 on
+2026-12-25 (8 clusters tuned), and combine batch 4 on 2026-12-25 (9 clusters
+tuned: `c04`, `c12`, `c13`, `c20`, `c35`, `c38`, `c39`, `c41`, `c48`; `c48`
+tuning copied to the AF11 and CR11 Gold Edition configs; `c49` FR 780 was not
+tuned in that session and remains pending). 18 clusters remain pending (see
+the cluster tuning column).
 
 ## Tools and method
 
@@ -46,7 +49,8 @@ tuning column).
 | Tuned clusters added by Work Item D batch 1 (2026-12-24) | 12 |
 | Tuned clusters added by Work Item D batch 2 (2026-12-25) | 10 |
 | Tuned clusters added by Work Item D batch 3 (2026-12-25) | 8 |
-| Clusters pending Work Item D in-game tuning | 27 |
+| Tuned clusters added by Work Item D batch 4 (2026-12-25) | 9 |
+| Clusters pending Work Item D in-game tuning | 18 |
 
 `parentFile` enterable children (13): 11 in-scope (`newHolland/t7`,
 `steyr/absolut`, `caseIH/af11`, `newHolland/cr11GoldEdition`,
@@ -77,15 +81,15 @@ anchor from `tools/seat_audit.py`.
 | `data/vehicles/same/virtus135RVShift/virtus135RVShift.xml` | tractor | mirrorDriver, seatOffset `0.49 -0.03 0.30` | parentFile child of data/vehicles/deutzfahr/series6c/series6c.xml | `c16` | tuned (batch 2, 2026-12-25; identical tuning to 6C copy) |
 | `data/vehicles/steyr/absolut/absolut.xml` | tractor | mirrorDriver, seatOffset `0.61 0.05 0.04` | parentFile child of data/vehicles/caseih/puma/puma.xml | `c07` | tuned (T7/Puma 2026-12-23; Absolut parentFile copy) |
 | `data/vehicles/johnDeere/series9RX/series9RX.xml` | tractor | mirrorDriver, seatOffset `0.56 -0.03 0.24` | parentFile child of data/vehicles/johndeere/series9r/series9r.xml | `c36` | tuned (batch 1, 2026-12-24; identical tuning to 9R) |
-| `data/vehicles/claas/jaguar990TT/jaguar990TT.xml` | combineDrivable | mirrorDriver, seatOffset `0.53 -0.06 -0.20` | cushion top at d=(+0.54,-0.07,-0.16); backrest at (+0.55,+0.32,-0.25) | `c13` | pending (Work Item D) |
-| `data/vehicles/claas/evion450/evion450.xml` | combineDrivable | mirrorDriver, seatOffset `0.60 -0.01 -0.08` | cushion top at d=(+0.61,-0.02,-0.04); seat backrest against cabin rear wall (+0.43,+0.11,-0.27) | `c12` | pending (Work Item D) |
-| `data/vehicles/fendt/katana/katana.xml` | combineDrivable | mirrorDriver, seatOffset `0.44 -0.06 -0.11` | cushion top at d=(+0.45,-0.07,-0.07); backrest at (+0.44,+0.17,-0.40) | `c20` | pending (Work Item D) |
-| `data/vehicles/krone/bigX1180/bigX1180.xml` | combineDrivable | mirrorDriver, seatOffset `0.53 -0.05 -0.21` | cushion top at d=(+0.54,-0.06,-0.17); backrest at (+0.56,+0.15,-0.31) | `c41` | pending (Work Item D) |
+| `data/vehicles/claas/jaguar990TT/jaguar990TT.xml` | combineDrivable | mirrorDriver, seatOffset `0.53 -0.06 -0.20` | cushion top at d=(+0.54,-0.07,-0.16); backrest at (+0.55,+0.32,-0.25) | `c13` | tuned (batch 4, 2026-12-25) |
+| `data/vehicles/claas/evion450/evion450.xml` | combineDrivable | mirrorDriver, seatOffset `0.60 -0.01 -0.08` | cushion top at d=(+0.61,-0.02,-0.04); seat backrest against cabin rear wall (+0.43,+0.11,-0.27) | `c12` | tuned (batch 4, 2026-12-25) |
+| `data/vehicles/fendt/katana/katana.xml` | combineDrivable | mirrorDriver, seatOffset `0.44 -0.06 -0.11` | cushion top at d=(+0.45,-0.07,-0.07); backrest at (+0.44,+0.17,-0.40) | `c20` | tuned (batch 4, 2026-12-25) |
+| `data/vehicles/krone/bigX1180/bigX1180.xml` | combineDrivable | mirrorDriver, seatOffset `0.53 -0.05 -0.21` | cushion top at d=(+0.54,-0.06,-0.17); backrest at (+0.56,+0.15,-0.31) | `c41` | tuned (batch 4, 2026-12-25; `rootOffset="0 -0.57 0"` drops the preview rig down from the roof) |
 | `data/vehicles/masseyFerguson/beta7360AL4/beta7360AL4.xml` | combineDrivable | mirrorDriver, seatOffset `0.50 -0.15 -0.21` | cushion top at d=(+0.51,-0.16,-0.17); backrest at (+0.55,+0.14,-0.34) | `c44` | pending (Work Item D) |
 | `data/vehicles/fendt/series5275csl/series5275csl.xml` | tractor | mirrorDriver, seatOffset `0.50 -0.15 -0.21` | parentFile child of data/vehicles/masseyFerguson/beta7360AL4/beta7360AL4.xml | `c44` | pending (Work Item D) |
 | `data/vehicles/claas/lexion6900/lexion6900.xml` | tractor | mirrorDriver, seatOffset `0.60 -0.05 -0.11` | parentFile child of data/vehicles/claas/lexion8900/lexion8900.xml | `c14` | tuned (Lexion 8900 2026-12-23; Lexion 6900 parentFile copy) |
-| `data/vehicles/newHolland/cr11/cr11GoldEdition.xml` | combineDrivable | mirrorDriver, seatOffset `0.58 -0.08 -0.07` | parentFile child of data/vehicles/newholland/cr11/cr11.xml | `c48` | pending (Work Item D) |
-| `data/vehicles/caseIH/af11/af11.xml` | combineDrivable | mirrorDriver, seatOffset `0.58 -0.08 -0.07` | parentFile child of data/vehicles/newholland/cr11/cr11.xml | `c48` | pending (Work Item D) |
+| `data/vehicles/newHolland/cr11/cr11GoldEdition.xml` | combineDrivable | mirrorDriver, seatOffset `0.58 -0.08 -0.07` | parentFile child of data/vehicles/newholland/cr11/cr11.xml | `c48` | tuned (batch 4, 2026-12-25; identical tuning to CR11 copy) |
+| `data/vehicles/caseIH/af11/af11.xml` | combineDrivable | mirrorDriver, seatOffset `0.58 -0.08 -0.07` | parentFile child of data/vehicles/newholland/cr11/cr11.xml | `c48` | tuned (batch 4, 2026-12-25; identical tuning to CR11 copy) |
 | `data/vehicles/holmer/terraDosT540/terraDosT540.xml` | combineDrivable | mirrorDriver, seatOffset `0.58 -0.05 -0.06` | cushion top at d=(+0.59,-0.06,-0.02); seat backrest/headrest visible in cab geometry | `c28` | pending (Work Item D) |
 | `data/vehicles/grimme/ventor4150/ventor4150.xml` | combineCutterFruitPreparer | mirrorDriver, seatOffset `0.52 0.05 -0.15` | cushion top at d=(+0.54,+0.04,-0.11); seat backrest/headrest at (+0.46,-0.01,-0.52) | `c27` | pending (Work Item D) |
 | `data/vehicles/dewulf/zkivSe/zkivSe.xml` | combineCutter | mirrorDriver, seatOffset `0.60 -0.08 -0.03` | cushion top at d=(+0.605,-0.09,+0.01); backrest at (+0.54,+0.18,-0.31) | `c19` | pending (Work Item D) |
@@ -190,13 +194,13 @@ the per-vehicle audit record for the 49-entry Phase 2 batch and tuned poses.
 | `data/vehicles/claas/arion550/arion550.xml` | active | mirrorDriver, seatOffset `0.54 -0.01 0.13` | `c11` | tuned (batch 1, 2026-12-24; driver-camera visibility defect deferred to end of Phase 3; reverse not tested) |
 | `data/vehicles/claas/xerion12/xerion12.xml` | active | mirrorDriver, seatOffset `0.56 -0.05 -0.15` | `c15` | tuned (batch 3, 2026-12-25) |
 | `data/vehicles/kubota/seriesM8/seriesM8.xml` | active | mirrorDriver, seatOffset `0.59 -0.11 0.31` | `c42` | tuned (batch 1, 2026-12-24) |
-| `data/vehicles/johnDeere/seriesX9/seriesX9.xml` | active | mirrorDriver, seatOffset `0.58 -0.02 -0.02` | `c39` | pending (Work Item D) |
-| `data/vehicles/johnDeere/seriesS7/seriesS7.xml` | active | mirrorDriver, seatOffset `0.58 -0.03 -0.05` | `c38` | pending (Work Item D) |
-| `data/vehicles/johnDeere/series9000/series9000.xml` | active | mirrorDriver, seatOffset `0.56 -0.02 -0.03` | `c35` | pending (Work Item D) |
-| `data/vehicles/newHolland/cr11/cr11.xml` | active | mirrorDriver, seatOffset `0.58 -0.08 -0.07` | `c48` | pending (Work Item D) |
-| `data/vehicles/newHolland/fr780/fr780.xml` | active | mirrorDriver, seatOffset `0.58 -0.04 -0.03` | `c49` | pending (Work Item D) |
+| `data/vehicles/johnDeere/seriesX9/seriesX9.xml` | active | mirrorDriver, seatOffset `0.58 -0.02 -0.02` | `c39` | tuned (batch 4, 2026-12-25) |
+| `data/vehicles/johnDeere/seriesS7/seriesS7.xml` | active | mirrorDriver, seatOffset `0.58 -0.03 -0.05` | `c38` | tuned (batch 4, 2026-12-25) |
+| `data/vehicles/johnDeere/series9000/series9000.xml` | active | mirrorDriver, seatOffset `0.56 -0.02 -0.03` | `c35` | tuned (batch 4, 2026-12-25) |
+| `data/vehicles/newHolland/cr11/cr11.xml` | active | mirrorDriver, seatOffset `0.58 -0.08 -0.07` | `c48` | tuned (batch 4, 2026-12-25) |
+| `data/vehicles/newHolland/fr780/fr780.xml` | active | mirrorDriver, seatOffset `0.58 -0.04 -0.03` | `c49` | pending (Work Item D; not tuned in batch 4) |
 | `data/vehicles/newHolland/chSeries/chSeries.xml` | active | mirrorDriver, seatOffset `0.59 0.03 -0.11` | `c47` | pending (Work Item D) |
-| `data/vehicles/caseIH/axialFlow150/axialFlow150.xml` | active | mirrorDriver, seatOffset `0.57 -0.05 -0.15` | `c04` | pending (Work Item D) |
+| `data/vehicles/caseIH/axialFlow150/axialFlow150.xml` | active | mirrorDriver, seatOffset `0.57 -0.05 -0.15` | `c04` | tuned (batch 4, 2026-12-25) |
 | `data/vehicles/claas/lexion8900/lexion8900.xml` | active | mirrorDriver, seatOffset `0.60 -0.05 -0.11` | `c14` | tuned (Lexion 8900 2026-12-23; Lexion 6900 parentFile copy) |
 | `data/vehicles/krone/bigM450/bigM450.xml` | active | mirrorDriver, seatOffset `0.49 -0.15 -0.21` | `c40` | pending (Work Item D) |
 | `data/vehicles/ropa/tiger6S/tiger6S.xml` | active | mirrorDriver, seatOffset `0.50 -0.03 -0.48` | `c57` | pending (Work Item D) |
@@ -246,7 +250,7 @@ maximum representative-to-member 6-vector distance in the cluster.
 | `c01` | `agrifac/condorEndurance2/condorEndurance2.xml` | `agrifac/condorEndurance2/condorEndurance2.xml` | (-0.040, +2.717, +4.220) | (+0.490, +2.717, +4.000) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
 | `c02` | `agrio/dinoII/dinoII.xml` | `agrio/dinoII/dinoII.xml` | (+0.000, +2.294, +2.678) | (+0.490, +2.164, +2.508) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
 | `c03` | `caseIH/a8800MR/a8800MR.xml` | `caseIH/a8800MR/a8800MR.xml` | (+0.000, +2.468, +1.413) | (+0.480, +2.538, +1.283) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
-| `c04` | `caseIH/axialFlow150/axialFlow150.xml` | `caseIH/axialFlow150/axialFlow150.xml` | (-0.000, +2.716, +2.598) | (+0.570, +2.666, +2.448) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
+| `c04` | `caseIH/axialFlow150/axialFlow150.xml` | `caseIH/axialFlow150/axialFlow150.xml` | (-0.000, +2.716, +2.598) | (+0.570, +2.666, +2.448) | 0.000 | unique measured cab/seat geometry class | tuned (batch 4, 2026-12-25) |
 | `c05` | `caseIH/magnumT4B/magnumT4B.xml` | `caseIH/magnumT4B/magnumT4B.xml` | (+0.000, +2.374, -1.171) | (+0.560, +2.354, -1.071) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24) |
 | `c06` | `caseIH/moduleExpress635/moduleExpress635.xml` | `caseIH/moduleExpress635/moduleExpress635.xml` | (-0.072, +2.735, +2.556) | (+0.458, +2.695, +2.396) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
 | `c07` | `caseIH/puma/puma.xml` | `caseIH/puma/puma.xml`, `newHolland/t7/t7.xml`, `steyr/absolut/absolut.xml` | (-0.001, +2.193, -0.988) | (+0.609, +2.243, -0.948) | 0.000 | shared rig (`puma.i3d.shapes`) | tuned (T7/Puma 2026-12-23; Absolut parentFile copy) |
@@ -254,15 +258,15 @@ maximum representative-to-member 6-vector distance in the cluster.
 | `c09` | `caseIH/vestrum130/vestrum130.xml` | `caseIH/vestrum130/vestrum130.xml` | (-0.000, +1.693, -0.752) | (+0.540, +1.713, -0.592) | 0.000 | unique measured cab/seat geometry class | tuned (batch 3, 2026-12-25) |
 | `c10` | `claas/arion400/arion400.xml` | `claas/arion400/arion400.xml` | (-0.012, +1.660, -0.822) | (+0.518, +1.630, -0.552) | 0.000 | unique measured cab/seat geometry class | tuned (batch 2, 2026-12-25) |
 | `c11` | `claas/arion550/arion550.xml` | `claas/arion550/arion550.xml` | (+0.000, +2.075, -0.945) | (+0.540, +2.065, -0.815) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24; driver-camera visibility defect deferred to end of Phase 3; reverse not tested) |
-| `c12` | `claas/evion450/evion450.xml` | `claas/evion450/evion450.xml` | (-0.049, +2.776, +2.426) | (+0.551, +2.766, +2.346) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
-| `c13` | `claas/jaguar990TT/jaguar990TT.xml` | `claas/jaguar990TT/jaguar990TT.xml` | (-0.040, +2.734, +2.207) | (+0.490, +2.674, +2.007) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
+| `c12` | `claas/evion450/evion450.xml` | `claas/evion450/evion450.xml` | (-0.049, +2.776, +2.426) | (+0.551, +2.766, +2.346) | 0.000 | unique measured cab/seat geometry class | tuned (batch 4, 2026-12-25) |
+| `c13` | `claas/jaguar990TT/jaguar990TT.xml` | `claas/jaguar990TT/jaguar990TT.xml` | (-0.040, +2.734, +2.207) | (+0.490, +2.674, +2.007) | 0.000 | unique measured cab/seat geometry class | tuned (batch 4, 2026-12-25) |
 | `c14` | `claas/lexion8900/lexion8900.xml` | `claas/lexion8900/lexion8900.xml`, `claas/lexion6900/lexion6900.xml` | (-0.049, +2.827, +2.275) | (+0.551, +2.777, +2.165) | 0.000 | shared rig (`lexion8900.i3d.shapes`) | tuned (Lexion 8900 2026-12-23; Lexion 6900 parentFile copy) |
 | `c15` | `claas/xerion12/xerion12.xml` | `claas/xerion12/xerion12.xml` | (-0.025, +2.717, -0.608) | (+0.535, +2.667, -0.758) | 0.000 | unique measured cab/seat geometry class | tuned (batch 3, 2026-12-25) |
 | `c16` | `deutzFahr/series6C/series6C.xml` | `deutzFahr/series6C/series6C.xml`, `same/virtus135RVShift/virtus135RVShift.xml` | (-0.009, +1.740, -0.696) | (+0.481, +1.710, -0.396) | 0.000 | shared rig (`series6C.i3d.shapes`) | tuned (batch 2, 2026-12-25; identical tuning on series6C/Virtus) |
 | `c17` | `deutzFahr/series7/series7.xml` | `deutzFahr/series7/series7.xml` | (-0.000, +2.237, -1.022) | (+0.540, +2.237, -0.652) | 0.000 | unique measured cab/seat geometry class | tuned (Deutz-Fahr series8 values applied to shared-geometry series7) |
 | `c18` | `deutzFahr/series8/series8.xml` | `deutzFahr/series8/series8.xml` | (-0.000, +2.204, -1.056) | (+0.540, +2.204, -0.686) | 0.000 | unique measured cab/seat geometry class | tuned (Deutz-Fahr series8 2026-12-23) |
 | `c19` | `dewulf/zkivSe/zkivSe.xml` | `dewulf/zkivSe/zkivSe.xml` | (-0.050, +2.783, +3.112) | (+0.550, +2.703, +3.082) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
-| `c20` | `fendt/katana/katana.xml` | `fendt/katana/katana.xml` | (+0.000, +2.748, +2.158) | (+0.440, +2.688, +2.048) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
+| `c20` | `fendt/katana/katana.xml` | `fendt/katana/katana.xml` | (+0.000, +2.748, +2.158) | (+0.440, +2.688, +2.048) | 0.000 | unique measured cab/seat geometry class | tuned (batch 4, 2026-12-25) |
 | `c21` | `fendt/mt1100/mt1100.xml` | `fendt/mt1100/mt1100.xml` | (+0.000, +2.290, -0.789) | (+0.560, +2.220, -0.789) | 0.000 | unique measured cab/seat geometry class | tuned (batch 2, 2026-12-25) |
 | `c22` | `fendt/vario1000/vario1000.xml` | `fendt/vario1000/vario1000.xml` | (+0.005, +2.403, -0.749) | (+0.615, +2.393, -0.549) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24) |
 | `c23` | `fendt/vario300/vario300.xml` | `fendt/vario300/vario300.xml` | (-0.030, +1.771, -0.667) | (+0.540, +1.741, -0.447) | 0.000 | unique measured cab/seat geometry class | tuned (batch 2, 2026-12-25) |
@@ -277,21 +281,21 @@ maximum representative-to-member 6-vector distance in the cluster.
 | `c32` | `johnDeere/series6R/series6RLarge.xml` | `johnDeere/series6R/series6RLarge.xml` | (-0.001, +2.045, -0.885) | (+0.549, +2.025, -0.625) | 0.000 | unique measured cab/seat geometry class | tuned (batch 2, 2026-12-25; cold-load retune applied) |
 | `c33` | `johnDeere/series7R/series7R.xml` | `johnDeere/series7R/series7R.xml` | (+0.000, +2.239, -1.450) | (+0.550, +2.219, -1.310) | 0.000 | facsimile cab class (split from original c33 after batch-1 tuning) | tuned (batch 1, 2026-12-24) |
 | `c34` | `johnDeere/series8RX/series8RX.xml` | `johnDeere/series8RX/series8RX.xml` | (+0.000, +2.302, -1.451) | (+0.550, +2.282, -1.311) | 0.000 | unique measured cab/seat geometry class | tuned (batch 2, 2026-12-25) |
-| `c35` | `johnDeere/series9000/series9000.xml` | `johnDeere/series9000/series9000.xml` | (+0.045, +2.795, +2.476) | (+0.605, +2.775, +2.446) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
+| `c35` | `johnDeere/series9000/series9000.xml` | `johnDeere/series9000/series9000.xml` | (+0.045, +2.795, +2.476) | (+0.605, +2.775, +2.446) | 0.000 | unique measured cab/seat geometry class | tuned (batch 4, 2026-12-25) |
 | `c36` | `johnDeere/series9R/series9R.xml` | `johnDeere/series9R/series9R.xml`, `johnDeere/series9RX/series9RX.xml` | (+0.000, +2.659, +0.171) | (+0.560, +2.629, +0.411) | 0.000 | shared rig (`series9R.i3d.shapes`) | tuned (batch 1, 2026-12-24; identical tuning on 9R/9RX) |
 | `c37` | `johnDeere/series9RX830/series9RX830.xml` | `johnDeere/series9RX830/series9RX830.xml` | (+0.000, +2.662, -0.105) | (+0.570, +2.682, +0.045) | 0.000 | unique measured cab/seat geometry class | tuned (batch 2, 2026-12-25) |
-| `c38` | `johnDeere/seriesS7/seriesS7.xml` | `johnDeere/seriesS7/seriesS7.xml` | (-0.000, +2.757, +2.424) | (+0.580, +2.727, +2.374) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
-| `c39` | `johnDeere/seriesX9/seriesX9.xml` | `johnDeere/seriesX9/seriesX9.xml` | (+0.000, +2.878, +2.608) | (+0.580, +2.858, +2.588) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
+| `c38` | `johnDeere/seriesS7/seriesS7.xml` | `johnDeere/seriesS7/seriesS7.xml` | (-0.000, +2.757, +2.424) | (+0.580, +2.727, +2.374) | 0.000 | unique measured cab/seat geometry class | tuned (batch 4, 2026-12-25) |
+| `c39` | `johnDeere/seriesX9/seriesX9.xml` | `johnDeere/seriesX9/seriesX9.xml` | (+0.000, +2.878, +2.608) | (+0.580, +2.858, +2.588) | 0.000 | unique measured cab/seat geometry class | tuned (batch 4, 2026-12-25) |
 | `c40` | `krone/bigM450/bigM450.xml` | `krone/bigM450/bigM450.xml` | (+0.000, +2.987, +0.926) | (+0.490, +2.837, +0.716) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
-| `c41` | `krone/bigX1180/bigX1180.xml` | `krone/bigX1180/bigX1180.xml` | (+0.000, +3.190, +1.674) | (+0.530, +3.140, +1.464) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
+| `c41` | `krone/bigX1180/bigX1180.xml` | `krone/bigX1180/bigX1180.xml` | (+0.000, +3.190, +1.674) | (+0.530, +3.140, +1.464) | 0.000 | unique measured cab/seat geometry class | tuned (batch 4, 2026-12-25) |
 | `c42` | `kubota/seriesM8/seriesM8.xml` | `kubota/seriesM8/seriesM8.xml` | (+0.000, +2.194, -1.102) | (+0.590, +2.084, -0.792) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24) |
 | `c43` | `lindner/lintrac130/lintrac130.xml` | `lindner/lintrac130/lintrac130.xml` | (+0.000, +1.499, -0.743) | (+0.530, +1.489, -0.463) | 0.000 | unique measured cab/seat geometry class | tuned (batch 3, 2026-12-25) |
 | `c44` | `masseyFerguson/beta7360AL4/beta7360AL4.xml` | `masseyFerguson/beta7360AL4/beta7360AL4.xml`, `fendt/series5275csl/series5275csl.xml` | (+0.000, +2.889, +2.740) | (+0.500, +2.739, +2.530) | 0.000 | shared rig (`beta7360AL4.i3d.shapes`) | pending (Work Item D) |
 | `c45` | `masseyFerguson/series7S/series7S.xml` | `masseyFerguson/series7S/series7S.xml` | (+0.000, +2.093, -0.943) | (+0.580, +2.103, -0.873) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24; driver-camera visibility defect deferred to end of Phase 3; reverse not tested) |
 | `c46` | `masseyFerguson/series9S/series9S.xml` | `masseyFerguson/series9S/series9S.xml` | (-0.000, +1.999, -0.964) | (+0.550, +2.049, -0.784) | 0.000 | unique measured cab/seat geometry class | tuned (batch 3, 2026-12-25) |
 | `c47` | `newHolland/chSeries/chSeries.xml` | `newHolland/chSeries/chSeries.xml` | (+0.000, +2.814, +2.285) | (+0.590, +2.844, +2.175) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
-| `c48` | `newHolland/cr11/cr11.xml` | `newHolland/cr11/cr11.xml`, `caseIH/af11/af11.xml`, `newHolland/cr11/cr11GoldEdition.xml` | (+0.000, +2.767, +2.966) | (+0.580, +2.687, +2.896) | 0.000 | shared rig (`cr11.i3d.shapes`) | pending (Work Item D) |
-| `c49` | `newHolland/fr780/fr780.xml` | `newHolland/fr780/fr780.xml` | (+0.000, +2.705, +1.744) | (+0.580, +2.665, +1.714) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
+| `c48` | `newHolland/cr11/cr11.xml` | `newHolland/cr11/cr11.xml`, `caseIH/af11/af11.xml`, `newHolland/cr11/cr11GoldEdition.xml` | (+0.000, +2.767, +2.966) | (+0.580, +2.687, +2.896) | 0.000 | shared rig (`cr11.i3d.shapes`) | tuned (batch 4, 2026-12-25; config copy only, copies not in cold-load save) |
+| `c49` | `newHolland/fr780/fr780.xml` | `newHolland/fr780/fr780.xml` | (+0.000, +2.705, +1.744) | (+0.580, +2.665, +1.714) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D; not tuned in batch 4) |
 | `c50` | `newHolland/t8/t8.xml` | `newHolland/t8/t8.xml` | (+0.000, +2.363, -0.938) | (+0.560, +2.343, -0.838) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24) |
 | `c51` | `oxbo/at5105/at5105.xml` | `oxbo/at5105/at5105.xml` | (+0.000, +2.337, +3.005) | (+0.490, +2.267, +2.955) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |
 | `c52` | `oxbo/bp2140e/bp2140e.xml` | `oxbo/bp2140e/bp2140e.xml` | (-0.033, +2.831, +3.226) | (+0.507, +2.761, +3.106) | 0.000 | unique measured cab/seat geometry class | pending (Work Item D) |

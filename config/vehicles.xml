@@ -314,25 +314,37 @@
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
                   shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.58 -0.02 -0.02" rootOffset="0 0 0"/>
+                  seatOffset="0.58 -0.02 -0.02" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.19 0.25"
+                  ikRightArmOffset="-0.12 0.19 0.25"/>
         </vehicle>
         <vehicle filename="data/vehicles/johnDeere/seriesS7/seriesS7.xml" mode="mirrorDriver" cluster="c38">
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
                   shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.58 -0.03 -0.05" rootOffset="0 0 0"/>
+                  seatOffset="0.58 -0.03 -0.05" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.2 0.25"
+                  ikRightArmOffset="-0.12 0.2 0.25"/>
         </vehicle>
         <vehicle filename="data/vehicles/johnDeere/series9000/series9000.xml" mode="mirrorDriver" cluster="c35">
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
                   shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.56 -0.02 -0.03" rootOffset="0 0 0"/>
+                  seatOffset="0.56 -0.02 -0.03" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.19 0.25"
+                  ikRightArmOffset="-0.12 0.19 0.25"
+                  ikLeftFootOffset="0.16 -0.47 0.34"
+                  ikRightFootOffset="-0.11 -0.47 0.34"/>
         </vehicle>
         <vehicle filename="data/vehicles/newHolland/cr11/cr11.xml" mode="mirrorDriver" cluster="c48">
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
                   shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.58 -0.08 -0.07" rootOffset="0 0 0"/>
+                  seatOffset="0.58 -0.08 -0.07" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.22 0.25"
+                  ikRightArmOffset="-0.12 0.22 0.25"
+                  ikLeftFootOffset="0.16 -0.4 0.34"
+                  ikRightFootOffset="-0.11 -0.4 0.34"/>
         </vehicle>
         <vehicle filename="data/vehicles/newHolland/fr780/fr780.xml" mode="mirrorDriver" cluster="c49">
             <seat ikSet="tractorCab" driverMapping="playerSkin"
@@ -350,7 +362,11 @@
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
                   shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.57 -0.05 -0.15" rootOffset="0 0 0"/>
+                  seatOffset="0.57 -0.05 -0.15" rootOffset="0 0 0.04"
+                  ikLeftArmOffset="0.12 0.21 0.25"
+                  ikRightArmOffset="-0.12 0.21 0.25"
+                  ikLeftFootOffset="0.16 -0.41 0.34"
+                  ikRightFootOffset="-0.11 -0.41 0.34"/>
         </vehicle>
         <vehicle filename="data/vehicles/claas/lexion8900/lexion8900.xml" mode="mirrorDriver" cluster="c14">
             <seat ikSet="tractorCab" driverMapping="playerSkin"
@@ -525,22 +541,34 @@
         <vehicle filename="data/vehicles/claas/jaguar990TT/jaguar990TT.xml" mode="mirrorDriver" cluster="c13">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.53 -0.06 -0.20" rootOffset="0 0 0"/>
+                  seatOffset="0.53 -0.06 -0.20" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.22 0.25"
+                  ikRightArmOffset="-0.12 0.22 0.25"
+                  ikLeftFootOffset="0.16 -0.42 0.34"
+                  ikRightFootOffset="-0.11 -0.42 0.34"/>
         </vehicle>
         <vehicle filename="data/vehicles/claas/evion450/evion450.xml" mode="mirrorDriver" cluster="c12">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.60 -0.01 -0.08" rootOffset="0 0 0"/>
+                  seatOffset="0.60 -0.01 -0.08" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.18 0.25"
+                  ikRightArmOffset="-0.12 0.18 0.25"/>
         </vehicle>
         <vehicle filename="data/vehicles/fendt/katana/katana.xml" mode="mirrorDriver" cluster="c20">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.44 -0.06 -0.11" rootOffset="0 0 0"/>
+                  seatOffset="0.44 -0.06 -0.11" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.19 0.25"
+                  ikRightArmOffset="-0.12 0.19 0.25"/>
         </vehicle>
         <vehicle filename="data/vehicles/krone/bigX1180/bigX1180.xml" mode="mirrorDriver" cluster="c41">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.53 -0.05 -0.21" rootOffset="0 0 0"/>
+                  seatOffset="0.53 -0.05 -0.21" rootOffset="0 -0.57 0"
+                  ikLeftArmOffset="0.12 0.2 0.25"
+                  ikRightArmOffset="-0.12 0.2 0.25"
+                  ikLeftFootOffset="0.16 -0.47 0.34"
+                  ikRightFootOffset="-0.11 -0.47 0.34"/>
         </vehicle>
         <vehicle filename="data/vehicles/masseyFerguson/beta7360AL4/beta7360AL4.xml" mode="mirrorDriver" cluster="c44">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"
@@ -562,12 +590,20 @@
         <vehicle filename="data/vehicles/newHolland/cr11/cr11GoldEdition.xml" mode="mirrorDriver" cluster="c48">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.58 -0.08 -0.07" rootOffset="0 0 0"/>
+                  seatOffset="0.58 -0.08 -0.07" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.22 0.25"
+                  ikRightArmOffset="-0.12 0.22 0.25"
+                  ikLeftFootOffset="0.16 -0.4 0.34"
+                  ikRightFootOffset="-0.11 -0.4 0.34"/>
         </vehicle>
         <vehicle filename="data/vehicles/caseIH/af11/af11.xml" mode="mirrorDriver" cluster="c48">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.58 -0.08 -0.07" rootOffset="0 0 0"/>
+                  seatOffset="0.58 -0.08 -0.07" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.22 0.25"
+                  ikRightArmOffset="-0.12 0.22 0.25"
+                  ikLeftFootOffset="0.16 -0.4 0.34"
+                  ikRightFootOffset="-0.11 -0.4 0.34"/>
         </vehicle>
         <vehicle filename="data/vehicles/holmer/terraDosT540/terraDosT540.xml" mode="mirrorDriver" cluster="c28">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"

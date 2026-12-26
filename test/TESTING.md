@@ -383,9 +383,13 @@ clusters). Batch 2 (2026-12-25) was cold-load verified in save slot 3
 `c32` retune `rootOffset="-0.05 0 0"`, repackaged; the Same Virtus copy target
 was not in the save). Batch 3 (2026-12-25) was cold-load verified in save slot
 3 (`upTestRun`: 8 vehicles, 0 failed; Ctrl+F7 spot-checks passed for all 8;
-`c60` is Zetor CRYSTAL HD, distinct from excluded Crystal 16045). The
-remaining 27 clusters are pending; do not claim the full fleet verified in
-game from the offline pass alone.
+`c60` is Zetor CRYSTAL HD, distinct from excluded Crystal 16045). Batch 4
+(2026-12-25, combines) was cold-load verified in save slot 3 (`upTestRun`:
+10 vehicles, 0 failed; `upDebugPreview` spot-check log entries for
+axialFlow150, evion450, cr11; CR11 Gold Edition DLC not owned and AF11 not in
+the save, so the `c48` config copies were not in-game spot-checked; `c49`
+FR 780 was not tuned). 18 clusters remain pending; do not claim the full fleet
+verified in game from the offline pass alone.
 
 Historical note: the batch 1-3 records above quote the former Ctrl+F7 preview
 hotkey; the preview is now the `upDebugPreview` console command (0.4.3.1,
@@ -399,8 +403,8 @@ see Troubleshooting).
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator checks every action has an
   `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for the expected `Version:` (0.4.3.1+).
-  Old 0.4.3.0-and-earlier builds log `debug action registered:
+- **Old build loaded:** check `log.txt` for the expected `Version:` (0.4.4.0+).
+  Builds 0.4.3.0-and-earlier log `debug action registered:
   UP_TOGGLE_DEBUG_SEATS`; 0.4.3.1+ must not log it.
 - **Camera jumps to an out-of-world/aerial view on F7:** F7 is the GIANTS
   Engine development-mode `Toggle camera` shortcut while `game.xml`

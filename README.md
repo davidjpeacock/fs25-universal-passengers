@@ -114,6 +114,21 @@ passenger seats in singleplayer.
   `upDebugPreview` developer-console command; the hotkey, mod action,
   translation entry, and `src/InputUtil.lua` are removed. Historical batch
   records below still quote the former Ctrl+F7 hotkey.
+- **Phase 3 Work Item D batch 4 — combines (2026-12-25, 0.4.4.0):** 9
+  combine/harvester clusters tuned in save slot 3 from user `TUNE DONE`
+  transcriptions (`c04` Case IH Axial-Flow 7160, `c12` CLAAS EVION 450,
+  `c13` CLAAS JAGUAR 990 TERRA TRAC, `c20` Fendt Katana, `c35` John Deere
+  9000 Series, `c38` John Deere S7, `c39` John Deere X9 1100, `c41` Krone
+  BiG X 1180 with `rootOffset="0 -0.57 0"` — the preview rig was through the
+  cab roof, `c48` New Holland CR11). CR11 tuning copied to the two `c48`
+  members (Case IH AF11, CR11 Gold Edition), each keeping its measured
+  `seatOffset`. New Holland FR 780 (`c49`) was not tuned in this session and
+  remains pending. Transcriptions passed `validate_config.py`
+  (**64 clusters, 72 active, 151 entries**; 46 tuned, 18 pending); cold-load
+  `upTestRun` reported **10 vehicles, 0 failed** (`upDebugPreview` spot
+  checks logged for axialFlow150, evion450, cr11; no Lua errors). The `c48`
+  config copies were not in the cold-load save (CR11 Gold Edition is a
+  separate DLC not owned; AF11 was not present). Packaged as `0.4.4.0`.
 
 ## Build / install
 
