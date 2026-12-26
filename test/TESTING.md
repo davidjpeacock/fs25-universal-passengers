@@ -277,9 +277,10 @@ enterable vehicles = 157 own `<enterable>` + 13 `parentFile` children, 19
 vanilla-passenger, 151 in-scope on 139 distinct i3d rigs, and
 `config/vehicles.xml` coverage 151 = 72 active + 79 excluded.
 `tools/validate_config.py` passes all checks with cluster summary
-`64 cluster(s), 72 active vehicle(s)` and `151 vehicle entries`; 29 clusters
+`64 cluster(s), 72 active vehicle(s)` and `151 vehicle entries`; 37 clusters
 carry tuned values (7 Stage A / Phase 2 + 12 Work Item D batch 1 + 10 Work
-Item D batch 2) and 35 clusters are pending representative in-game tuning.
+Item D batch 2 + 8 Work Item D batch 3) and 27 clusters are pending
+representative in-game tuning.
 `c33` was split into `c33` (JD 7R), `c63` (JD 8R) and `c64` (JD 8RT) after
 batch-1 in-game tuning differed per model. `docs/seat-audit-phase3.md` has the per-vehicle
 audit/exclusion record and the full cluster table. `src/SeatInjector.lua` is
@@ -375,8 +376,11 @@ Phase 3 Work Item D batch 1 (2026-12-24) was cold-load verified in save slot 3
 clusters). Batch 2 (2026-12-25) was cold-load verified in save slot 3
 (`upTestRun`: 10 vehicles, 0 failed; Ctrl+F7 spot-checks passed after a live
 `c32` retune `rootOffset="-0.05 0 0"`, repackaged; the Same Virtus copy target
-was not in the save). The remaining 35 clusters are pending; do not claim the
-full fleet verified in game from the offline pass alone.
+was not in the save). Batch 3 (2026-12-25) was cold-load verified in save slot
+3 (`upTestRun`: 8 vehicles, 0 failed; Ctrl+F7 spot-checks passed for all 8;
+`c60` is Zetor CRYSTAL HD, distinct from excluded Crystal 16045). The
+remaining 27 clusters are pending; do not claim the full fleet verified in
+game from the offline pass alone.
 
 ## Troubleshooting
 

@@ -95,6 +95,17 @@ passenger seats in singleplayer.
   reported **10 vehicles, 0 failed** and Ctrl+F7 spot-checks passed after
   the `c32` retune (the Same Virtus copy target was not in the save, so it
   was not part of the 10-vehicle run). Packaged as `0.4.2.0`.
+- **Phase 3 Work Item D batch 3 (2026-12-25):** the remaining 8 tractor
+  clusters tuned in save slot 3 (`c09` Case IH Vestrum, `c15` CLAAS
+  XERION 12, `c43` LINDNER Lintrac 130, `c46` Massey Ferguson MF 9S, `c56`
+  Pfanzelt Pm Trac III, `c60` Zetor CRYSTAL HD, `c61` Zetor FORTERRA HSX,
+  `c62` Zetor PROXIMA HS). All 8 are single-member clusters (no copy
+  targets). `c60` is `zetor/crystal/crystal.xml` (in-game CRYSTAL HD,
+  config CRYSTAL HD 170), distinct from the excluded Zetor Crystal 16045
+  (`zetor/crystal16045`), which has no passenger seat. Transcriptions passed
+  `validate_config.py` (**64 clusters, 72 active, 151 entries**; 37 tuned,
+  27 pending); cold-load `upTestRun` reported **8 vehicles, 0 failed** and
+  Ctrl+F7 spot-checks passed for all 8. Packaged as `0.4.2.0`.
 
 ## Build / install
 
