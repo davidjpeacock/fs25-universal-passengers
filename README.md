@@ -106,6 +106,14 @@ passenger seats in singleplayer.
   `validate_config.py` (**64 clusters, 72 active, 151 entries**; 37 tuned,
   27 pending); cold-load `upTestRun` reported **8 vehicles, 0 failed** and
   Ctrl+F7 spot-checks passed for all 8. Packaged as `0.4.3.0`.
+- **Phase 3 Work Item F — Ctrl+F7 "wonkiness" (2026-12-25, 0.4.3.1):** Root
+  cause: `F7` is a hardcoded GIANTS Engine development-mode shortcut
+  (`game.xml` development controls: **Toggle camera**), so the old Ctrl+F7
+  preview binding also toggled the engine dev camera, producing a corrupted
+  out-of-world view (C/TAB restore a gameplay camera). The preview is now the
+  `upDebugPreview` developer-console command; the hotkey, mod action,
+  translation entry, and `src/InputUtil.lua` are removed. Historical batch
+  records below still quote the former Ctrl+F7 hotkey.
 
 ## Build / install
 
@@ -122,17 +130,23 @@ It does not copy the zip into the repository root, and binaries are not
 committed. Place the zip in the mods folder on every player's machine for
 multiplayer.
 
-## Ctrl+F7 debug seat preview
+## Debug seat preview (`upDebugPreview`)
 
-`UP_TOGGLE_DEBUG_SEATS` (Left Ctrl + F7) toggles the passenger-seat preview
+`upDebugPreview` (developer console) toggles the passenger-seat preview
 character. The preview works on foot and in a vehicle. On foot it targets the
 nearest vehicle with passenger seats within 20 m. Style resolution tries the
 vehicle's user style, then the local player's own graphics style, then a random
 helper style.
 
-- **Near a configured vehicle:** toggles ON
+Historical note: the preview was previously bound to Left Ctrl + F7. F7 is a
+GIANTS Engine development-mode shortcut (`Toggle camera` while `game.xml`
+development controls are enabled), so the binding also toggled the engine dev
+camera; the hotkey/action was removed in 0.4.3.1.
+
+- **Near a configured vehicle:** run `upDebugPreview` in the developer console
+  → toggles ON
   (`debug seat preview: ON -> <vehicle> (<n> seat(s), style=<source>)`) and OFF
-  (`debug seat preview: OFF -> <vehicle>`).
+  (`debug seat preview: OFF -> <vehicle>`); the console echoes the result.
 - **No suitable vehicle in range:** turning ON is ignored with
   `debug seat preview ignored: no vehicle with passenger seats within 20 m`.
   `DEBUG_ACTIVE`, `previewVehicle`, preview updateable, and camera/render state
@@ -140,7 +154,7 @@ helper style.
 - **Turning OFF uses the recorded preview vehicle:** seat characters are cleared
   on `Debug.previewVehicle` even if the player has walked away from it.
 - A vehicle without passenger seats is not a target; outside range (or in such a
-  vehicle with no configured target nearby) Ctrl+F7 behaves as on foot.
+  vehicle with no configured target nearby) `upDebugPreview` behaves as on foot.
 
 `upDebugDumpCharacter` logs the targeted preview character node tree (names,
 translations, scales, visibility, depth up to 10).
@@ -166,7 +180,8 @@ The offline validator requires cluster ids on active entries and identical
 tuning attributes within each cluster.
 
 1. Load a save with the configured Valtra (or another configured injected
-   vehicle), walk to it, and press Ctrl+F7 to show the preview.
+   vehicle), walk to it, and run `upDebugPreview` in the developer console to
+   show the preview.
 2. Open the developer console and run `upTuneStart` (or
    `upTuneStart <seatIndex>` for another seat). It binds to the occupied
    injected vehicle, or the nearest injected vehicle within 20 m.
@@ -291,6 +306,7 @@ Open it with the key between `Esc` and `1`.
 | `upTunePrint` | Log `TUNE DONE` line(s) for the bound vehicle |
 | `upTuneDone` | Alias for `upTunePrint` |
 | `upTuneInspect [on\|off\|toggle] [x y z]` | Toggle the deterministic inspect camera, optional vehicle-local offset |
+| `upDebugPreview` | Toggle the passenger seat debug preview character(s) |
 | `upDebugDumpCharacter` | Dump the targeted preview character node tree to the log |
 | `upTestRun` | Run the self-test over configured vehicles in the mission |
 | `upScaleProbeBatch` | Run the scripted batch capture |
@@ -383,5 +399,6 @@ test-save recipe and verification workflow.
 ## Prompts
 
 The "Enter vehicle (Passenger)" prompt uses the vanilla HUD help menu. Enable
-**Show Help Menu** in game settings if prompts are not visible. Only the
-Ctrl+F7 debug preview action is registered as a visible mod action.
+**Show Help Menu** in game settings if prompts are not visible. No mod input
+actions are registered in modDesc (the debug preview is the `upDebugPreview`
+developer-console command), so the Help Menu shows only vanilla rows.

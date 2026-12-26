@@ -221,7 +221,7 @@ function SelfTest.checkInteractionHelp(vehicle, record, spec)
         return "SKIP", "dedicated server"
     end
     if EnterablePassenger == nil or EnterablePassenger.DEBUG_ACTIVE ~= true then
-        return "SKIP", "preview inactive (Ctrl+F7)"
+        return "SKIP", "preview inactive (upDebugPreview)"
     end
     if g_localPlayer == nil or g_localPlayer.rootNode == nil or not entityExists(g_localPlayer.rootNode) then
         return "SKIP", "no local player"

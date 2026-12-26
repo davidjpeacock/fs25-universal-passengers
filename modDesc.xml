@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.4.3.0</version>
+    <version>0.4.3.1</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.4.3.1
+- Debug seat preview no longer uses Ctrl+F7 / any key binding. F7 is a GIANTS Engine development-mode shortcut (game.xml development controls: Toggle camera); the old Ctrl+F7 binding fired the engine dev camera alongside the preview, producing the corrupted out-of-world view. Toggle the preview with the upDebugPreview developer-console command instead; the input action, binding, translation entry and InputUtil helper are removed.
+
 v0.4.3.0
 - Phase 3 Work Item D batch 3 tractor tuning: in-game tuned seat poses/IK transcribed for the remaining 8 tractor clusters (Case IH Vestrum, Claas XERION 12, Lindner Lintrac 130, Massey Ferguson MF 9S, Pfanzelt Pm Trac III, Zetor CRYSTAL HD, Zetor FORTERRA HSX, Zetor PROXIMA HS); c60 is Zetor CRYSTAL HD (distinct from excluded Crystal 16045). Validator: 64 clusters, 72 active, 151 entries; cold-load upTestRun: 8 vehicles, 0 failed.
 
@@ -48,16 +51,6 @@ v0.1.0.0
     <iconFilename>icon.dds</iconFilename>
     <multiplayer supported="true"/>
 
-    <actions>
-        <action name="UP_TOGGLE_DEBUG_SEATS" category="ONFOOT VEHICLE" axisType="HALF"/>
-    </actions>
-
-    <inputBinding>
-        <actionBinding action="UP_TOGGLE_DEBUG_SEATS">
-            <binding device="KB_MOUSE_DEFAULT" input="KEY_lctrl KEY_f7"/>
-        </actionBinding>
-    </inputBinding>
-
     <l10n filenamePrefix="translations/translation"/>
 
     <extraSourceFiles>
@@ -65,7 +58,6 @@ v0.1.0.0
         <sourceFile filename="src/Config.lua"/>
         <sourceFile filename="src/RigBuilder.lua"/>
         <sourceFile filename="src/SeatInjector.lua"/>
-        <sourceFile filename="src/InputUtil.lua"/>
         <sourceFile filename="src/ScaleProbe.lua"/>
         <sourceFile filename="src/Tuning.lua"/>
         <sourceFile filename="src/Debug.lua"/>

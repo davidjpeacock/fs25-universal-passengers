@@ -83,22 +83,25 @@ the component-root frame; `i3d_shapes.py` decodes v10 geometry with 0 unread
 shapes on known files. Phase 3 per-vehicle audit/cluster tables live in
 `docs/seat-audit-phase3.md`.
 
-## Ctrl+F7 debug preview behavior
+## Debug preview behavior (`upDebugPreview`)
 
-`UP_TOGGLE_DEBUG_SEATS` is the only registered mod action, bound to Left
-Ctrl + F7.
+No mod input actions/bindings are registered. Toggle the preview with the
+`upDebugPreview` developer-console command. (`F7` is a GIANTS Engine
+development-mode shortcut, Toggle camera; never bind the preview to F7 while
+`game.xml` development controls are enabled.)
 
-1. **Near the configured Valtra:** pressing Ctrl+F7 logs
+1. **Near the configured Valtra:** `upDebugPreview` logs
    `debug seat preview: ON -> <vehicle> (1 seat(s), style=<source>)` and shows
-   the preview character. Pressing again logs
+   the preview character. Running it again logs
    `debug seat preview: OFF -> <vehicle>` and clears it.
-2. **Far from any configured vehicle:** pressing Ctrl+F7 logs only
+2. **Far from any configured vehicle:** `upDebugPreview` logs only
    `debug seat preview ignored: no vehicle with passenger seats within 20 m`.
    `DEBUG_ACTIVE`, `previewVehicle`, preview updateable, and camera/render state
    are unchanged; no camera weirdness or visual corruption should appear.
-3. **Walk away while preview is ON, then press Ctrl+F7:** the toggle turns OFF
-   cleanly using the recorded `Debug.previewVehicle` (not a new range lookup),
-   clears its seat characters, and logs `debug seat preview: OFF -> <vehicle>`.
+3. **Walk away while preview is ON, then run `upDebugPreview`:** the toggle
+   turns OFF cleanly using the recorded `Debug.previewVehicle` (not a new range
+   lookup), clears its seat characters, and logs
+   `debug seat preview: OFF -> <vehicle>`.
 4. **In a vehicle without passenger seats / outside range:** behaves like far
    on foot (warning only, no state change unless a recorded preview is on).
 5. The preview style chain is vehicle user style → local player style → random
@@ -107,7 +110,8 @@ Ctrl + F7.
 ## Placement tuning loop (§3.1)
 
 1. Package (`./package.sh`), launch the test save (e.g. slot 3), walk to the
-   Valtra, and press Ctrl+F7 to show the preview.
+   Valtra, and run `upDebugPreview` in the developer console to show the
+   preview.
 2. Console: `upTuneStart` (optionally `upTuneStart <seatIndex>`) binds to the
    occupied or nearest injected vehicle within 20 m.
 3. Choose a config-attribute target: `upTuneTarget rootOffset`, then adjust
@@ -223,6 +227,7 @@ python3 tools/probe_diff.py \
 | `upTunePrint` | Log `TUNE DONE` line(s) |
 | `upTuneDone` | Alias for `upTunePrint` |
 | `upTuneInspect [on\|off\|toggle] [x y z]` | Toggle deterministic inspect camera, optional seat offset |
+| `upDebugPreview` | Toggle the passenger seat debug preview character(s) |
 | `upDebugDumpCharacter` | Dump targeted preview character node tree (name, translation, scale, visibility; depth 10) |
 | `upTestRun` | Run self-test over configured vehicles in the mission |
 | `upScaleProbeBatch` | Run scripted batch capture |
@@ -294,7 +299,7 @@ already present):
    representatives. For the base-game test slot, buy/lease only the batch
    vehicles; existing Phase 2 representative vehicles (Valtra T, T7/Puma,
    Vario900, Lexion 8900, Deutz series7/8) are already tuned.
-2. For each representative, run Ctrl+F7 preview + `upTuneStart`/`upTuneTarget`/
+2. For each representative, run `upDebugPreview` preview + `upTuneStart`/`upTuneTarget`/
    `upTuneNudge`/`upTuneSet` (or the user's console tuning loop), then
    `upTuneDone`; grep only `TUNE DONE` lines.
 3. Transcribe tuned attributes to the representative `<seat>` in
@@ -305,7 +310,7 @@ already present):
    must fail; unclustered active entries are rejected. Package and cold-load
    verify the batch; run `upTestRun` and expect `[UPTEST]` PASS for present
    representatives.
-5. Spot-check Ctrl+F7 preview per newly tuned cluster; do not do timed A/B
+5. Spot-check `upDebugPreview` preview per newly tuned cluster; do not do timed A/B
    alternation or ad-hoc scaling probes (plan §7 rules 1, 2, 11.1).
 
 ## Phase 2 mirror-mode test loop
@@ -328,7 +333,7 @@ already present):
    `claas/lexion8900`, `fendt/vario900` (anchor + `reverseDriving` fold check),
    `krone/bigM450`, and `ropa/tiger6S`. Do not use the rejected no-seat batch
    entries (`manitou/mlt841`, `newHolland/l318`,
-   `johnDeere/harvester1270G`, `ponsse/bison`). Use Ctrl+F7 preview and the
+   `johnDeere/harvester1270G`, `ponsse/bison`). Use `upDebugPreview` and the
    `upTune*` loop with `rootOffset` (fine-tuning after `seatOffset`) and IK
    offsets, then transcribe tuned `rootOffset`/IK values to
    `config/vehicles.xml`, re-validate, package, and cold-load verify.
@@ -382,24 +387,32 @@ was not in the save). Batch 3 (2026-12-25) was cold-load verified in save slot
 remaining 27 clusters are pending; do not claim the full fleet verified in
 game from the offline pass alone.
 
+Historical note: the batch 1-3 records above quote the former Ctrl+F7 preview
+hotkey; the preview is now the `upDebugPreview` console command (0.4.3.1,
+see Troubleshooting).
+
 ## Troubleshooting
 
-- **No Help Menu / only Ctrl+F7 visible:** enable **Show Help Menu** in game
-  settings. Only `UP_TOGGLE_DEBUG_SEATS` is registered in modDesc; no probe or
-  tuning rows are shown.
+- **No Help Menu rows:** enable **Show Help Menu** in game settings. No mod
+  input actions are registered in modDesc (the preview is the `upDebugPreview`
+  console command); no probe or tuning rows are shown.
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator checks every action has an
   `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for the expected `Version:` and for
-  `debug action registered: UP_TOGGLE_DEBUG_SEATS`; if missing, re-run
-  `./package.sh` and relaunch.
-- **Ctrl+F7 does nothing:** grep for
+- **Old build loaded:** check `log.txt` for the expected `Version:` (0.4.3.1+).
+  Old 0.4.3.0-and-earlier builds log `debug action registered:
+  UP_TOGGLE_DEBUG_SEATS`; 0.4.3.1+ must not log it.
+- **Camera jumps to an out-of-world/aerial view on F7:** F7 is the GIANTS
+  Engine development-mode `Toggle camera` shortcut while `game.xml`
+  development controls are enabled; the mod registers no key binding. Press C
+  or TAB to restore a gameplay camera. The preview must not be bound to F7.
+- **`upDebugPreview` is ignored:** grep for
   `debug seat preview ignored: no vehicle with passenger seats within 20 m` or
   `no player style available`; move within 20 m of a configured injected
   vehicle with passenger seats. No camera/render state should change when
   ignored.
-- **Ctrl+F7 OFF after walking away:** uses the recorded `Debug.previewVehicle`;
-  check `debug seat preview: OFF -> <vehicle>`.
+- **`upDebugPreview` OFF after walking away:** uses the recorded
+  `Debug.previewVehicle`; check `debug seat preview: OFF -> <vehicle>`.
 - **`upTune*` command reports no session/target:** run `upTuneStart` near the
   injected vehicle; grep `TUNE session bound`; `mode '<attr>' is not available
   on this rig` means the seat has no such target node (e.g. missing IK chain).
