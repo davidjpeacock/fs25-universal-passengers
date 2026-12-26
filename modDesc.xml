@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.4.6.0</version>
+    <version>0.4.7.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.4.7.0
+- Phase 3 Work Item D batch 7 final tuning: in-game tuned seat poses/IK transcribed for the last 6 clusters (OXBO AT5105, OXBO BP2140e, OXBO EPD540e, OXBO MKB-4TR, KRONE BiG M 450, PFANZELT Felix). Validator: 64 clusters, 72 active, 151 entries (64 tuned, 0 pending); cold-load upTestRun: 6 vehicles, 0 failed.
+
 v0.4.6.0
 - Phase 3 Work Item D batch 6 self-propelled tuning: in-game tuned seat poses/IK transcribed for 7 clusters (AGRIFAC Condor Endurance II, AGRIO DINO II, Case IH Austoft 8800 Multi-Row, Case IH Module Express 635, Dewulf ZKIVSE, Grimme Ventor 4150, John Deere CP690). Validator: 64 clusters, 72 active, 151 entries (58 tuned, 6 pending); cold-load upTestRun: 7 vehicles, 0 failed.
 

@@ -282,11 +282,11 @@ enterable vehicles = 157 own `<enterable>` + 13 `parentFile` children, 19
 vanilla-passenger, 151 in-scope on 139 distinct i3d rigs, and
 `config/vehicles.xml` coverage 151 = 72 active + 79 excluded.
 `tools/validate_config.py` passes all checks with cluster summary
-`64 cluster(s), 72 active vehicle(s)` and `151 vehicle entries`; 58 clusters
-carry tuned values (7 Stage A / Phase 2 + 12 Work Item D batch 1 + 10 Work
-Item D batch 2 + 8 Work Item D batch 3 + 9 Work Item D batch 4 + 5 Work
-Item D batch 5 + 7 Work Item D batch 6) and 6 clusters are pending
-representative in-game tuning.
+`64 cluster(s), 72 active vehicle(s)` and `151 vehicle entries`; all 64
+clusters carry tuned values (7 Stage A / Phase 2 + 12 Work Item D batch 1 +
+10 Work Item D batch 2 + 8 Work Item D batch 3 + 9 Work Item D batch 4 + 5
+Work Item D batch 5 + 7 Work Item D batch 6 + 6 Work Item D batch 7) and
+0 clusters are pending representative in-game tuning.
 `c33` was split into `c33` (JD 7R), `c63` (JD 8R) and `c64` (JD 8RT) after
 batch-1 in-game tuning differed per model. `docs/seat-audit-phase3.md` has the per-vehicle
 audit/exclusion record and the full cluster table. `src/SeatInjector.lua` is
@@ -394,9 +394,13 @@ verified in save slot 3 (`upTestRun`: 5 vehicles, 0 failed; `upDebugPreview`
 spot-check log entry for fr780; MF Beta 7360 AL4 tuning copied to the Fendt
 5275 C SL config member, which was not in the save). Batch 6 (2026-12-26,
 self-propelled) was cold-load verified in save slot 3 (`upTestRun`: 7
-vehicles, 0 failed; `upDebugPreview` spot-checks for all 7). 6 clusters remain
-pending; do not claim the full fleet verified in game from the offline pass
-alone.
+vehicles, 0 failed; `upDebugPreview` spot-checks for all 7). Batch 7
+(2026-12-26, final 6 clusters: OXBO AT5105, OXBO BP2140e, OXBO EPD540e, OXBO
+MKB-4TR, KRONE BiG M 450, PFANZELT Felix) was cold-load verified in save slot 3
+(`upTestRun`: 6 vehicles, 0 failed; `upDebugPreview` spot-checks for all 6).
+No clusters remain pending; a final full-fleet `upTestRun` on a populated save
+is still required before claiming fleet completion. Do not claim the full fleet
+verified in game from the offline pass alone.
 
 Historical note: the batch 1-3 records above quote the former Ctrl+F7 preview
 hotkey; the preview is now the `upDebugPreview` console command (0.4.3.1,
@@ -410,7 +414,7 @@ see Troubleshooting).
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator checks every action has an
   `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for the expected `Version:` (0.4.6.0+).
+- **Old build loaded:** check `log.txt` for the expected `Version:` (0.4.7.0+).
   Builds 0.4.3.0-and-earlier log `debug action registered:
   UP_TOGGLE_DEBUG_SEATS`; 0.4.3.1+ must not log it.
 - **Camera jumps to an out-of-world/aerial view on F7:** F7 is the GIANTS

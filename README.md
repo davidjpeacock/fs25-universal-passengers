@@ -150,6 +150,15 @@ passenger seats in singleplayer.
   6 pending); cold-load `upTestRun` reported **7 vehicles, 0 failed**
   (`upDebugPreview` spot-checks for all 7; no Lua errors). Packaged as
   `0.4.6.0`.
+- **Phase 3 Work Item D batch 7 — final 6 clusters (2026-12-26, 0.4.7.0):**
+  6 remaining clusters tuned in save slot 3 from user `TUNE DONE`
+  transcriptions (`c51` OXBO AT5105, `c52` OXBO BP2140e, `c53` OXBO EPD540e,
+  `c54` OXBO MKB-4TR, `c40` KRONE BiG M 450, `c55` PFANZELT Felix). All 6 are
+  single-member clusters (no copy targets). Transcriptions passed
+  `validate_config.py` (**64 clusters, 72 active, 151 entries**; 64 tuned,
+  0 pending); cold-load `upTestRun` reported **6 vehicles, 0 failed**
+  (`upDebugPreview` spot-checks for all 6; no Lua errors). Packaged as
+  `0.4.7.0`.
 
 ## Build / install
 
