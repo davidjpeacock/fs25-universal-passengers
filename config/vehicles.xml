@@ -55,7 +55,7 @@
                   indoorCameraMapping="indoorCamera"/>
         </vehicle>
 
-        <!-- Phase 2 audited batch (mirrorDriver, explicit seatOffset from driver anchor): Tractors. -->
+        <!-- Mirror-mode tractors (driver-anchor seat offsets measured from shipped geometry). -->
         <vehicle filename="data/vehicles/fendt/vario300/vario300.xml" mode="mirrorDriver" cluster="c23">
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
@@ -309,7 +309,7 @@
                   ikRightArmOffset="-0.12 0.18 0.25"/>
         </vehicle>
 
-        <!-- Phase 2 audited batch (mirrorDriver, explicit seatOffset from driver anchor): Combines. -->
+        <!-- Mirror-mode combines and harvesters (measured seat offsets). -->
         <vehicle filename="data/vehicles/johnDeere/seriesX9/seriesX9.xml" mode="mirrorDriver" cluster="c39">
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
@@ -385,7 +385,7 @@
                   ikRightFootOffset="-0.11 -0.4 0.34"/>
         </vehicle>
 
-        <!-- Phase 2 audited batch (mirrorDriver, explicit seatOffset from driver anchor): Self-propelled. -->
+        <!-- Mirror-mode self-propelled vehicles (measured seat offsets). -->
         <vehicle filename="data/vehicles/krone/bigM450/bigM450.xml" mode="mirrorDriver" cluster="c40">
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
@@ -405,7 +405,7 @@
                   ikRightArmOffset="-0.12 0.19 0.25"/>
         </vehicle>
 
-        <!-- Phase 2 exclusions (kept out of injection; revisit in Phase 3). -->
+        <!-- Exclusions: additional vehicles kept out of injection (reasons below). -->
         <!-- Excluded: Cramped / reverse-articulated tiny cabs. -->
         <vehicle filename="data/vehicles/antonioCarraro/mach4R/mach4R.xml" excluded="true"/>
         <vehicle filename="data/vehicles/antonioCarraro/tony10900TTR/tony10900TTR.xml" excluded="true"/>
@@ -436,7 +436,7 @@
         <vehicle filename="data/vehicles/volvo/ec250DL/ec250DL.xml" excluded="true"/>
         <vehicle filename="data/vehicles/volvo/ec380DL/ec380DL.xml" excluded="true"/>
 
-        <!-- Excluded: audited 2026-12-23; no physical passenger seat in the shipped model. -->
+        <!-- Excluded: no physical passenger seat in the shipped model. -->
         <!-- no modeled passenger seat: manitou/mlt841/mlt841.xml -->
         <vehicle filename="data/vehicles/manitou/mlt841/mlt841.xml" excluded="true"/>
         <!-- no modeled passenger seat: jcb/series547/series547.xml -->
@@ -460,11 +460,11 @@
         <!-- no modeled passenger seat: kubota/r640/r640.xml -->
         <vehicle filename="data/vehicles/kubota/r640/r640.xml" excluded="true"/>
 
-        <!-- Excluded: left jump seat is modeled folded in a static merged interior mesh (no node/animation to unfold); revisit in Phase 3 with an asset split. -->
+        <!-- Excluded: left jump seat is modeled folded in a static merged interior mesh (no node or animation to unfold). -->
         <vehicle filename="data/vehicles/caseIH/patriot50/patriot50.xml" excluded="true"/>
 
-        <!-- Phase 3 fleet completion: audited passenger seats with measured seatOffset; cluster ids from measured driver-anchor + seat coordinates. -->
-        <!-- Phase 3 active batch: Tractors. -->
+        <!-- Additional active entries: measured passenger seats and seat offsets; cluster ids group shared driver-anchor + seat geometry. -->
+        <!-- Active tractors. -->
         <vehicle filename="data/vehicles/fendt/mt1100/mt1100.xml" mode="mirrorDriver" cluster="c21">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
@@ -550,7 +550,7 @@
                   ikLeftFootOffset="0.16 -0.46 0.34"
                   ikRightFootOffset="-0.11 -0.46 0.34"/>
         </vehicle>
-        <!-- Phase 3 active batch: Combines and harvesters. -->
+        <!-- Active combines and harvesters. -->
         <vehicle filename="data/vehicles/claas/jaguar990TT/jaguar990TT.xml" mode="mirrorDriver" cluster="c13">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
@@ -702,7 +702,7 @@
                   ikLeftArmOffset="0.12 0.18 0.25"
                   ikRightArmOffset="-0.12 0.18 0.25"/>
         </vehicle>
-        <!-- Phase 3 active batch: Self-propelled sprayers, mixers and forestry. -->
+        <!-- Active self-propelled sprayers, mixers and forestry machines. -->
         <vehicle filename="data/vehicles/agrifac/condorEndurance2/condorEndurance2.xml" mode="mirrorDriver" cluster="c01">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
@@ -734,7 +734,7 @@
                   ikRightFootOffset="-0.11 -0.5 0.34"/>
         </vehicle>
 
-        <!-- Phase 3 fleet completion: audited exclusions (48 entries; per-vehicle reasons below). -->
+        <!-- Exclusions (per-vehicle reasons below). -->
         <!-- Excluded: no character rig / open platform (conveyors, hoppers, wrapper). -->
         <!-- conveyor; no <characterNode> driver rig (open controls/platform). -->
         <vehicle filename="data/vehicles/agi/bcx3/bcx3.xml" excluded="true"/>

@@ -9,60 +9,18 @@
 
     <description>
         <en><![CDATA[
-Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
+Universal Passengers adds passenger seats to base-game Farming Simulator 25 vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
-Changelog:
-v0.5.0.0
-- Work Item E final full-fleet verification: injected the remaining 64 active vehicles into save slot 3; guarded upTestRun autorun exercised on cold load: all 72 active vehicles injected and tested, [UPTEST] done: 72 vehicle(s), 0 failed (504 PASS assertions; no Lua errors or missing l10n), including the Same Virtus 135 RVShift, Fendt 5275 C SL, Case IH AF11 and CR11 Gold Edition copy targets. Removed the seat-audit docs (README and test/TESTING.md retained).
+Features:
+- Always-on passenger seats for supported base-game vehicles; no store purchase or configuration required.
+- Singleplayer passenger-seat unlock.
+- Multiplayer support when every player uses the same version of the mod.
 
-v0.4.7.1
-- Work Item E final pilot: added tools/inject_fleet.py and pilot-injected MF 7S (c45) and CLAAS ARION 570-530 (c11) into save slot 3 (full save backup retained). Added the opt-in guarded upTestRun autorun (marker file modSettings/UniversalPassengers/autorun_upTestRun, off by default). Added optional per-seat characterMinDistance override (default 0.5) for the injected passenger character visibility cutoff; MF 7S configured with characterMinDistance="0.1" so the driver indoor camera shows the passenger (user-confirmed; pose unchanged). Cold-load upTestRun: 8 vehicles, 0 failed.
+Requirements:
+- Farming Simulator 25 on PC.
+- Base-game vehicles only. DLC vehicles and mod vehicles are not supported.
 
-v0.4.7.0
-- Phase 3 Work Item D batch 7 final tuning: in-game tuned seat poses/IK transcribed for the last 6 clusters (OXBO AT5105, OXBO BP2140e, OXBO EPD540e, OXBO MKB-4TR, KRONE BiG M 450, PFANZELT Felix). Validator: 64 clusters, 72 active, 151 entries (64 tuned, 0 pending); cold-load upTestRun: 6 vehicles, 0 failed.
-
-v0.4.6.0
-- Phase 3 Work Item D batch 6 self-propelled tuning: in-game tuned seat poses/IK transcribed for 7 clusters (AGRIFAC Condor Endurance II, AGRIO DINO II, Case IH Austoft 8800 Multi-Row, Case IH Module Express 635, Dewulf ZKIVSE, Grimme Ventor 4150, John Deere CP690). Validator: 64 clusters, 72 active, 151 entries (58 tuned, 6 pending); cold-load upTestRun: 7 vehicles, 0 failed.
-
-v0.4.5.0
-- Phase 3 Work Item D batch 5 combine tuning: in-game tuned seat poses/IK transcribed for the remaining 5 combine clusters (New Holland FR 780, HOLMER Terra Dos 5-40, Massey Ferguson MF Beta 7360 AL4, New Holland CH7.70, Ropa Tiger 6S); MF Beta 7360 AL4 tuning copied to the Fendt 5275 C SL config. Validator: 64 clusters, 72 active, 151 entries (51 tuned, 13 pending); cold-load upTestRun: 5 vehicles, 0 failed.
-
-v0.4.4.0
-- Phase 3 Work Item D batch 4 combine tuning: in-game tuned seat poses/IK transcribed for 9 combine/harvester clusters (Case IH Axial-Flow 7160, Claas EVION 450, Claas JAGUAR 990 TERRA TRAC, Fendt Katana, John Deere 9000 Series, John Deere S7, John Deere X9 1100, Krone BiG X 1180, New Holland CR11); CR11 tuning copied to the Case IH AF11 and CR11 Gold Edition configs. New Holland FR 780 remains pending. Validator: 64 clusters, 72 active, 151 entries; cold-load upTestRun: 10 vehicles, 0 failed.
-
-v0.4.3.1
-- Debug seat preview no longer uses Ctrl+F7 / any key binding. F7 is a GIANTS Engine development-mode shortcut (game.xml development controls: Toggle camera); the old Ctrl+F7 binding fired the engine dev camera alongside the preview, producing the corrupted out-of-world view. Toggle the preview with the upDebugPreview developer-console command instead; the input action, binding, translation entry and InputUtil helper are removed.
-
-v0.4.3.0
-- Phase 3 Work Item D batch 3 tractor tuning: in-game tuned seat poses/IK transcribed for the remaining 8 tractor clusters (Case IH Vestrum, Claas XERION 12, Lindner Lintrac 130, Massey Ferguson MF 9S, Pfanzelt Pm Trac III, Zetor CRYSTAL HD, Zetor FORTERRA HSX, Zetor PROXIMA HS); c60 is Zetor CRYSTAL HD (distinct from excluded Crystal 16045). Validator: 64 clusters, 72 active, 151 entries; cold-load upTestRun: 8 vehicles, 0 failed.
-
-v0.4.2.0
-- Phase 3 Work Item D batch 2 tractor tuning: in-game tuned seat poses/IK transcribed for 10 clusters (Case IH Quadtrac 715/Steiger, Claas Arion 400, Deutz-Fahr 6C, Fendt MT1100, Fendt Vario 300, Fendt Vario 500, JD 6M, JD 6R Large, JD 8RX, JD 9RX830); tuning copied to shared-rig Same Virtus 135 RVShift (c16); c32 retuned during cold-load verification (rootOffset="-0.05 0 0"). Validator: 64 clusters, 72 active, 151 entries; cold-load upTestRun: 10 vehicles, 0 failed.
-
-v0.4.1.0
-- Phase 3 Work Item D batch 1 tractor tuning: in-game tuned seat poses/IK transcribed for 12 clusters (Case IH Magnum T4B, Claas Arion 550, Fendt Vario 1000, Fendt Vario 700, JD 6R ExtraLarge, JD 7R, JD 9R/9RX, Kubota M8, MF 7S, NH T8, and new c63/c64 JD 8R/8RT split from c33); c32 JD 6R Large remains pending. Validator: 64 clusters, 72 active, 151 entries; cold-load upTestRun: 13 vehicles, 0 failed.
-
-v0.4.0.1
-- Update Claas Lexion 8900 passenger seat pose and IK offsets from final in-game tuning (rootOffset="-0.01 0 0" and tuned arm/foot offsets).
-
-v0.4.0.0
-- Phase 2 seat-audit revision: add mirrorDriver seat mode with optional measured per-seat seatOffset and component-root attachment, anchor-mode componentRoot attach, audited 49-vehicle batch (36 mirrorDriver entries with explicit seatOffset, Fendt 900 Vario anchored on seatCoDriver, 11 no-seat exclusions, Patriot 4450 folded-seat exclusion), validator mode/seatOffset/componentRoot/parentFile-chain checks, and in-game tuned seat poses/IK overrides for T7/Puma, Fendt 900 Vario, Lexion 8900, and Deutz-Fahr series7/8.
-
-v0.3.0.0
-- Tuned the Valtra T-Series and S-Series passenger seat pose (rootOffset and IK arm/foot offsets) so the hat clears the cab roof and feet/arms sit planted; restored the Ctrl+F7 debug preview toggle with per-frame preview IK/idle/visibility updates, and live tuning now refreshes seat IK chains.
-- Apply the injected vehicle's driver character lower cameraMinDistance (0.1) only while the local player is in the passenger seat, restoring the original value in the driver seat so the passenger camera no longer culls the driver and the driver camera no longer clips the driver's own character (session-only, injected vehicles only).
-- Removed the descoped scaling-experiment code, config attributes, probe/tuning actions, translations, validator checks, and documentation; kept the upTune* console tuning loop, inspect camera, debug character dump, self-test, offline validator, and scripted batch capture (upScaleProbeBatch).
-- Ctrl+F7 seat preview ignores toggling on outside the 20 m range of a vehicle with passenger seats (warning only, no state or camera change) and turns off cleanly using the recorded preview vehicle even after walking away.
-- Added tools/probe_diff.py for offline pixel-diff comparison of batch capture screenshots.
-
-v0.2.0.1
-- Tune Valtra T-Series and S-Series passenger rig inward to stop clipping through the cab side.
-
-v0.2.0.0
-- Phase 1: runtime passenger seat injection for Valtra T-Series and S-Series (rig, IK targets, indoor camera, exit point, singleplayer unlock).
-
-v0.1.0.0
-- Phase 0 skeleton: wrap EnterablePassenger.onLoad and add a seat-debug preview key binding.
+The mod does not modify base-game files. Seats are added at runtime and are not stored in savegames.
 ]]></en>
     </description>
 
