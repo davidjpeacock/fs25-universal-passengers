@@ -282,10 +282,11 @@ enterable vehicles = 157 own `<enterable>` + 13 `parentFile` children, 19
 vanilla-passenger, 151 in-scope on 139 distinct i3d rigs, and
 `config/vehicles.xml` coverage 151 = 72 active + 79 excluded.
 `tools/validate_config.py` passes all checks with cluster summary
-`64 cluster(s), 72 active vehicle(s)` and `151 vehicle entries`; 51 clusters
+`64 cluster(s), 72 active vehicle(s)` and `151 vehicle entries`; 58 clusters
 carry tuned values (7 Stage A / Phase 2 + 12 Work Item D batch 1 + 10 Work
 Item D batch 2 + 8 Work Item D batch 3 + 9 Work Item D batch 4 + 5 Work
-Item D batch 5) and 13 clusters are pending representative in-game tuning.
+Item D batch 5 + 7 Work Item D batch 6) and 6 clusters are pending
+representative in-game tuning.
 `c33` was split into `c33` (JD 7R), `c63` (JD 8R) and `c64` (JD 8RT) after
 batch-1 in-game tuning differed per model. `docs/seat-audit-phase3.md` has the per-vehicle
 audit/exclusion record and the full cluster table. `src/SeatInjector.lua` is
@@ -391,7 +392,9 @@ the save, so the `c48` config copies were not in-game spot-checked; `c49`
 FR 780 was not tuned). Batch 5 (2026-12-25, remaining combines) was cold-load
 verified in save slot 3 (`upTestRun`: 5 vehicles, 0 failed; `upDebugPreview`
 spot-check log entry for fr780; MF Beta 7360 AL4 tuning copied to the Fendt
-5275 C SL config member, which was not in the save). 13 clusters remain
+5275 C SL config member, which was not in the save). Batch 6 (2026-12-26,
+self-propelled) was cold-load verified in save slot 3 (`upTestRun`: 7
+vehicles, 0 failed; `upDebugPreview` spot-checks for all 7). 6 clusters remain
 pending; do not claim the full fleet verified in game from the offline pass
 alone.
 
@@ -407,7 +410,7 @@ see Troubleshooting).
 - **Missing l10n warnings:** rebuild the zip (`./package.sh`) after editing
   `translations/translation_en.xml`; the validator checks every action has an
   `input_<action>` entry.
-- **Old build loaded:** check `log.txt` for the expected `Version:` (0.4.5.0+).
+- **Old build loaded:** check `log.txt` for the expected `Version:` (0.4.6.0+).
   Builds 0.4.3.0-and-earlier log `debug action registered:
   UP_TOGGLE_DEBUG_SEATS`; 0.4.3.1+ must not log it.
 - **Camera jumps to an out-of-world/aerial view on F7:** F7 is the GIANTS

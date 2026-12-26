@@ -140,6 +140,16 @@ passenger seats in singleplayer.
   reported **5 vehicles, 0 failed** (`upDebugPreview` spot-check log entry
   for fr780; no Lua errors; Fendt 5275 C SL copy target not in the save).
   Packaged as `0.4.5.0`.
+- **Phase 3 Work Item D batch 6 — self-propelled (2026-12-26, 0.4.6.0):**
+  7 self-propelled clusters tuned in save slot 3 from user `TUNE DONE`
+  transcriptions (`c01` AGRIFAC Condor Endurance II, `c02` AGRIO DINO II,
+  `c03` Case IH Austoft 8800 Multi-Row, `c06` Case IH Module Express 635,
+  `c19` Dewulf ZKIVSE, `c27` Grimme Ventor 4150, `c29` John Deere CP690).
+  All 7 are single-member clusters (no copy targets). Transcriptions passed
+  `validate_config.py` (**64 clusters, 72 active, 151 entries**; 58 tuned,
+  6 pending); cold-load `upTestRun` reported **7 vehicles, 0 failed**
+  (`upDebugPreview` spot-checks for all 7; no Lua errors). Packaged as
+  `0.4.6.0`.
 
 ## Build / install
 
