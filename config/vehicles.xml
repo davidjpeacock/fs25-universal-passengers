@@ -463,7 +463,7 @@
         <!-- Excluded: left jump seat is modeled folded in a static merged interior mesh (no node/animation to unfold); revisit in Phase 3 with an asset split. -->
         <vehicle filename="data/vehicles/caseIH/patriot50/patriot50.xml" excluded="true"/>
 
-        <!-- Phase 3 fleet completion: audited passenger seats with measured seatOffset; cluster ids from measured driver-anchor + seat coordinates (docs/seat-audit-phase3.md). -->
+        <!-- Phase 3 fleet completion: audited passenger seats with measured seatOffset; cluster ids from measured driver-anchor + seat coordinates. -->
         <!-- Phase 3 active batch: Tractors. -->
         <vehicle filename="data/vehicles/fendt/mt1100/mt1100.xml" mode="mirrorDriver" cluster="c21">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera"
@@ -734,7 +734,7 @@
                   ikRightFootOffset="-0.11 -0.5 0.34"/>
         </vehicle>
 
-        <!-- Phase 3 fleet completion: audited exclusions (48 entries; reasons per vehicle in docs/seat-audit-phase3.md). -->
+        <!-- Phase 3 fleet completion: audited exclusions (48 entries; per-vehicle reasons below). -->
         <!-- Excluded: no character rig / open platform (conveyors, hoppers, wrapper). -->
         <!-- conveyor; no <characterNode> driver rig (open controls/platform). -->
         <vehicle filename="data/vehicles/agi/bcx3/bcx3.xml" excluded="true"/>

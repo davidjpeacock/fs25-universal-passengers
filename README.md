@@ -33,8 +33,8 @@ passenger seats in singleplayer.
   to the static component root and places them at `driverAnchor + seatOffset`;
   without `seatOffset` the fallback center branch uses the left-side `+0.65 m`
   offset (offset drivers still mirror across the cab center). The 49 first-pass
-  batch entries were statically audited against shipped geometry
-  (`docs/seat-audit-phase2.md`): 36 mirror-mode vehicles have a modeled
+  batch entries were statically audited against shipped geometry:
+  36 mirror-mode vehicles have a modeled
   left-side passenger seat and an explicit measured `seatOffset`; Fendt 900
   Vario uses anchor mode on its explicit `seatCoDriver` node with
   `attach="componentRoot"` (static component-root attachment while
@@ -57,7 +57,7 @@ passenger seats in singleplayer.
   **170 enterable base-game vehicles** (157 own `<enterable>` + 13
   `parentFile` children), 19 vanilla-passenger (auto-skip), **151 in-scope on
   139 distinct i3d rigs**. Static geometry audit of the 80 unconfigured
-  in-scope vehicles (`docs/seat-audit-phase3.md`) added **33 active entries**
+  in-scope vehicles added **33 active entries**
   (26 unique rigs with measured `seatOffset` + 7 `parentFile` copies) and
   **47 documented exclusions**. `config/vehicles.xml` has **151 entries
   = 72 active + 79 excluded**, with `cluster="cNN"` annotations on active
@@ -166,7 +166,7 @@ passenger seats in singleplayer.
   CLAAS ARION 570-530 (`c11`) into save slot 3. Added the opt-in guarded
   `upTestRun` autorun to `SelfTest.lua` (only fires when
   `modSettings/UniversalPassengers/autorun_upTestRun` exists at mission load;
-  off by default; not yet exercised). Added optional per-seat
+  off by default; exercised in the 0.5.0.0 full-fleet run). Added optional per-seat
   `characterMinDistance` (default 0.5) mapped to the injected passenger
   character `cameraMinDistance`; MF 7S configured with
   `characterMinDistance="0.1"` so the driver indoor camera shows the
@@ -175,6 +175,19 @@ passenger seats in singleplayer.
   (user-confirmed; pose unchanged). Validation: `validate_config.py` 64
   clusters, 72 active, 151 entries; cold-load `upTestRun` 8 vehicles, 0
   failed; no Lua errors. Packaged as `0.4.7.1`.
+- **Work Item E final — full-fleet verification (2026-12-26, 0.5.0.0):**
+  injected the remaining 64 active vehicles into save slot 3 with
+  `tools/inject_fleet.py --remaining --apply` (save backups retained through
+  verification, then removed after acceptance). Exercised the guarded
+  `upTestRun` autorun on cold load: all 72 active vehicles loaded and injected
+  (including Same Virtus 135 RVShift, Fendt 5275 C SL, Case IH AF11 and CR11
+  Gold Edition copy targets); `[UPTEST] done: 72 vehicle(s), 0 failed`
+  (`autorun done ... ok=true`; 504 PASS assertions, no Lua errors or missing
+  l10n). The first launch's autoStart landed on the main menu; one controlled
+  relaunch loaded save 3. Game stopped after result collection and the marker
+  removed. `validate_config.py`: 64 clusters, 72 active, 151 entries. Packaged
+  as `0.5.0.0`. Seat-audit docs removed; README and `test/TESTING.md` are the
+  retained records.
 
 ## Build / install
 
@@ -446,8 +459,7 @@ python3 tools/i3d_shapes.py <path>/<file>.i3d.shapes --names
 - `i3d_shapes.py` decodes `.i3d.shapes` v10 geometry (numpy cipher path with
   pure fallback; MIT key table vendored — `tools/THIRD_PARTY.md`).
 - `seat_audit.py` reports cushion/backrest surface patches in the
-  component-root frame relative to the driver anchor; Phase 3 audit tables are
-  in `docs/seat-audit-phase3.md`.
+  component-root frame relative to the driver anchor.
 
 ## Log discipline
 

@@ -80,8 +80,8 @@ python3 tools/i3d_shapes.py "/games/.../<vehicle>.i3d.shapes" --names
 rigs, 72 active + 79 excluded config entries, and 0 configured entries outside
 the in-scope set. `seat_audit.py` prints candidate cushion/backrest patches in
 the component-root frame; `i3d_shapes.py` decodes v10 geometry with 0 unread
-shapes on known files. Phase 3 per-vehicle audit/cluster tables live in
-`docs/seat-audit-phase3.md`.
+shapes on known files. Per-vehicle cluster assignments live in
+`config/vehicles.xml` (`cluster="cNN"`).
 
 ## Debug preview behavior (`upDebugPreview`)
 
@@ -288,9 +288,10 @@ clusters carry tuned values (7 Stage A / Phase 2 + 12 Work Item D batch 1 +
 Work Item D batch 5 + 7 Work Item D batch 6 + 6 Work Item D batch 7) and
 0 clusters are pending representative in-game tuning.
 `c33` was split into `c33` (JD 7R), `c63` (JD 8R) and `c64` (JD 8RT) after
-batch-1 in-game tuning differed per model. `docs/seat-audit-phase3.md` has the per-vehicle
-audit/exclusion record and the full cluster table. `src/SeatInjector.lua` is
-unchanged; `Config.lua` ignores `cluster` (it reads only named attributes).
+batch-1 in-game tuning differed per model. `config/vehicles.xml` is the
+authoritative per-vehicle entry/config record. `src/SeatInjector.lua` is
+unchanged by tuning; `Config.lua` ignores `cluster` (it reads only named
+attributes).
 
 Cluster tuning batch loop (one representative per cluster, base model preferred
 over `parentFile` children; ask before editing save/money for vehicles not
@@ -360,9 +361,8 @@ In-game tuning (2026-12-23, save slot 3): `upTuneDone` values were logged for
 injected. The tuned values were transcribed into `config/vehicles.xml`
 (`puma`/`t7` and `series7`/`series8` share their respective geometry and tuned
 values), with the final Lexion 8900 update (`rootOffset="-0.01 0 0"` and foot
-offsets) included in packaged version `0.4.0.1`. See
-`docs/seat-audit-phase2.md` for the static audit results, offsets, and tuned
-values.
+offsets) included in packaged version `0.4.0.1`. See `config/vehicles.xml`
+for the configured offsets and tuned values.
 
 ## Self-test (`upTestRun`)
 
@@ -398,15 +398,21 @@ vehicles, 0 failed; `upDebugPreview` spot-checks for all 7). Batch 7
 (2026-12-26, final 6 clusters: OXBO AT5105, OXBO BP2140e, OXBO EPD540e, OXBO
 MKB-4TR, KRONE BiG M 450, PFANZELT Felix) was cold-load verified in save slot 3
 (`upTestRun`: 6 vehicles, 0 failed; `upDebugPreview` spot-checks for all 6).
-Work Item E final pilot (2026-12-26, 0.4.7.1) cold-load verified in save slot
-3: `upTestRun` 8 vehicles, 0 failed (6 batch-7 representatives + pilot-injected
-MF 7S and CLAAS ARION 570-530); driver indoor camera shows the passenger on
-Arion 570-530 and on MF 7S with its per-seat `characterMinDistance="0.1"`
-override (user-confirmed; no Lua errors). The guarded `upTestRun` autorun was
-added in this build (marker `modSettings/UniversalPassengers/autorun_upTestRun`;
-not yet exercised). No clusters remain pending; a final full-fleet `upTestRun`
-on a populated save is still required before claiming fleet completion. Do not
-claim the full fleet verified in game from the offline pass alone.
+- **Work Item E final — full-fleet verification (2026-12-26, 0.5.0.0):**
+  injected the remaining 64 active vehicles into save slot 3 with
+  `tools/inject_fleet.py --remaining --apply` (total 79 vehicle entries:
+  72 active + trains/pallet). With the autorun marker present, cold-load
+  autorun logged `[UPTEST] autorun marker detected; self-test scheduled after
+  mission load`, `[UPTEST] done: 72 vehicle(s), 0 failed`, and `[UPTEST]
+  autorun done: done: 72 vehicle(s), 0 failed (ok=true)`: 72 injection lines,
+  504 PASS assertions, 0 FAIL lines, 72 log-only `interactionHelp` SKIP lines.
+  All 72 active vehicles loaded, including Same Virtus 135 RVShift, Fendt
+  5275 C SL, Case IH AF11 and CR11 Gold Edition. No Lua errors or missing
+  l10n. The first launch's autoStart landed on the main menu; one controlled
+  relaunch loaded save 3; game stopped after result collection and the marker
+  removed. `validate_config.py`: 64 clusters, 72 active, 151 entries.
+  Packaged as `0.5.0.0`. Seat-audit docs removed; README and this file are the
+  retained records.
 
 Historical note: the batch 1-3 records above quote the former Ctrl+F7 preview
 hotkey; the preview is now the `upDebugPreview` console command (0.4.3.1,
