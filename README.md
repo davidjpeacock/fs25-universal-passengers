@@ -15,30 +15,50 @@ passenger seats in singleplayer.
   automatically.
 - Scope is base-game cab vehicles only. DLC vehicles, trains, and a
   mod-vehicle API are not supported.
-- CR11 Gold Edition is present as a config copy only; the DLC is not owned.
+- CR11 Gold Edition is present as a config copy only; DLC support is out of
+  scope.
 
 ## Requirements and installation
 
-- Farming Simulator 25 on PC.
-- The mod package contains `modDesc.xml`, `icon.dds`, `src/`, `config/`, and
-  `translations/`.
+- Farming Simulator 25 on PC, for offline validation and live testing.
+- Bash with `zip` and `unzip` to run `package.sh`.
+- Python 3 for the offline tools.
+- Optional: `numpy` for geometry auditing, `Pillow` and `numpy` for image
+  diffs, and a Lua parser such as `luaparse` when changing `src/*.lua`.
 
-Build and install:
+Run commands from the repository root. The mod package contains `modDesc.xml`,
+`icon.dds`, `src/`, `config/`, and `translations/`.
+
+Build and install by pointing `FS25_MODS_DIR` at your Farming Simulator 2025
+mods folder:
 
 ```sh
-./package.sh
+FS25_MODS_DIR="/path/to/FarmingSimulator2025/mods" ./package.sh
 ```
 
-`./package.sh` writes `FS25_UniversalPassengers.zip` to the profile mods
-folder:
-
-`.../FarmingSimulator2025/mods/FS25_UniversalPassengers.zip`
-
-Set `FS25_MODS_DIR` to override the default mods folder. The script never
+`package.sh` writes `FS25_UniversalPassengers.zip` into that folder. It never
 copies the zip into the repository root. Do not commit binaries to the
 repository.
 
 Every player in a multiplayer game must install the same mod version.
+
+### Locating FS25 folders
+
+Offline tools need the game install directory containing `data/vehicles/`.
+Set it with `FS25_GAME_DIR` or pass `--game-dir` where the tool supports it.
+
+Typical folder layouts:
+
+- **Windows (Steam):** game install under
+  `<Steam library>\steamapps\common\Farming Simulator 25`; profile at
+  `%USERPROFILE%\Documents\My Games\FarmingSimulator2025`.
+- **Linux / Steam Proton:** game install under
+  `<Steam library>/steamapps/common/Farming Simulator 25`; profile under the
+  game's compatibility prefix at
+  `.../compatdata/<app-id>/pfx/drive_c/users/<account>/Documents/My Games/FarmingSimulator2025`.
+
+The profile folder contains `game.xml`, `log.txt`, `mods/`, `modSettings/`,
+and `savegameN/` directories.
 
 ## How it works
 
@@ -97,8 +117,8 @@ Excluded entries document why a vehicle is not injected and carry no seats.
 - Active entries must carry a cluster id. Members of a cluster must have
   identical tuning attributes; each member keeps its own measured
   `seatOffset`. `Config.lua` ignores `cluster` at runtime.
-- Values are measured or tuned per cluster. Do not retune or copy values
-  without user direction.
+- Values are measured or tuned per cluster. Change tuned values only
+  deliberately, update every member of the cluster, and re-run the validator.
 - All 64 clusters are tuned. `c41` Krone BiG X 1180 has the intentional
   `rootOffset="0 -0.57 0"`.
 - Exclusions keep their documented reasons. Do not re-add excluded no-seat
@@ -127,7 +147,7 @@ Excluded entries document why a vehicle is not injected and carry no seats.
 
 ## Developer console commands
 
-Enable the developer console in the profile `game.xml`:
+Enable the developer console in the FS25 profile folder's `game.xml`:
 
 ```xml
 <development><controls>true</controls></development>
@@ -157,8 +177,11 @@ persisted or synced, and all developer tools are no-ops on dedicated servers.
 Validate the configuration without launching the game:
 
 ```sh
-python3 tools/validate_config.py
+FS25_GAME_DIR="/path/to/Farming Simulator 25" python3 tools/validate_config.py
 ```
+
+`validate_config.py` reads the game install from `FS25_GAME_DIR`, so set it to
+your installation. Pass `--game-dir` to tools that accept it.
 
 Expected result: all checks pass with `64 cluster(s), 72 active vehicle(s)`
 and `151 vehicle entries`. The validator checks vehicle XML existence and
@@ -178,14 +201,16 @@ Offline development tools:
 - `tools/i3d_shapes.py` — read-only `.i3d.shapes` v10 geometry decoder.
 - `tools/seat_audit.py` — reports candidate cushion/backrest surface patches
   relative to the driver anchor.
-- `tools/inject_fleet.py` — injects configured vehicles into the test savegame
-  for full-fleet verification. Dry-run by default; `--apply` writes changes.
+- `tools/inject_fleet.py` — injects configured vehicles into a test savegame
+  for full-fleet verification. Requires `--savegame <profile>/savegameN`;
+  dry-run by default, and `--apply` writes changes. Back up the save first.
 - `tools/probe_diff.py` — offline pixel-diff comparison of batch captures.
 
 The scripted capture uses `upScaleProbeBatch` and writes PNGs under
-`modSettings/UniversalPassengers/`. See [test/TESTING.md](test/TESTING.md) for
-the tuning workflow, cluster audit loop, capture procedure, self-test, and
-multiplayer verification.
+`<profile>/modSettings/UniversalPassengers/`. See
+[test/TESTING.md](test/TESTING.md) for environment setup, the tuning workflow,
+cluster audit loop, capture procedure, self-test, and multiplayer
+verification.
 
 ## Log discipline
 

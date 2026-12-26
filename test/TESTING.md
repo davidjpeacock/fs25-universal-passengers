@@ -8,34 +8,68 @@ dedicated servers.
 
 ## Environment
 
-| Item | Path |
-|---|---|
-| Game install | `/games/SteamLibrary/steamapps/common/Farming Simulator 25/` |
-| Profile / savegames | `/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steamuser/Documents/My Games/FarmingSimulator2025/` |
-| Game log | `.../FarmingSimulator2025/log.txt` |
-| Mod zip (`package.sh` target) | `.../FarmingSimulator2025/mods/FS25_UniversalPassengers.zip` |
-| Test save | save slot 3 (`UNIVERSAL PASSENGER TEST`) |
-| Batch captures | `.../FarmingSimulator2025/modSettings/UniversalPassengers/probe_<stepId>_<view>.png` (views `side`, `front`, `driver`) |
+All commands are run from the repository root. You need:
 
-Launch:
+- Farming Simulator 25 installed, with the `<game-dir>` folder containing
+  `data/vehicles/`.
+- An FS25 profile folder `<profile>` containing `game.xml`, `log.txt`,
+  `mods/`, `modSettings/`, and `savegameN/`.
+- A dedicated test save slot, separate from active play saves.
+- Python 3 for the offline tools. `seat_audit.py` requires `numpy`;
+  `probe_diff.py` requires `Pillow` and `numpy` (`python3 -m pip install numpy
+  Pillow`).
+- Bash with `zip` and `unzip` for `package.sh`.
+
+Typical locations:
+
+- **Windows (Steam):** game install under
+  `<Steam library>\steamapps\common\Farming Simulator 25`; profile at
+  `%USERPROFILE%\Documents\My Games\FarmingSimulator2025`.
+- **Linux / Steam Proton:** game install under
+  `<Steam library>/steamapps/common/Farming Simulator 25`; profile under the
+  game's compatibility prefix at
+  `.../compatdata/<app-id>/pfx/drive_c/users/<account>/Documents/My Games/FarmingSimulator2025`.
+
+Set these shell variables for the examples below:
 
 ```sh
-DISPLAY=:0 steam -applaunch 2300320 autoStartSavegameId 3
+export FS25_GAME_DIR="/path/to/Farming Simulator 25"
+export FS25_PROFILE="/path/to/FarmingSimulator2025"
+export FS25_MODS_DIR="$FS25_PROFILE/mods"
+export TEST_SAVE="$FS25_PROFILE/savegameN"
 ```
 
-The intro video and main menu can require click-through, and autoStart can
-land on the main menu; in that case select **CAREER**, save 3, and **START**.
-The game window may appear on a different i3 window/workspace.
+Offline tools read `FS25_GAME_DIR` or accept `--game-dir`. `package.sh` reads
+`FS25_MODS_DIR`. `inject_fleet.py` takes `--savegame "$TEST_SAVE"`. The
+`FS25_PROFILE` and `TEST_SAVE` variables are conveniences used by the examples
+in this file.
 
-The developer console is enabled in the profile `game.xml`
-(`<development><controls>true</controls></development>` — leave it enabled).
+| Item | Path |
+|---|---|
+| Game install | `$FS25_GAME_DIR/` |
+| Profile / savegames | `$FS25_PROFILE/` |
+| Game log | `$FS25_PROFILE/log.txt` |
+| Mod zip (`package.sh` target) | `$FS25_MODS_DIR/FS25_UniversalPassengers.zip` |
+| Test save | `$TEST_SAVE/` |
+| Batch captures | `$FS25_PROFILE/modSettings/UniversalPassengers/probe_<stepId>_<view>.png` (views `side`, `front`, `driver`) |
+
+Launch FS25 through Steam or your preferred launcher and load the dedicated
+test save. The intro video and main menu may require click-through, and the
+game window may open on another desktop/workspace.
+
+Enable the developer console in `$FS25_PROFILE/game.xml`:
+
+```xml
+<development><controls>true</controls></development>
+```
+
 Open it with the key between `Esc` and `1`. `<console enable="true"/>` under
 `<logging>` only echoes the log and is not the developer console.
 
 ## Dedicated test save recipe
 
-1. Use save slot 3 as a dedicated test slot, separate from the active play
-   save.
+1. Pick a dedicated test save slot and set `TEST_SAVE` to its
+   `savegameN` directory. Never use an active play save.
 2. Back up both the test save directory and `gameSettings.xml` before editing.
 3. Place the configured test vehicles in an open field at known coordinates,
    away from sheds and farm clutter; AI GOTO pathfinding fails in cluttered
@@ -45,9 +79,9 @@ Open it with the key between `Esc` and `1`. `<console enable="true"/>` under
 5. To add configured vehicles to the test save, back it up first, then use:
 
    ```sh
-   python3 tools/inject_fleet.py --keys <config-key> ...   # dry run
-   python3 tools/inject_fleet.py --keys <config-key> ... --apply
-   python3 tools/inject_fleet.py --remaining --apply
+   python3 tools/inject_fleet.py --game-dir "$FS25_GAME_DIR" --savegame "$TEST_SAVE" --keys <config-key> ...   # dry run
+   python3 tools/inject_fleet.py --game-dir "$FS25_GAME_DIR" --savegame "$TEST_SAVE" --keys <config-key> ... --apply
+   python3 tools/inject_fleet.py --game-dir "$FS25_GAME_DIR" --savegame "$TEST_SAVE" --remaining --apply
    ```
 
    `--remaining` selects all active configured vehicles not already present.
@@ -63,12 +97,14 @@ python3 tools/validate_config.py
 ./package.sh
 ```
 
+With the environment variables above exported, `validate_config.py` uses
+`FS25_GAME_DIR` and `package.sh` writes to `FS25_MODS_DIR`.
 `validate_config.py` must print `[OK]` for every check, end with
 `64 cluster(s), 72 active vehicle(s)`, and print
 `[OK] all checks passed (151 vehicle entries)`. The validator checks are
 documented in `README.md`.
 
-`./package.sh` writes only to the profile `mods/` folder
+`./package.sh` writes only to the configured mods folder
 (`FS25_UniversalPassengers.zip`); do not copy the zip into the repository root
 or commit binaries. Verify the packaged `modDesc.xml` version matches the
 intended version and `descVersion="117"`.
@@ -76,9 +112,9 @@ intended version and `descVersion="117"`.
 Offline keeper tools (zero launches, read-only):
 
 ```sh
-python3 tools/fleet_census.py
-python3 tools/seat_audit.py --vehicle data/vehicles/fendt/vario300/vario300.xml
-python3 tools/i3d_shapes.py "<path>/<file>.i3d.shapes" --names
+python3 tools/fleet_census.py --game-dir "$FS25_GAME_DIR"
+python3 tools/seat_audit.py --game-dir "$FS25_GAME_DIR" --vehicle data/vehicles/fendt/vario300/vario300.xml
+python3 tools/i3d_shapes.py "$FS25_GAME_DIR/data/vehicles/<path>/<file>.i3d.shapes" --names
 ```
 
 `fleet_census.py` must print `[OK] census PASS` with 170 enterable vehicles
@@ -102,7 +138,7 @@ Per-vehicle cluster assignments live in `config/vehicles.xml`
    marker before loading:
 
    ```text
-   modSettings/UniversalPassengers/autorun_upTestRun
+   $FS25_PROFILE/modSettings/UniversalPassengers/autorun_upTestRun
    ```
 
    When the marker exists at mission load, the self-test schedules itself
@@ -183,7 +219,7 @@ mod input actions or bindings are registered.
    run `upTestRun`; the `[UPTEST]` blocks must report PASS.
 
 Tuning writes only local scene-graph state; nothing is persisted or synced.
-When values are dictated by the user, one `upTuneSet` or `upTuneNudge` command
+To apply externally provided values, one `upTuneSet` or `upTuneNudge` command
 followed by one log line is enough.
 
 ## Fleet audit and cluster tuning
@@ -199,9 +235,8 @@ carry tuned values.
 uses one representative per cluster, preferring the base model over
 `parentFile` children:
 
-1. Package and cold-load a test save containing the batch representatives.
-   Use test-save vehicles; do not edit active play saves or money without
-   explicit approval.
+1. Package and cold-load the dedicated test save containing the batch
+   representatives. Use only the test save; do not edit active play saves.
 2. For each representative, show `upDebugPreview`, tune with the `upTune*`
    console loop, and log values with `upTuneDone`. Grep only `TUNE DONE`
    lines.
@@ -306,8 +341,8 @@ print an error and exit nonzero. Example on existing evidence captures:
 
 ```sh
 python3 tools/probe_diff.py \
-  "/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steamuser/Documents/My Games/FarmingSimulator2025/modSettings/UniversalPassengers/probe_V0_side.png" \
-  "/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/steamuser/Documents/My Games/FarmingSimulator2025/modSettings/UniversalPassengers/probe_V1_side.png"
+  "$FS25_PROFILE/modSettings/UniversalPassengers/probe_V0_side.png" \
+  "$FS25_PROFILE/modSettings/UniversalPassengers/probe_V1_side.png"
 ```
 
 ## Inspect camera
