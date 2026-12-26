@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.4.4.0</version>
+    <version>0.4.5.0</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.4.5.0
+- Phase 3 Work Item D batch 5 combine tuning: in-game tuned seat poses/IK transcribed for the remaining 5 combine clusters (New Holland FR 780, HOLMER Terra Dos 5-40, Massey Ferguson MF Beta 7360 AL4, New Holland CH7.70, Ropa Tiger 6S); MF Beta 7360 AL4 tuning copied to the Fendt 5275 C SL config. Validator: 64 clusters, 72 active, 151 entries (51 tuned, 13 pending); cold-load upTestRun: 5 vehicles, 0 failed.
+
 v0.4.4.0
 - Phase 3 Work Item D batch 4 combine tuning: in-game tuned seat poses/IK transcribed for 9 combine/harvester clusters (Case IH Axial-Flow 7160, Claas EVION 450, Claas JAGUAR 990 TERRA TRAC, Fendt Katana, John Deere 9000 Series, John Deere S7, John Deere X9 1100, Krone BiG X 1180, New Holland CR11); CR11 tuning copied to the Case IH AF11 and CR11 Gold Edition configs. New Holland FR 780 remains pending. Validator: 64 clusters, 72 active, 151 entries; cold-load upTestRun: 10 vehicles, 0 failed.
 

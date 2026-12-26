@@ -350,13 +350,19 @@
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
                   shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.58 -0.04 -0.03" rootOffset="0 0 0"/>
+                  seatOffset="0.58 -0.04 -0.03" rootOffset="-0.07 0 0"
+                  ikLeftArmOffset="0.12 0.22 0.25"
+                  ikRightArmOffset="-0.12 0.22 0.25"
+                  ikLeftFootOffset="0.16 -0.43 0.34"
+                  ikRightFootOffset="-0.11 -0.43 0.34"/>
         </vehicle>
         <vehicle filename="data/vehicles/newHolland/chSeries/chSeries.xml" mode="mirrorDriver" cluster="c47">
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera1" exitPointMapping="exitPoint"
                   shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.59 0.03 -0.11" rootOffset="0 0 0"/>
+                  seatOffset="0.59 0.03 -0.11" rootOffset="-0.02 -0.06 0"
+                  ikLeftArmOffset="0.12 0.2 0.25"
+                  ikRightArmOffset="-0.12 0.2 0.25"/>
         </vehicle>
         <vehicle filename="data/vehicles/caseIH/axialFlow150/axialFlow150.xml" mode="mirrorDriver" cluster="c04">
             <seat ikSet="tractorCab" driverMapping="playerSkin"
@@ -390,7 +396,9 @@
             <seat ikSet="tractorCab" driverMapping="playerSkin"
                   indoorCameraMapping="indoorCamera" exitPointMapping="exitPoint"
                   shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.50 -0.03 -0.48" rootOffset="0 0 0"/>
+                  seatOffset="0.50 -0.03 -0.48" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.19 0.25"
+                  ikRightArmOffset="-0.12 0.19 0.25"/>
         </vehicle>
 
         <!-- Phase 2 exclusions (kept out of injection; revisit in Phase 3). -->
@@ -573,12 +581,20 @@
         <vehicle filename="data/vehicles/masseyFerguson/beta7360AL4/beta7360AL4.xml" mode="mirrorDriver" cluster="c44">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.50 -0.15 -0.21" rootOffset="0 0 0"/>
+                  seatOffset="0.50 -0.15 -0.21" rootOffset="0 0.05 0"
+                  ikLeftArmOffset="0.12 0.23 0.25"
+                  ikRightArmOffset="-0.12 0.23 0.25"
+                  ikLeftFootOffset="0.16 -0.4 0.34"
+                  ikRightFootOffset="-0.11 -0.4 0.34"/>
         </vehicle>
         <vehicle filename="data/vehicles/fendt/series5275csl/series5275csl.xml" mode="mirrorDriver" cluster="c44">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.50 -0.15 -0.21" rootOffset="0 0 0"/>
+                  seatOffset="0.50 -0.15 -0.21" rootOffset="0 0.05 0"
+                  ikLeftArmOffset="0.12 0.23 0.25"
+                  ikRightArmOffset="-0.12 0.23 0.25"
+                  ikLeftFootOffset="0.16 -0.4 0.34"
+                  ikRightFootOffset="-0.11 -0.4 0.34"/>
         </vehicle>
         <vehicle filename="data/vehicles/claas/lexion6900/lexion6900.xml" mode="mirrorDriver" cluster="c14">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"
@@ -608,7 +624,9 @@
         <vehicle filename="data/vehicles/holmer/terraDosT540/terraDosT540.xml" mode="mirrorDriver" cluster="c28">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"
                   exitPointMapping="exitPoint" shadowFocusBoxMapping="shadowFocusBox"
-                  seatOffset="0.58 -0.05 -0.06" rootOffset="0 0 0"/>
+                  seatOffset="0.58 -0.05 -0.06" rootOffset="0 0 0"
+                  ikLeftArmOffset="0.12 0.18 0.25"
+                  ikRightArmOffset="-0.12 0.18 0.25"/>
         </vehicle>
         <vehicle filename="data/vehicles/grimme/ventor4150/ventor4150.xml" mode="mirrorDriver" cluster="c27">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera1"

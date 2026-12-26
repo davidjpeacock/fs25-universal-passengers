@@ -129,6 +129,17 @@ passenger seats in singleplayer.
   checks logged for axialFlow150, evion450, cr11; no Lua errors). The `c48`
   config copies were not in the cold-load save (CR11 Gold Edition is a
   separate DLC not owned; AF11 was not present). Packaged as `0.4.4.0`.
+- **Phase 3 Work Item D batch 5 — remaining combines (2026-12-25, 0.4.5.0):**
+  5 combine clusters tuned in save slot 3 from user `TUNE DONE`
+  transcriptions (`c49` New Holland FR 780 carryover, `c28` HOLMER Terra Dos
+  5‑40, `c44` Massey Ferguson MF Beta 7360 AL4, `c47` New Holland CH7.70,
+  `c57` Ropa Tiger 6S). MF Beta 7360 AL4 tuning copied to the shared-rig
+  Fendt 5275 C SL config member (kept its measured `seatOffset`). All 5 now
+  tuned. Transcriptions passed `validate_config.py` (**64 clusters, 72
+  active, 151 entries**; 51 tuned, 13 pending); cold-load `upTestRun`
+  reported **5 vehicles, 0 failed** (`upDebugPreview` spot-check log entry
+  for fr780; no Lua errors; Fendt 5275 C SL copy target not in the save).
+  Packaged as `0.4.5.0`.
 
 ## Build / install
 
