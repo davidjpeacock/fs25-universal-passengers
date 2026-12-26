@@ -105,7 +105,7 @@ passenger seats in singleplayer.
   (`zetor/crystal16045`), which has no passenger seat. Transcriptions passed
   `validate_config.py` (**64 clusters, 72 active, 151 entries**; 37 tuned,
   27 pending); cold-load `upTestRun` reported **8 vehicles, 0 failed** and
-  Ctrl+F7 spot-checks passed for all 8. Packaged as `0.4.2.0`.
+  Ctrl+F7 spot-checks passed for all 8. Packaged as `0.4.3.0`.
 
 ## Build / install
 
