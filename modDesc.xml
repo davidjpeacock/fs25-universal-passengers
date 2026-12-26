@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.4.7.0</version>
+    <version>0.4.7.1</version>
 
     <title>
         <en>Universal Passengers</en>
@@ -12,6 +12,9 @@
 Adds passenger seats to all base-game vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
 
 Changelog:
+v0.4.7.1
+- Work Item E final pilot: added tools/inject_fleet.py and pilot-injected MF 7S (c45) and CLAAS ARION 570-530 (c11) into save slot 3 (full save backup retained). Added the opt-in guarded upTestRun autorun (marker file modSettings/UniversalPassengers/autorun_upTestRun, off by default). Added optional per-seat characterMinDistance override (default 0.5) for the injected passenger character visibility cutoff; MF 7S configured with characterMinDistance="0.1" so the driver indoor camera shows the passenger (user-confirmed; pose unchanged). Cold-load upTestRun: 8 vehicles, 0 failed.
+
 v0.4.7.0
 - Phase 3 Work Item D batch 7 final tuning: in-game tuned seat poses/IK transcribed for the last 6 clusters (OXBO AT5105, OXBO BP2140e, OXBO EPD540e, OXBO MKB-4TR, KRONE BiG M 450, PFANZELT Felix). Validator: 64 clusters, 72 active, 151 entries (64 tuned, 0 pending); cold-load upTestRun: 6 vehicles, 0 failed.
 

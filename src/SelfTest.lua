@@ -375,3 +375,91 @@ if g_dedicatedServer == nil and addConsoleCommand ~= nil then
 elseif g_dedicatedServer ~= nil and UP.log ~= nil then
     UP.log("dedicated server detected; self-test disabled")
 end
+
+---Guarded autorun: when the marker file
+-- modSettings/UniversalPassengers/autorun_upTestRun exists at mission load,
+-- run the self-test once shortly after the mission has finished loading.
+-- Absent marker = no scripted run and no log output.
+SelfTest.autorunActive = false
+SelfTest.autorunMission = nil
+SelfTest.autorunElapsed = 0
+SelfTest.autorunDone = false
+SelfTest.AUTORUN_DELAY_MS = 500
+
+local function hasAutorunMarker()
+    if type(getUserProfileAppPath) ~= "function" or type(fileExists) ~= "function" then
+        return false
+    end
+    local ok, base = pcall(getUserProfileAppPath)
+    if not ok or type(base) ~= "string" or base == "" then
+        return false
+    end
+    local path = base .. "modSettings/UniversalPassengers/autorun_upTestRun"
+    local existsOk, exists = pcall(fileExists, path)
+    return existsOk and exists == true
+end
+
+---Mission updateable: wait a short settle delay then run the self-test once.
+-- @param float dt milliseconds
+function SelfTest:update(dt)
+    if not SelfTest.autorunActive or SelfTest.autorunDone then
+        return
+    end
+    SelfTest.autorunElapsed = SelfTest.autorunElapsed + (tonumber(dt) or 0)
+    if SelfTest.autorunElapsed < SelfTest.AUTORUN_DELAY_MS then
+        return
+    end
+    SelfTest.autorunDone = true
+    local mission = SelfTest.autorunMission or g_currentMission
+    if mission ~= nil and type(mission.removeUpdateable) == "function" then
+        pcall(mission.removeUpdateable, mission, SelfTest)
+    end
+    SelfTest.autorunActive = false
+    SelfTest.autorunMission = nil
+    local ok, runOk, summary = pcall(SelfTest.run)
+    if not ok then
+        if UP.warn ~= nil then
+            UP.warn("[UPTEST] autorun failed: " .. tostring(runOk))
+        end
+    elseif UP.log ~= nil then
+        UP.log(string.format("[UPTEST] autorun done: %s (ok=%s)", tostring(summary), tostring(runOk)))
+    end
+end
+
+local function armAutorun()
+    if g_dedicatedServer ~= nil or SelfTest.autorunDone or SelfTest.autorunActive then
+        return
+    end
+    if not hasAutorunMarker() then
+        return
+    end
+    local mission = g_currentMission
+    if mission == nil or type(mission.addUpdateable) ~= "function" then
+        if UP.warn ~= nil then
+            UP.warn("[UPTEST] autorun marker found but mission updateable unavailable")
+        end
+        return
+    end
+    local ok, err = pcall(mission.addUpdateable, mission, SelfTest)
+    if ok then
+        SelfTest.autorunActive = true
+        SelfTest.autorunMission = mission
+        SelfTest.autorunElapsed = 0
+        if UP.log ~= nil then
+            UP.log("[UPTEST] autorun marker detected; self-test scheduled after mission load")
+        end
+    elseif UP.warn ~= nil then
+        UP.warn("[UPTEST] autorun could not register updateable: " .. tostring(err))
+    end
+end
+
+if g_dedicatedServer == nil
+    and Mission00 ~= nil and type(Mission00.loadMission00Finished) == "function"
+    and type(Utils) == "table" and type(Utils.appendedFunction) == "function" then
+    local ok, err = pcall(function()
+        Mission00.loadMission00Finished = Utils.appendedFunction(Mission00.loadMission00Finished, armAutorun)
+    end)
+    if not ok and UP.warn ~= nil then
+        UP.warn("[UPTEST] autorun mission hook failed: " .. tostring(err))
+    end
+end

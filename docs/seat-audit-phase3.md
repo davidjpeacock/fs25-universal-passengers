@@ -81,7 +81,7 @@ anchor from `tools/seat_audit.py`.
 |---|---|---|---|---|---|
 | `data/vehicles/fendt/mt1100/mt1100.xml` | tractor | mirrorDriver, seatOffset `0.56 -0.07 0.00` | cushion top at d=(+0.57,-0.08,+0.04); backrest at (+0.56,+0.12,-0.14) | `c21` | tuned (batch 2, 2026-12-25) |
 | `data/vehicles/lindner/lintrac130/lintrac130.xml` | tractor | mirrorDriver, seatOffset `0.53 -0.01 0.28` | cushion top at d=(+0.54,-0.02,+0.32); backrest at (+0.53,+0.13,+0.06) | `c43` | tuned (batch 3, 2026-12-25) |
-| `data/vehicles/masseyFerguson/series7S/series7S.xml` | tractor | mirrorDriver, seatOffset `0.58 0.01 0.07` | cushion top at d=(+0.59,0.00,+0.11); backrest section at (+0.63,+0.09,-0.06) | `c45` | tuned (batch 1, 2026-12-24; driver-camera visibility defect deferred to end of Phase 3; reverse not tested) |
+| `data/vehicles/masseyFerguson/series7S/series7S.xml` | tractor | mirrorDriver, seatOffset `0.58 0.01 0.07` | cushion top at d=(+0.59,0.00,+0.11); backrest section at (+0.63,+0.09,-0.06) | `c45` | tuned (batch 1, 2026-12-24; driver-camera visibility fixed via `characterMinDistance="0.1"` 2026-12-26, user-confirmed; reverse not tested) |
 | `data/vehicles/masseyFerguson/series9S/series9S.xml` | tractor | mirrorDriver, seatOffset `0.55 0.05 0.18` | cushion top at d=(+0.56,+0.04,+0.22); backrest at (+0.56,+0.22,+0.07) | `c46` | tuned (batch 3, 2026-12-25) |
 | `data/vehicles/zetor/crystal/crystal.xml` | tractor | mirrorDriver, seatOffset `0.49 -0.03 0.37` | cushion top at d=(+0.50,-0.04,+0.41); backrest at (+0.57,+0.09,+0.18) | `c60` | tuned (batch 3, 2026-12-25; in-game name CRYSTAL HD) |
 | `data/vehicles/zetor/forterraHSX140/forterraHSX140.xml` | tractor | mirrorDriver, seatOffset `0.48 0.03 0.45` | cushion top at d=(+0.49,+0.02,+0.49); backrest at (+0.51,+0.15,+0.28) | `c61` | tuned (batch 3, 2026-12-25) |
@@ -199,7 +199,7 @@ the per-vehicle audit record for the 49-entry Phase 2 batch and tuned poses.
 | `data/vehicles/deutzFahr/series7/series7.xml` | active | mirrorDriver, seatOffset `0.54 0.00 0.37` | `c17` | tuned (Deutz-Fahr series8 values applied to shared-geometry series7) |
 | `data/vehicles/deutzFahr/series8/series8.xml` | active | mirrorDriver, seatOffset `0.54 0.00 0.37` | `c18` | tuned (Deutz-Fahr series8 2026-12-23) |
 | `data/vehicles/claas/arion400/arion400.xml` | active | mirrorDriver, seatOffset `0.53 -0.03 0.27` | `c10` | tuned (batch 2, 2026-12-25) |
-| `data/vehicles/claas/arion550/arion550.xml` | active | mirrorDriver, seatOffset `0.54 -0.01 0.13` | `c11` | tuned (batch 1, 2026-12-24; driver-camera visibility defect deferred to end of Phase 3; reverse not tested) |
+| `data/vehicles/claas/arion550/arion550.xml` | active | mirrorDriver, seatOffset `0.54 -0.01 0.13` | `c11` | tuned (batch 1, 2026-12-24; driver-camera visibility verified 2026-12-26, user-confirmed; reverse not tested) |
 | `data/vehicles/claas/xerion12/xerion12.xml` | active | mirrorDriver, seatOffset `0.56 -0.05 -0.15` | `c15` | tuned (batch 3, 2026-12-25) |
 | `data/vehicles/kubota/seriesM8/seriesM8.xml` | active | mirrorDriver, seatOffset `0.59 -0.11 0.31` | `c42` | tuned (batch 1, 2026-12-24) |
 | `data/vehicles/johnDeere/seriesX9/seriesX9.xml` | active | mirrorDriver, seatOffset `0.58 -0.02 -0.02` | `c39` | tuned (batch 4, 2026-12-25) |
@@ -265,7 +265,7 @@ maximum representative-to-member 6-vector distance in the cluster.
 | `c08` | `caseIH/quadtrac715/quadtrac715.xml` | `caseIH/quadtrac715/quadtrac715.xml` | (+0.000, +2.643, +0.309) | (+0.550, +2.573, +0.219) | 0.000 | unique measured cab/seat geometry class | tuned (batch 2, 2026-12-25) |
 | `c09` | `caseIH/vestrum130/vestrum130.xml` | `caseIH/vestrum130/vestrum130.xml` | (-0.000, +1.693, -0.752) | (+0.540, +1.713, -0.592) | 0.000 | unique measured cab/seat geometry class | tuned (batch 3, 2026-12-25) |
 | `c10` | `claas/arion400/arion400.xml` | `claas/arion400/arion400.xml` | (-0.012, +1.660, -0.822) | (+0.518, +1.630, -0.552) | 0.000 | unique measured cab/seat geometry class | tuned (batch 2, 2026-12-25) |
-| `c11` | `claas/arion550/arion550.xml` | `claas/arion550/arion550.xml` | (+0.000, +2.075, -0.945) | (+0.540, +2.065, -0.815) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24; driver-camera visibility defect deferred to end of Phase 3; reverse not tested) |
+| `c11` | `claas/arion550/arion550.xml` | `claas/arion550/arion550.xml` | (+0.000, +2.075, -0.945) | (+0.540, +2.065, -0.815) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24; driver-camera visibility verified 2026-12-26, user-confirmed; reverse not tested) |
 | `c12` | `claas/evion450/evion450.xml` | `claas/evion450/evion450.xml` | (-0.049, +2.776, +2.426) | (+0.551, +2.766, +2.346) | 0.000 | unique measured cab/seat geometry class | tuned (batch 4, 2026-12-25) |
 | `c13` | `claas/jaguar990TT/jaguar990TT.xml` | `claas/jaguar990TT/jaguar990TT.xml` | (-0.040, +2.734, +2.207) | (+0.490, +2.674, +2.007) | 0.000 | unique measured cab/seat geometry class | tuned (batch 4, 2026-12-25) |
 | `c14` | `claas/lexion8900/lexion8900.xml` | `claas/lexion8900/lexion8900.xml`, `claas/lexion6900/lexion6900.xml` | (-0.049, +2.827, +2.275) | (+0.551, +2.777, +2.165) | 0.000 | shared rig (`lexion8900.i3d.shapes`) | tuned (Lexion 8900 2026-12-23; Lexion 6900 parentFile copy) |
@@ -299,7 +299,7 @@ maximum representative-to-member 6-vector distance in the cluster.
 | `c42` | `kubota/seriesM8/seriesM8.xml` | `kubota/seriesM8/seriesM8.xml` | (+0.000, +2.194, -1.102) | (+0.590, +2.084, -0.792) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24) |
 | `c43` | `lindner/lintrac130/lintrac130.xml` | `lindner/lintrac130/lintrac130.xml` | (+0.000, +1.499, -0.743) | (+0.530, +1.489, -0.463) | 0.000 | unique measured cab/seat geometry class | tuned (batch 3, 2026-12-25) |
 | `c44` | `masseyFerguson/beta7360AL4/beta7360AL4.xml` | `masseyFerguson/beta7360AL4/beta7360AL4.xml`, `fendt/series5275csl/series5275csl.xml` | (+0.000, +2.889, +2.740) | (+0.500, +2.739, +2.530) | 0.000 | shared rig (`beta7360AL4.i3d.shapes`) | tuned (batch 5, 2026-12-25; Fendt 5275 C SL copy) |
-| `c45` | `masseyFerguson/series7S/series7S.xml` | `masseyFerguson/series7S/series7S.xml` | (+0.000, +2.093, -0.943) | (+0.580, +2.103, -0.873) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24; driver-camera visibility defect deferred to end of Phase 3; reverse not tested) |
+| `c45` | `masseyFerguson/series7S/series7S.xml` | `masseyFerguson/series7S/series7S.xml` | (+0.000, +2.093, -0.943) | (+0.580, +2.103, -0.873) | 0.000 | unique measured cab/seat geometry class | tuned (batch 1, 2026-12-24; driver-camera visibility fixed via `characterMinDistance="0.1"` 2026-12-26, user-confirmed; reverse not tested) |
 | `c46` | `masseyFerguson/series9S/series9S.xml` | `masseyFerguson/series9S/series9S.xml` | (-0.000, +1.999, -0.964) | (+0.550, +2.049, -0.784) | 0.000 | unique measured cab/seat geometry class | tuned (batch 3, 2026-12-25) |
 | `c47` | `newHolland/chSeries/chSeries.xml` | `newHolland/chSeries/chSeries.xml` | (+0.000, +2.814, +2.285) | (+0.590, +2.844, +2.175) | 0.000 | unique measured cab/seat geometry class | tuned (batch 5, 2026-12-25) |
 | `c48` | `newHolland/cr11/cr11.xml` | `newHolland/cr11/cr11.xml`, `caseIH/af11/af11.xml`, `newHolland/cr11/cr11GoldEdition.xml` | (+0.000, +2.767, +2.966) | (+0.580, +2.687, +2.896) | 0.000 | shared rig (`cr11.i3d.shapes`) | tuned (batch 4, 2026-12-25; config copy only, copies not in cold-load save) |
@@ -386,6 +386,17 @@ Tuning-status notes:
   `validate_config.py` 64 clusters, 72 active, 151 entries (64 tuned, 0
   pending); `upTestRun` 6 vehicles, 0 failed; `upDebugPreview` spot-checks for
   all 6.
+- Work Item E final pilot (2026-12-26, 0.4.7.1): `tools/inject_fleet.py`
+  pilot-injected MF 7S (`c45`) and CLAAS ARION 570-530 (`c11`) into save
+  slot 3 (full save backup retained; 64 active vehicles remain uninjected).
+  Guarded `upTestRun` autorun added to `SelfTest.lua` (marker-gated
+  `modSettings/UniversalPassengers/autorun_upTestRun`, off by default; not
+  yet exercised). User-confirmed driver indoor camera shows the passenger on
+  Arion 570-530 and, after the `c45` `characterMinDistance="0.1"` override,
+  on MF 7S (pose/rootOffset unchanged). Cold-load validation:
+  `validate_config.py` 64 clusters, 72 active, 151 entries; `upTestRun` 8
+  vehicles, 0 failed; no Lua errors. Final full-fleet `upTestRun` on the
+  populated save remains outstanding.
 - 64 of 64 clusters are tuned; 0 clusters remain pending Work Item D
   representative in-game tuning.
 
@@ -398,8 +409,10 @@ Tuning-status notes:
   `fendt/cargot740`) remain excluded pending rotation behavior work.
 - Driver-camera visibility defects noted during batch-1 tuning on
   `masseyFerguson/series7S` and `claas/arion550` (driver could not see the
-  passenger; reverse not tested) are deferred to be corrected at end of
-  Phase 3.
+  passenger; reverse not tested): Arion 570-530 verified showing the
+  passenger from the driver indoor camera (user-confirmed 2026-12-26); MF 7S
+  fixed via per-seat `characterMinDistance="0.1"` (0.4.7.1, user-confirmed
+  2026-12-26; pose unchanged). Reverse remains untested.
 - In-game tuning batches (Work Item D) and per-batch verification (Work Item E)
   remain in progress: batch 1 is tuned and cold-load verified (`upTestRun`
   13 vehicles, 0 failed); batch 2 is tuned and cold-load verified (`upTestRun`

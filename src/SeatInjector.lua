@@ -86,7 +86,11 @@ local function injectSeatXML(vehicle, rig, seatIndex)
 
     local charKey = base .. ".characterNode"
     setString(xmlFile, charKey .. "#node", rig.ids.character)
-    xmlFile:setValue(charKey .. "#cameraMinDistance", 0.5)
+    local characterMinDistance = 0.5
+    if rig.seatConfig ~= nil and type(rig.seatConfig.characterMinDistance) == "number" then
+        characterMinDistance = rig.seatConfig.characterMinDistance
+    end
+    xmlFile:setValue(charKey .. "#cameraMinDistance", characterMinDistance)
 
     local order = {"leftArm", "rightArm", "leftFoot", "rightFoot"}
     local targetIndex = 0

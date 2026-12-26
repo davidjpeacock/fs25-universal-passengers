@@ -398,9 +398,15 @@ vehicles, 0 failed; `upDebugPreview` spot-checks for all 7). Batch 7
 (2026-12-26, final 6 clusters: OXBO AT5105, OXBO BP2140e, OXBO EPD540e, OXBO
 MKB-4TR, KRONE BiG M 450, PFANZELT Felix) was cold-load verified in save slot 3
 (`upTestRun`: 6 vehicles, 0 failed; `upDebugPreview` spot-checks for all 6).
-No clusters remain pending; a final full-fleet `upTestRun` on a populated save
-is still required before claiming fleet completion. Do not claim the full fleet
-verified in game from the offline pass alone.
+Work Item E final pilot (2026-12-26, 0.4.7.1) cold-load verified in save slot
+3: `upTestRun` 8 vehicles, 0 failed (6 batch-7 representatives + pilot-injected
+MF 7S and CLAAS ARION 570-530); driver indoor camera shows the passenger on
+Arion 570-530 and on MF 7S with its per-seat `characterMinDistance="0.1"`
+override (user-confirmed; no Lua errors). The guarded `upTestRun` autorun was
+added in this build (marker `modSettings/UniversalPassengers/autorun_upTestRun`;
+not yet exercised). No clusters remain pending; a final full-fleet `upTestRun`
+on a populated save is still required before claiming fleet completion. Do not
+claim the full fleet verified in game from the offline pass alone.
 
 Historical note: the batch 1-3 records above quote the former Ctrl+F7 preview
 hotkey; the preview is now the `upDebugPreview` console command (0.4.3.1,

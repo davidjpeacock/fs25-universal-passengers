@@ -95,6 +95,14 @@ local function parseSeat(handle, key, vehicleEntry)
     seat.shadowFocusBoxMapping = getString(handle, key, "shadowFocusBoxMapping") or "shadowFocusBox"
     seat.indoorCameraMapping = getString(handle, key, "indoorCameraMapping")
 
+    local characterMinDistanceValue = getString(handle, key, "characterMinDistance")
+    if characterMinDistanceValue ~= nil then
+        local value = tonumber(characterMinDistanceValue)
+        if value ~= nil and value > 0 then
+            seat.characterMinDistance = value
+        end
+    end
+
     seat.exitPointMapping = getString(handle, key, "exitPointMapping") or "exitPoint"
     seat.exitOffset = parseVector(getString(handle, key, "exitOffset"), {0, 0, 0})
 

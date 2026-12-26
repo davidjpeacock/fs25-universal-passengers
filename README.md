@@ -159,6 +159,22 @@ passenger seats in singleplayer.
   0 pending); cold-load `upTestRun` reported **6 vehicles, 0 failed**
   (`upDebugPreview` spot-checks for all 6; no Lua errors). Packaged as
   `0.4.7.0`.
+- **Work Item E final pilot / MF 7S camera visibility (2026-12-26, 0.4.7.1):**
+  save slot 3 backed up completely before edits
+  (`modSettings/UniversalPassengers/savegame3_backup_e_final_20261226.tar.gz`);
+  added `tools/inject_fleet.py` and pilot-injected MF 7S (`c45`) and
+  CLAAS ARION 570-530 (`c11`) into save slot 3. Added the opt-in guarded
+  `upTestRun` autorun to `SelfTest.lua` (only fires when
+  `modSettings/UniversalPassengers/autorun_upTestRun` exists at mission load;
+  off by default; not yet exercised). Added optional per-seat
+  `characterMinDistance` (default 0.5) mapped to the injected passenger
+  character `cameraMinDistance`; MF 7S configured with
+  `characterMinDistance="0.1"` so the driver indoor camera shows the
+  passenger (user-confirmed in game; pose/rootOffset unchanged). Arion
+  570-530 driver indoor camera also confirmed showing the passenger
+  (user-confirmed; pose unchanged). Validation: `validate_config.py` 64
+  clusters, 72 active, 151 entries; cold-load `upTestRun` 8 vehicles, 0
+  failed; no Lua errors. Packaged as `0.4.7.1`.
 
 ## Build / install
 
@@ -221,8 +237,11 @@ mirror mode. If `seatOffset` is omitted, the fallback mirror rule is used.
 per-vehicle fine-tuning knob. Active `<vehicle>` entries also carry
 `cluster="<id>"` (measured driver-anchor + seat-coordinate cluster); the
 runtime `Config.lua` reads only its named attributes and ignores `cluster`.
-The offline validator requires cluster ids on active entries and identical
-tuning attributes within each cluster.
+`characterMinDistance` optionally overrides the injected passenger
+character's visibility cutoff (default `0.5`); MF 7S (`c45`) sets `0.1` so the
+driver indoor camera shows the passenger. The offline validator requires
+cluster ids on active entries and identical tuning attributes within each
+cluster.
 
 1. Load a save with the configured Valtra (or another configured injected
    vehicle), walk to it, and run `upDebugPreview` in the developer console to

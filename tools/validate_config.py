@@ -547,6 +547,17 @@ def main():
                 emit(valid, f"{seat_label}: vector {attr} "
                             + (f"valid ({value})" if valid else f"invalid '{value}' (expected 3 numbers)"))
 
+            # Check 4a-scalar: optional characterMinDistance override.
+            min_distance = seat_el.get("characterMinDistance")
+            if min_distance is not None:
+                try:
+                    number = float(min_distance)
+                    valid = math.isfinite(number) and number > 0
+                except ValueError:
+                    valid = False
+                emit(valid, f"{seat_label}: scalar characterMinDistance "
+                            + (f"valid ({min_distance})" if valid else f"invalid '{min_distance}' (expected number > 0)"))
+
             # Check 4b: attach mode (anchor mode only; unused in mirror mode).
             if not is_mirror:
                 attach = seat_el.get("attach") or "deployedParent"
