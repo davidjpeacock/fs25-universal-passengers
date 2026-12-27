@@ -4,12 +4,12 @@ A Farming Simulator 25 script mod that adds passenger seats to base-game
 vehicles that have a passenger seat, using runtime seat injection, and unlocks
 passenger seats in singleplayer.
 
-## Current state
+## Overview
 
-- Mod version `1.0.0.0`, `descVersion="117"`.
+- Version `1.0.0.0`, `descVersion="117"`.
 - `config/vehicles.xml` has 151 vehicle entries: 72 active vehicles in 64
   tuned clusters and 79 documented exclusions.
-- Full-fleet verification passed with 72 active vehicles, 0 failed tests, and
+- Full-fleet verification covers 72 active vehicles with 0 failed tests and
   504 PASS assertions.
 - 19 base-game vehicles with vanilla passenger seats are skipped
   automatically.
@@ -65,7 +65,7 @@ and `savegameN/` directories.
 
 - `src/Main.lua` wraps the late-bound `EnterablePassenger.onLoad`. A pre-hook
   builds the rig and injects passenger-seat XML into the vehicle's in-memory
-  `xmlFile`; the original `onLoad` parses it normally. The pre-hook is
+  `xmlFile`; the vanilla `onLoad` parses it unchanged. The pre-hook is
   protected via `UP.safeCall`, so a mod failure is logged and never prevents a
   vehicle from loading.
 - A post-hook, also protected via `UP.safeCall`, enables passenger seats in
@@ -123,11 +123,11 @@ Excluded entries document why a vehicle is not injected and carry no seats.
   `seatOffset`. `Config.lua` ignores `cluster` at runtime.
 - Values are measured or tuned per cluster. Change tuned values only
   deliberately, update every member of the cluster, and re-run the validator.
-- All 64 clusters are tuned. `c41` Krone BiG X 1180 has the intentional
-  `rootOffset="0 -0.57 0"`.
-- Exclusions keep their documented reasons. Do not re-add excluded no-seat
-  vehicles without static geometry evidence.
-- Valtra T/S and Fendt 900 Vario anchor entries retain their structure and
+- All 64 clusters carry tuned values. `c41` Krone BiG X 1180 has the
+  intentional `rootOffset="0 -0.57 0"`.
+- Excluded entries document their exclusion reason; change an exclusion only
+  with static geometry evidence.
+- The Valtra T/S and Fendt 900 Vario anchor entries have fixed structure and
   values.
 
 ## In-game behavior
@@ -200,7 +200,7 @@ on `parentFile` variants of vanilla-passenger vehicles.
 Offline development tools:
 
 - `tools/fleet_census.py` — scans base-game vehicles, resolves `parentFile`
-  chains, and reports config coverage. Current census: 170 enterable vehicles
+  chains, and reports config coverage. Census: 170 enterable vehicles
   (157 own `<enterable>` + 13 `parentFile` children), 19 vanilla-passenger,
   151 in-scope vehicles on 139 distinct i3d rigs.
 - `tools/i3d_shapes.py` — read-only `.i3d.shapes` v10 geometry decoder.
@@ -216,6 +216,11 @@ The scripted capture uses `upScaleProbeBatch` and writes PNGs under
 [test/TESTING.md](test/TESTING.md) for environment setup, the tuning workflow,
 cluster audit loop, capture procedure, self-test, and multiplayer
 verification.
+
+## Releasing
+
+See [RELEASE.md](RELEASE.md) for the package build, ModHub submission
+metadata, screenshot order, and post-release follow-up.
 
 ## Log discipline
 
