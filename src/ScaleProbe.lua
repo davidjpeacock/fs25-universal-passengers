@@ -2,7 +2,7 @@
     FS25 Universal Passengers
     ScaleProbe: scripted batch capture harness (console command upScaleProbeBatch).
     Enables preview if needed, waits for a passenger model, then per STEPS entry
-    runs optional step.apply(step, ctx) under pcall, holds, and captures fixed
+    runs optional step.apply(step, ctx) protected via UP.safeCall, holds, and captures fixed
     views side/front/driver to modSettings/UniversalPassengers/probe_<id>_<view>.png.
     Async sandbox-safe validation (fileExists/getFileSize; never io.open) marks
     zero valid captures INVALID. Session-only local state; no-op on dedicated servers.
@@ -17,7 +17,7 @@ ScaleProbe.CAPTURE_VIEWS = {"side", "front", "driver"}
 ScaleProbe.PREPARE_TIMEOUT_MS = 15000
 ScaleProbe.PREPARE_STYLE_GRACE_MS = 5000
 ScaleProbe.REGISTER_WARNED = false
--- Agent-editable capture steps. Optional apply(step, ctx) runs under pcall;
+-- Agent-editable capture steps. Optional apply(step, ctx) runs protected via UP.safeCall;
 -- ctx: vehicle, seatIndex, seat, vehicleCharacter, playerModel, anchorNode,
 -- rig, stepIndex, views.
 ScaleProbe.STEPS = {{id = "baseline"}}
@@ -37,12 +37,12 @@ end
 local function isLiveNode(node)
     if node == nil or node == 0 then return false end
     if type(entityExists) ~= "function" then return true end
-    local ok, exists = pcall(entityExists, node)
+    local ok, exists = UP.safeCall(entityExists, node)
     return ok and exists == true
 end
 local function getNodeName(node)
     if node == nil or node == 0 then return "?" end
-    local ok, name = pcall(getName, node)
+    local ok, name = UP.safeCall(getName, node)
     return ok and name ~= nil and tostring(name) or "?"
 end
 local function getVehicleLabel(vehicle)
@@ -75,12 +75,12 @@ end
 local function validateScreenshotFile(path)
     local exists = nil
     if type(fileExists) == "function" then
-        local ok, result = pcall(fileExists, path)
+        local ok, result = UP.safeCall(fileExists, path)
         if ok then exists = result == true end
     end
     if exists == false then return false, 0, "missing" end
     if type(getFileSize) == "function" then
-        local ok, size = pcall(getFileSize, path)
+        local ok, size = UP.safeCall(getFileSize, path)
         if ok and type(size) == "number" then
             if size <= 0 then return false, 0, "empty" end
             return true, size, "getFileSize"
@@ -90,13 +90,13 @@ local function validateScreenshotFile(path)
 end
 local function getShotDirectory()
     if type(getUserProfileAppPath) ~= "function" then return nil end
-    local ok, base = pcall(getUserProfileAppPath)
+    local ok, base = UP.safeCall(getUserProfileAppPath)
     if not ok or base == nil then return nil end
     local modSettings = base .. "modSettings/"
     local dir = modSettings .. "UniversalPassengers/"
     if type(createFolder) == "function" then
-        pcall(createFolder, modSettings)
-        pcall(createFolder, dir)
+        UP.safeCall(createFolder, modSettings)
+        UP.safeCall(createFolder, dir)
     end
     return dir
 end
@@ -123,7 +123,7 @@ local function prepareInspectCamera()
         return
     end
     local hadSession = UP.Tuning.session ~= nil
-    local callOk, startOk, message = pcall(UP.Tuning.startInspect)
+    local callOk, startOk, message = UP.safeCall(UP.Tuning.startInspect)
     if callOk and startOk == true then
         ScaleProbe.inspectReady = true
         if ScaleProbe.preInspect ~= true then ScaleProbe.startedInspect = true end
@@ -142,12 +142,12 @@ local function startScreenshot(stepId, view)
     local activeName, poseOk, viewReason = "nil", false, nil
     if ScaleProbe.inspectReady and UP.Tuning ~= nil then
         if type(UP.Tuning.setInspectView) == "function" then
-            local ok, switched, msg = pcall(UP.Tuning.setInspectView, view)
+            local ok, switched, msg = UP.safeCall(UP.Tuning.setInspectView, view)
             if not ok then viewReason = "inspect view switch error: " .. tostring(switched)
             elseif switched ~= true then viewReason = string.format("inspect view '%s' unavailable: %s", tostring(view), tostring(msg)) end
         else viewReason = "inspect view switching unavailable" end
         if viewReason == nil and type(UP.Tuning.refreshInspect) == "function" then
-            local ok, activeOk, name = pcall(UP.Tuning.refreshInspect)
+            local ok, activeOk, name = UP.safeCall(UP.Tuning.refreshInspect)
             if ok then poseOk, activeName = activeOk == true, tostring(name or "nil") else activeName = "error" end
         end
     end
@@ -164,7 +164,7 @@ local function startScreenshot(stepId, view)
     if type(renderScreenshot) == "function" then
         method = "render_png"
         log(string.format("screenshot %s view=%s attempt method=render_png path=%s", tostring(stepId), tostring(view), path))
-        local ok, result = pcall(renderScreenshot, path, 1920, 1080, 1920 / 1080, "png", 0, 0.0, 0.0, 0.0, 0.0, 3, 12, false)
+        local ok, result = UP.safeCall(renderScreenshot, path, 1920, 1080, 1920 / 1080, "png", 0, 0.0, 0.0, 0.0, 0.0, 3, 12, false)
         if not ok then callReason = "renderScreenshot error: " .. tostring(result)
         elseif result == false then callReason = "renderScreenshot returned false" end
         if callReason ~= nil then
@@ -177,7 +177,7 @@ local function startScreenshot(stepId, view)
         end
         method = "saveScreenshot"
         log(string.format("screenshot %s view=%s attempt method=saveScreenshot path=%s", tostring(stepId), tostring(view), path))
-        local ok, result = pcall(saveScreenshot, path)
+        local ok, result = UP.safeCall(saveScreenshot, path)
         if not ok then callReason = "saveScreenshot error: " .. tostring(result)
         elseif result == false then callReason = "saveScreenshot returned false"
         else callReason = nil end
@@ -228,7 +228,7 @@ local function startStep()
             anchorNode = ScaleProbe.anchorNode, rig = ScaleProbe.rig,
             stepIndex = ScaleProbe.stepIndex, views = ScaleProbe.CAPTURE_VIEWS
         }
-        local ok, err = pcall(step.apply, step, ctx)
+        local ok, err = UP.safeCall(step.apply, step, ctx)
         if not ok then
             log(string.format("%s apply failed: %s", tostring(step.id), tostring(err)))
             advanceStep()
@@ -272,7 +272,7 @@ local function updateInternal(dt)
     ScaleProbe.holdElapsed = (ScaleProbe.holdElapsed or 0) + dt
     ScaleProbe.holdFrames = (ScaleProbe.holdFrames or 0) + 1
     if ScaleProbe.inspectReady and UP.Tuning ~= nil and type(UP.Tuning.refreshInspect) == "function" then
-        local ok, _, activeName, reasserted = pcall(UP.Tuning.refreshInspect)
+        local ok, _, activeName, reasserted = UP.safeCall(UP.Tuning.refreshInspect)
         if ok and reasserted == true and not step.cameraReassertLogged then
             step.cameraReassertLogged = true
             log(string.format("%s camera reasserted (active=%s)", tostring(step.id), tostring(activeName)))
@@ -295,11 +295,11 @@ end
 ---Stop the probe, stop the inspect camera and restore preview state.
 function ScaleProbe.finish(success)
     if not ScaleProbe.running and ScaleProbe.phase == nil then return end
-    if ScaleProbe.createdSession and UP.Tuning ~= nil then pcall(UP.Tuning.stop)
-    elseif ScaleProbe.startedInspect and UP.Tuning ~= nil then pcall(UP.Tuning.stopInspect) end
-    if ScaleProbe.preActive == false and EnterablePassenger ~= nil and EnterablePassenger.DEBUG_ACTIVE == true and UP.Debug ~= nil then pcall(UP.Debug.toggle) end
-    if g_currentMission ~= nil and type(g_currentMission.removeUpdateable) == "function" then pcall(g_currentMission.removeUpdateable, g_currentMission, ScaleProbe) end
-    if success and not ScaleProbe.summaryLogged then ScaleProbe.summaryLogged = true; pcall(logSummary) end
+    if ScaleProbe.createdSession and UP.Tuning ~= nil then UP.safeCall(UP.Tuning.stop)
+    elseif ScaleProbe.startedInspect and UP.Tuning ~= nil then UP.safeCall(UP.Tuning.stopInspect) end
+    if ScaleProbe.preActive == false and EnterablePassenger ~= nil and EnterablePassenger.DEBUG_ACTIVE == true and UP.Debug ~= nil then UP.safeCall(UP.Debug.toggle) end
+    if g_currentMission ~= nil and type(g_currentMission.removeUpdateable) == "function" then UP.safeCall(g_currentMission.removeUpdateable, g_currentMission, ScaleProbe) end
+    if success and not ScaleProbe.summaryLogged then ScaleProbe.summaryLogged = true; UP.safeCall(logSummary) end
     ScaleProbe.running, ScaleProbe.phase, ScaleProbe.currentStep = false, nil, nil
     local summary = formatScreenshotSummary()
     if success then log(string.format("done %s%s", summary, isRunInvalid() and " INVALID (no valid visual evidence)" or ""))
@@ -331,7 +331,7 @@ function ScaleProbe.runBatch()
     local preInspect = UP.Tuning ~= nil and UP.Tuning.inspect ~= nil
     local hadSession = UP.Tuning ~= nil and UP.Tuning.session ~= nil
     if not preActive then
-        pcall(UP.Debug.toggle)
+        UP.safeCall(UP.Debug.toggle)
         if EnterablePassenger.DEBUG_ACTIVE ~= true then local message = "could not enable preview (no style or target)"; warn(message); return false, message end
     elseif type(UP.Debug.resolveStyle) == "function" then
         local seats = vehicle.spec_enterablePassenger ~= nil and vehicle.spec_enterablePassenger.passengerSeats or {}
@@ -342,7 +342,7 @@ function ScaleProbe.runBatch()
         end
         if not anyModel then
             local style = UP.Debug.resolveStyle(vehicle)
-            if style ~= nil then for i = 1, #seats do pcall(vehicle.setPassengerSeatCharacter, vehicle, i, style) end end
+            if style ~= nil then for i = 1, #seats do UP.safeCall(vehicle.setPassengerSeatCharacter, vehicle, i, style) end end
         end
     end
     ScaleProbe.vehicle = vehicle
@@ -355,20 +355,22 @@ function ScaleProbe.runBatch()
     ScaleProbe.stepQueue, ScaleProbe.stepIndex, ScaleProbe.currentStep = stepQueue, 0, nil
     ScaleProbe.phase, ScaleProbe.prepareElapsed, ScaleProbe.holdElapsed = "prepare", 0, 0
     ScaleProbe.summaryLogged, ScaleProbe.running = false, true
-    local addOk, addErr = pcall(g_currentMission.addUpdateable, g_currentMission, ScaleProbe)
+    local addOk, addErr = UP.safeCall(g_currentMission.addUpdateable, g_currentMission, ScaleProbe)
     if not addOk then
         ScaleProbe.running, ScaleProbe.phase, ScaleProbe.stepQueue = false, nil, nil
-        if not preActive and EnterablePassenger.DEBUG_ACTIVE == true then pcall(UP.Debug.toggle) end
+        if not preActive and EnterablePassenger.DEBUG_ACTIVE == true then UP.safeCall(UP.Debug.toggle) end
         local message = "could not register updateable: " .. tostring(addErr); warn(message); return false, message
     end
     log(string.format("capture validation api: fileExists=%s getFileSize=%s io.open=disabled", type(fileExists), type(getFileSize)))
-    log(string.format("start vehicle=%s preview=%s prePreview=%s steps=%d views=%s", getVehicleLabel(vehicle), preActive and "already-on" or "turned-on", preActive and "on" or "off", #stepQueue, table.concat(ScaleProbe.CAPTURE_VIEWS, ",")))
+    log(string.format("start vehicle=%s preview=%s prePreview=%s steps=%d views=%s",
+        getVehicleLabel(vehicle), preActive and "already-on" or "turned-on",
+        preActive and "on" or "off", #stepQueue, table.concat(ScaleProbe.CAPTURE_VIEWS, ",")))
     return true, "scale probe batch started"
 end
 ---Console command upScaleProbeBatch callback.
 function ScaleProbe:consoleCommandProbeBatch()
     if g_dedicatedServer ~= nil then return "unavailable on dedicated server" end
-    local ok, message = pcall(ScaleProbe.runBatch)
+    local ok, message = UP.safeCall(ScaleProbe.runBatch)
     if not ok then
         warn("console command failed: " .. tostring(message))
         return "error: " .. tostring(message)
@@ -378,15 +380,15 @@ end
 ---Updateable entry point (dt in milliseconds).
 function ScaleProbe:update(dt)
     if not ScaleProbe.running then return end
-    local ok, err = pcall(updateInternal, dt)
+    local ok, err = UP.safeCall(updateInternal, dt)
     if not ok then
         warn("error: " .. tostring(err))
-        pcall(ScaleProbe.finish, false)
+        UP.safeCall(ScaleProbe.finish, false)
     end
 end
 if g_dedicatedServer == nil then
     if addConsoleCommand ~= nil then
-        local ok, err = pcall(addConsoleCommand, "upScaleProbeBatch",
+        local ok, err = UP.safeCall(addConsoleCommand, "upScaleProbeBatch",
             "Run the scripted batch scale probe (dev-only diagnostic)", "consoleCommandProbeBatch", ScaleProbe)
         if not ok and not ScaleProbe.REGISTER_WARNED and UP.warn ~= nil then
             ScaleProbe.REGISTER_WARNED = true

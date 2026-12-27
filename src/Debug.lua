@@ -116,7 +116,7 @@ function Debug.resolveTargetVehicle()
                 if seatNode ~= nil and entityExists(seatNode) then
                     local distance = nil
                     if calcDistanceFrom ~= nil then
-                        local ok, value = pcall(calcDistanceFrom, playerNode, seatNode)
+                        local ok, value = UP.safeCall(calcDistanceFrom, playerNode, seatNode)
                         if ok and type(value) == "number" then
                             distance = value
                         end
@@ -144,7 +144,7 @@ end
 -- @return table|nil style, string|nil source
 function Debug.resolveStyle(vehicle)
     if vehicle ~= nil and type(vehicle.getUserPlayerStyle) == "function" then
-        local ok, style = pcall(vehicle.getUserPlayerStyle, vehicle)
+        local ok, style = UP.safeCall(vehicle.getUserPlayerStyle, vehicle)
         if ok and style ~= nil then
             return style, "user"
         end
@@ -152,14 +152,14 @@ function Debug.resolveStyle(vehicle)
 
     local graphics = g_localPlayer ~= nil and g_localPlayer.graphicsComponent or nil
     if graphics ~= nil and type(graphics.getStyle) == "function" then
-        local ok, style = pcall(graphics.getStyle, graphics)
+        local ok, style = UP.safeCall(graphics.getStyle, graphics)
         if ok and style ~= nil then
             return style, "localPlayer"
         end
     end
 
     if g_helperManager ~= nil and type(g_helperManager.getRandomHelperStyle) == "function" then
-        local ok, style = pcall(g_helperManager.getRandomHelperStyle, g_helperManager)
+        local ok, style = UP.safeCall(g_helperManager.getRandomHelperStyle, g_helperManager)
         if ok and style ~= nil then
             return style, "helper"
         end
@@ -176,7 +176,7 @@ Debug.updateableWarned = false
 local function stopPreviewUpdateable()
     local mission = Debug.updateableMission
     if Debug.updateableActive and mission ~= nil then
-        pcall(function()
+        UP.safeCall(function()
             if type(mission.removeUpdateable) == "function" then
                 mission:removeUpdateable(Debug)
             end
@@ -198,7 +198,7 @@ local function startPreviewUpdateable()
         return
     end
     stopPreviewUpdateable()
-    local ok, err = pcall(mission.addUpdateable, mission, Debug)
+    local ok, err = UP.safeCall(mission.addUpdateable, mission, Debug)
     if ok then
         Debug.updateableActive = true
         Debug.updateableMission = mission
@@ -218,10 +218,10 @@ local function updatePreviewCharacters(vehicle, dt)
         local vehicleCharacter = seat.vehicleCharacter
         if vehicleCharacter ~= nil and vehicleCharacter.playerModel ~= nil then
             if type(vehicleCharacter.updateVisibility) == "function" then
-                pcall(vehicleCharacter.updateVisibility, vehicleCharacter)
+                UP.safeCall(vehicleCharacter.updateVisibility, vehicleCharacter)
             end
             if type(vehicleCharacter.update) == "function" then
-                pcall(vehicleCharacter.update, vehicleCharacter, dt)
+                UP.safeCall(vehicleCharacter.update, vehicleCharacter, dt)
             end
         end
     end
@@ -248,7 +248,7 @@ function Debug:update(dt)
         stopPreviewUpdateable()
         return
     end
-    local ok, err = pcall(updatePreviewCharacters, vehicle, dt)
+    local ok, err = UP.safeCall(updatePreviewCharacters, vehicle, dt)
     if not ok then
         stopPreviewUpdateable()
         if UP.warn ~= nil then
@@ -264,7 +264,7 @@ local function clearPreviewSeats(vehicle)
         return
     end
     for i = 1, #seats do
-        local ok, err = pcall(vehicle.setPassengerSeatCharacter, vehicle, i, nil)
+        local ok, err = UP.safeCall(vehicle.setPassengerSeatCharacter, vehicle, i, nil)
         if not ok and UP.warn ~= nil then
             UP.warn("debug seat preview clear failed: " .. tostring(err))
         end
@@ -319,7 +319,7 @@ local function toggleInternal()
 
     ep.DEBUG_ACTIVE = true
     local applied = 0
-    local ok, err = pcall(function()
+    local ok, err = UP.safeCall(function()
         for i = 1, #spec.passengerSeats do
             vehicle:setPassengerSeatCharacter(i, style)
             applied = i
@@ -327,7 +327,7 @@ local function toggleInternal()
     end)
     if not ok then
         for i = 1, applied do
-            pcall(vehicle.setPassengerSeatCharacter, vehicle, i, nil)
+            UP.safeCall(vehicle.setPassengerSeatCharacter, vehicle, i, nil)
         end
         ep.DEBUG_ACTIVE = wasActive
         if UP.warn ~= nil then
@@ -352,7 +352,7 @@ function Debug.toggle()
     if g_dedicatedServer ~= nil then
         return "unavailable on dedicated server"
     end
-    local ok, result = pcall(toggleInternal)
+    local ok, result = UP.safeCall(toggleInternal)
     if not ok then
         if UP.warn ~= nil then
             UP.warn("debug seat preview failed: " .. tostring(result))
@@ -374,7 +374,7 @@ local function dumpNodeTree(label, seatIndex, node, depth, state)
 
     local name = "?"
     if getName ~= nil then
-        local ok, value = pcall(getName, node)
+        local ok, value = UP.safeCall(getName, node)
         if ok and value ~= nil then
             name = tostring(value)
         end
@@ -383,7 +383,7 @@ local function dumpNodeTree(label, seatIndex, node, depth, state)
     local sx, sy, sz = getScale(node)
     local visibility = "?"
     if getVisibility ~= nil then
-        local ok, value = pcall(getVisibility, node)
+        local ok, value = UP.safeCall(getVisibility, node)
         if ok then
             visibility = value == true and "on" or "off"
         end
@@ -449,7 +449,7 @@ local function dumpCharacterTree()
         if playerModel ~= nil and playerModel.rootNode ~= nil and UP.log ~= nil then
             local rootName = "?"
             if getName ~= nil then
-                local ok, value = pcall(getName, playerModel.rootNode)
+                local ok, value = UP.safeCall(getName, playerModel.rootNode)
                 if ok and value ~= nil then
                     rootName = tostring(value)
                 end
@@ -483,7 +483,7 @@ function Debug.dumpCharacter()
     if g_dedicatedServer ~= nil then
         return "unavailable on dedicated server"
     end
-    local ok, result = pcall(dumpCharacterTree)
+    local ok, result = UP.safeCall(dumpCharacterTree)
     if not ok then
         if UP.warn ~= nil then
             UP.warn("upDebugDumpCharacter failed: " .. tostring(result))
@@ -504,7 +504,7 @@ function Debug:consoleCommandPreview()
 end
 
 if g_dedicatedServer == nil and addConsoleCommand ~= nil then
-    local ok, err = pcall(addConsoleCommand,
+    local ok, err = UP.safeCall(addConsoleCommand,
         "upDebugDumpCharacter",
         "Dump the passenger preview character node tree to the log",
         "consoleCommandDumpCharacter", Debug)
@@ -512,7 +512,7 @@ if g_dedicatedServer == nil and addConsoleCommand ~= nil then
         UP.warn("could not register upDebugDumpCharacter: " .. tostring(err))
     end
 
-    ok, err = pcall(addConsoleCommand,
+    ok, err = UP.safeCall(addConsoleCommand,
         "upDebugPreview",
         "Toggle the passenger seat debug preview",
         "consoleCommandPreview", Debug)

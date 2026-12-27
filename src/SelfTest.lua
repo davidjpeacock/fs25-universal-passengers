@@ -153,7 +153,7 @@ collectBounds = function(vehicle)
         visited = visited + 1
 
         if getHasClassId(node, ClassIds.SHAPE) then
-            local ok, cx, cy, cz, radius = pcall(getShapeWorldBoundingSphere, node)
+            local ok, cx, cy, cz, radius = UP.safeCall(getShapeWorldBoundingSphere, node)
             if ok and type(cx) == "number" and type(radius) == "number" and radius > 0 then
                 addBox(cx - radius, cx + radius, cy - radius, cy + radius, cz - radius, cz + radius)
             end
@@ -168,7 +168,7 @@ collectBounds = function(vehicle)
     for _, component in ipairs(vehicle.components or {}) do
         local node = component.node
         if node ~= nil and entityExists(node) then
-            local ok, a, b, c, d, e, f = pcall(getRigidBodyAABB, node)
+            local ok, a, b, c, d, e, f = UP.safeCall(getRigidBodyAABB, node)
             if ok and type(a) == "number" and type(b) == "number" then
                 addBox(a, b, c, d, e, f)
             end
@@ -247,7 +247,7 @@ function SelfTest.checkInteractionHelp(vehicle, record, spec)
         return "SKIP", "vehicle not controlled (need driver/AI)"
     end
 
-    local ok, result = pcall(function()
+    local ok, result = UP.safeCall(function()
         vehicle:getDistanceToNode(playerNode)
         return vehicle:getInteractionHelp()
     end)
@@ -321,7 +321,7 @@ function SelfTest.run()
     if UP.Config == nil or UP.Config.ensureLoaded == nil then
         return false, "Config unavailable"
     end
-    pcall(UP.Config.ensureLoaded, UP.modDir or "")
+    UP.safeCall(UP.Config.ensureLoaded, UP.modDir or "")
 
     local candidates = {}
     for _, vehicle in pairs(g_currentMission.vehicleSystem.vehicles or {}) do
@@ -336,7 +336,7 @@ function SelfTest.run()
 
     local failed = 0
     for _, candidate in ipairs(candidates) do
-        local ok, vehicleOk = pcall(testVehicle, candidate.vehicle, candidate.entry)
+        local ok, vehicleOk = UP.safeCall(testVehicle, candidate.vehicle, candidate.entry)
         if not ok then
             log(candidate.label)
             log("  error: FAIL (" .. tostring(vehicleOk) .. ")")
@@ -356,7 +356,7 @@ function SelfTest:consoleCommandRun()
     if g_dedicatedServer ~= nil then
         return "unavailable on dedicated server"
     end
-    local ok, result = pcall(SelfTest.run)
+    local ok, result = UP.safeCall(SelfTest.run)
     if not ok then
         if UP.warn ~= nil then
             UP.warn("[UPTEST] run failed: " .. tostring(result))
@@ -367,7 +367,7 @@ function SelfTest:consoleCommandRun()
 end
 
 if g_dedicatedServer == nil and addConsoleCommand ~= nil then
-    local ok, err = pcall(addConsoleCommand,
+    local ok, err = UP.safeCall(addConsoleCommand,
         "upTestRun", "Run passenger seat self-test over configured vehicles", "consoleCommandRun", SelfTest)
     if not ok and UP.warn ~= nil then
         UP.warn("could not register upTestRun: " .. tostring(err))
@@ -390,12 +390,12 @@ local function hasAutorunMarker()
     if type(getUserProfileAppPath) ~= "function" or type(fileExists) ~= "function" then
         return false
     end
-    local ok, base = pcall(getUserProfileAppPath)
+    local ok, base = UP.safeCall(getUserProfileAppPath)
     if not ok or type(base) ~= "string" or base == "" then
         return false
     end
     local path = base .. "modSettings/UniversalPassengers/autorun_upTestRun"
-    local existsOk, exists = pcall(fileExists, path)
+    local existsOk, exists = UP.safeCall(fileExists, path)
     return existsOk and exists == true
 end
 
@@ -412,11 +412,11 @@ function SelfTest:update(dt)
     SelfTest.autorunDone = true
     local mission = SelfTest.autorunMission or g_currentMission
     if mission ~= nil and type(mission.removeUpdateable) == "function" then
-        pcall(mission.removeUpdateable, mission, SelfTest)
+        UP.safeCall(mission.removeUpdateable, mission, SelfTest)
     end
     SelfTest.autorunActive = false
     SelfTest.autorunMission = nil
-    local ok, runOk, summary = pcall(SelfTest.run)
+    local ok, runOk, summary = UP.safeCall(SelfTest.run)
     if not ok then
         if UP.warn ~= nil then
             UP.warn("[UPTEST] autorun failed: " .. tostring(runOk))
@@ -440,7 +440,7 @@ local function armAutorun()
         end
         return
     end
-    local ok, err = pcall(mission.addUpdateable, mission, SelfTest)
+    local ok, err = UP.safeCall(mission.addUpdateable, mission, SelfTest)
     if ok then
         SelfTest.autorunActive = true
         SelfTest.autorunMission = mission
@@ -456,7 +456,7 @@ end
 if g_dedicatedServer == nil
     and Mission00 ~= nil and type(Mission00.loadMission00Finished) == "function"
     and type(Utils) == "table" and type(Utils.appendedFunction) == "function" then
-    local ok, err = pcall(function()
+    local ok, err = UP.safeCall(function()
         Mission00.loadMission00Finished = Utils.appendedFunction(Mission00.loadMission00Finished, armAutorun)
     end)
     if not ok and UP.warn ~= nil then

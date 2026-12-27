@@ -32,6 +32,28 @@ function UP.err(message)
     printError(PREFIX .. tostring(message))
 end
 
+local function packValues(...)
+    return { n = select("#", ...), ... }
+end
+local unpackValues = table.unpack or unpack
+
+---Call fn(...) with error containment. Returns (false, err) on failure,
+-- matching protected-call semantics; callers remain responsible for logging context.
+function UP.safeCall(fn, ...)
+    if type(fn) ~= "function" then
+        return false, "attempt to call a " .. type(fn) .. " value"
+    end
+    local co = coroutine.create(fn)
+    local result = packValues(coroutine.resume(co, ...))
+    if not result[1] then
+        return false, result[2]
+    end
+    if coroutine.status(co) ~= "dead" then
+        return false, "safeCall target yielded"
+    end
+    return true, unpackValues(result, 2, result.n)
+end
+
 UP.loaded = false
 UP.vehicleLoadCount = 0
 UP.vehicleLoads = {}
@@ -76,14 +98,14 @@ end
 -- hooks so mod failures never prevent a vehicle from loading.
 -- @param table savegame
 function EnterablePassenger:onLoad(savegame)
-    local ok, err = pcall(UP.beforeLoad, self)
+    local ok, err = UP.safeCall(UP.beforeLoad, self)
     if not ok then
         UP.err("pre-load hook failed: " .. tostring(err))
     end
 
     local result = UP.originalEnterablePassengerOnLoad(self, savegame)
 
-    ok, err = pcall(UP.afterLoad, self)
+    ok, err = UP.safeCall(UP.afterLoad, self)
     if not ok then
         UP.err("post-load hook failed: " .. tostring(err))
     end

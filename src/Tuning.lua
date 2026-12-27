@@ -5,8 +5,8 @@
 
     All tuning writes only local scene-graph state on runtime-created rig nodes;
     nothing is persisted or synced. The shipped config/vehicles.xml remains the
-    single deterministic source. Every entry point is pcall-guarded and a no-op
-    on dedicated servers.
+    single deterministic source. Every entry point is protected via UP.safeCall
+    and is a no-op on dedicated servers.
 ]]
 
 UP = UP or {}
@@ -55,7 +55,7 @@ local function isLiveNode(node)
         return false
     end
     if type(entityExists) == "function" then
-        local ok, exists = pcall(entityExists, node)
+        local ok, exists = UP.safeCall(entityExists, node)
         return ok and exists == true
     end
     return true
@@ -331,7 +331,7 @@ local function refreshVehicleCharacterIK(vehicleCharacter)
     if vehicleCharacter.playerModel == nil then
         return
     end
-    local ok, err = pcall(function()
+    local ok, err = UP.safeCall(function()
         if type(vehicleCharacter.setIKChainTargets) == "function"
             and type(vehicleCharacter.getIKChainTargets) == "function" then
             local targets = vehicleCharacter:getIKChainTargets()
@@ -493,7 +493,7 @@ function Tuning.start(rigIndex)
         return false, "SeatInjector unavailable"
     end
     if UP.Config ~= nil and UP.Config.ensureLoaded ~= nil then
-        pcall(UP.Config.ensureLoaded, UP.modDir or "")
+        UP.safeCall(UP.Config.ensureLoaded, UP.modDir or "")
     end
 
     local vehicle, record = Tuning.findBindingVehicle()
@@ -683,7 +683,7 @@ local function worldToComponentLocal(node, componentRoot)
     if not isLiveNode(node) or not isLiveNode(componentRoot) then
         return nil
     end
-    local ok, lx, ly, lz = pcall(localToLocal, node, componentRoot, 0, 0, 0)
+    local ok, lx, ly, lz = UP.safeCall(localToLocal, node, componentRoot, 0, 0, 0)
     if ok and lx ~= nil and ly ~= nil and lz ~= nil then
         return {lx, ly, lz}
     end
@@ -695,7 +695,7 @@ local function resolveMappingNode(vehicle, mappingId)
         return nil
     end
     if UP.RigBuilder ~= nil and type(UP.RigBuilder.resolveMapping) == "function" then
-        local ok, node = pcall(UP.RigBuilder.resolveMapping, vehicle, mappingId)
+        local ok, node = UP.safeCall(UP.RigBuilder.resolveMapping, vehicle, mappingId)
         if ok and isLiveNode(node) then
             return node
         end
@@ -854,7 +854,7 @@ local function getCameraNodeName(node)
         return "nil"
     end
     if type(getName) == "function" then
-        local ok, name = pcall(getName, node)
+        local ok, name = UP.safeCall(getName, node)
         if ok and name ~= nil then
             return tostring(name)
         end
@@ -865,14 +865,14 @@ end
 local function readActiveCameraNodes()
     local active = nil
     if g_cameraManager ~= nil and type(g_cameraManager.getActiveCamera) == "function" then
-        local ok, result = pcall(g_cameraManager.getActiveCamera, g_cameraManager)
+        local ok, result = UP.safeCall(g_cameraManager.getActiveCamera, g_cameraManager)
         if ok then
             active = result
         end
     end
     local rawActive = nil
     if type(getCamera) == "function" then
-        local ok, result = pcall(getCamera)
+        local ok, result = UP.safeCall(getCamera)
         if ok then
             rawActive = result
         end
@@ -882,7 +882,7 @@ local function readActiveCameraNodes()
     end
     local field = nil
     if g_cameraManager ~= nil then
-        local ok, result = pcall(function()
+        local ok, result = UP.safeCall(function()
             return g_cameraManager.activeCameraNode
         end)
         if ok then
@@ -919,14 +919,14 @@ local function activateInspectCamera(camera)
         return true, active, field, rawActive
     end
     if g_cameraManager ~= nil and type(g_cameraManager.setActiveCamera) == "function" then
-        pcall(g_cameraManager.setActiveCamera, g_cameraManager, camera)
+        UP.safeCall(g_cameraManager.setActiveCamera, g_cameraManager, camera)
     end
     active, field, rawActive = readActiveCameraNodes()
     if isInspectCameraActive(camera, active, field, rawActive) then
         return true, active, field, rawActive
     end
     if type(setCamera) == "function" then
-        pcall(setCamera, camera)
+        UP.safeCall(setCamera, camera)
     end
     active, field, rawActive = readActiveCameraNodes()
     return isInspectCameraActive(camera, active, field, rawActive), active, field, rawActive
@@ -937,7 +937,7 @@ local function nodeExistsForCamera(node)
         return false
     end
     if type(entityExists) == "function" then
-        local ok, exists = pcall(entityExists, node)
+        local ok, exists = UP.safeCall(entityExists, node)
         return ok and exists == true
     end
     return true
@@ -945,7 +945,7 @@ end
 
 local function deleteInspectCamera(camera)
     if camera ~= nil and nodeExistsForCamera(camera) then
-        pcall(delete, camera)
+        UP.safeCall(delete, camera)
     end
 end
 
@@ -955,7 +955,7 @@ local function removeInspectCamera(inspect)
     end
     if inspect.added and g_cameraManager ~= nil
         and type(g_cameraManager.removeCamera) == "function" then
-        pcall(g_cameraManager.removeCamera, g_cameraManager, inspect.camera)
+        UP.safeCall(g_cameraManager.removeCamera, g_cameraManager, inspect.camera)
     end
     deleteInspectCamera(inspect.camera)
 end
@@ -1005,7 +1005,7 @@ local function refreshInspectInternal()
     if inspect == nil then
         return false, "nil", false
     end
-    local poseOk, poseErr = pcall(updateInspectPose)
+    local poseOk, poseErr = UP.safeCall(updateInspectPose)
     if not poseOk then
         if UP.warn ~= nil then
             UP.warn("TUNE inspect camera pose update failed: " .. tostring(poseErr))
@@ -1034,7 +1034,7 @@ local function applyInspectFov(camera, fov)
         return
     end
     if type(setFovY) == "function" then
-        pcall(setFovY, camera, math.rad(fov))
+        UP.safeCall(setFovY, camera, math.rad(fov))
     end
 end
 
@@ -1166,7 +1166,7 @@ function Tuning.startInspect(offset, viewName)
     -- node leaves the camera an orphan.
     local sceneRoot = nil
     if type(getRootNode) == "function" then
-        local rootOk, rootNode = pcall(getRootNode)
+        local rootOk, rootNode = UP.safeCall(getRootNode)
         if rootOk then
             sceneRoot = rootNode
         end
@@ -1175,11 +1175,11 @@ function Tuning.startInspect(offset, viewName)
         deleteInspectCamera(camera)
         return false, "could not link inspect camera to scene root"
     end
-    local linkOk, linkErr = pcall(link, sceneRoot, camera)
+    local linkOk, linkErr = UP.safeCall(link, sceneRoot, camera)
     local linked = false
     local linkedParent = nil
     if linkOk then
-        local parentOk, parent = pcall(getParent, camera)
+        local parentOk, parent = UP.safeCall(getParent, camera)
         linked = parentOk and parent == sceneRoot
         linkedParent = parentOk and parent or nil
     end
@@ -1192,7 +1192,7 @@ function Tuning.startInspect(offset, viewName)
         return false, "inspect camera could not be linked to scene root"
     end
     if type(setFastShadowUpdate) == "function" then
-        pcall(setFastShadowUpdate, camera, true)
+        UP.safeCall(setFastShadowUpdate, camera, true)
     end
 
     local previous, previousField, previousRaw = readActiveCameraNodes()
@@ -1205,7 +1205,7 @@ function Tuning.startInspect(offset, viewName)
 
     local added = false
     if g_cameraManager ~= nil and type(g_cameraManager.addCamera) == "function" then
-        local addCallOk, addResult = pcall(g_cameraManager.addCamera,
+        local addCallOk, addResult = UP.safeCall(g_cameraManager.addCamera,
             g_cameraManager, camera, nil, false, false, nil)
         added = addCallOk and addResult ~= false
         if not added and UP.warn ~= nil then
@@ -1233,7 +1233,7 @@ function Tuning.startInspect(offset, viewName)
         applyCustomInspectOffset(inspect, offset)
     end
     Tuning.inspect = inspect
-    local poseOk, poseErr = pcall(updateInspectPose)
+    local poseOk, poseErr = UP.safeCall(updateInspectPose)
     if not poseOk then
         Tuning.inspect = nil
         removeInspectCamera(inspect)
@@ -1275,12 +1275,12 @@ function Tuning.stopInspect()
         and inspect.previous ~= nil and inspect.previous ~= 0
         and nodeExistsForCamera(inspect.previous) then
         if g_cameraManager ~= nil and type(g_cameraManager.setActiveCamera) == "function" then
-            pcall(g_cameraManager.setActiveCamera, g_cameraManager, inspect.previous)
+            UP.safeCall(g_cameraManager.setActiveCamera, g_cameraManager, inspect.previous)
         end
         local restored, restoredField, restoredRaw = readActiveCameraNodes()
         if not isInspectCameraActive(inspect.previous, restored, restoredField, restoredRaw)
             and type(setCamera) == "function" then
-            pcall(setCamera, inspect.previous)
+            UP.safeCall(setCamera, inspect.previous)
         end
     end
 
@@ -1445,9 +1445,9 @@ if g_dedicatedServer == nil then
         for _, command in ipairs(commands) do
             local ok, err
             if command[4] ~= nil then
-                ok, err = pcall(addConsoleCommand, command[1], command[2], command[3], Tuning, command[4])
+                ok, err = UP.safeCall(addConsoleCommand, command[1], command[2], command[3], Tuning, command[4])
             else
-                ok, err = pcall(addConsoleCommand, command[1], command[2], command[3], Tuning)
+                ok, err = UP.safeCall(addConsoleCommand, command[1], command[2], command[3], Tuning)
             end
             if not ok and not Tuning.registerWarned and UP.warn ~= nil then
                 Tuning.registerWarned = true

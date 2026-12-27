@@ -63,10 +63,13 @@ and `savegameN/` directories.
 
 ## How it works
 
-- `src/Main.lua` wraps the late-bound `EnterablePassenger.onLoad`. A
-  pcall-guarded pre-hook builds the rig and injects passenger-seat XML into
-  the vehicle's in-memory `xmlFile`; the original `onLoad` parses it normally.
-- A pcall-guarded post-hook enables passenger seats in singleplayer.
+- `src/Main.lua` wraps the late-bound `EnterablePassenger.onLoad`. A pre-hook
+  builds the rig and injects passenger-seat XML into the vehicle's in-memory
+  `xmlFile`; the original `onLoad` parses it normally. The pre-hook is
+  protected via `UP.safeCall`, so a mod failure is logged and never prevents a
+  vehicle from loading.
+- A post-hook, also protected via `UP.safeCall`, enables passenger seats in
+  singleplayer and logs any failure without breaking vehicle loading.
 - `src/RigBuilder.lua` builds the passenger character, indoor camera, exit
   point, and IK targets. `src/SeatInjector.lua` validates eligibility and
   performs the injection.
@@ -138,8 +141,8 @@ Excluded entries document why a vehicle is not injected and carry no seats.
   the vanilla driver character's `characterCameraMinDistance` and uses
   `min(original, 0.1)` while the local player is a passenger
   (`spec_enterablePassenger.passengerEntered == true`). It restores the
-  original value otherwise. The behavior is session-only, pcall-guarded, and
-  skipped on dedicated servers.
+  original value otherwise. The behavior is session-only, protected via
+  `UP.safeCall`, and skipped on dedicated servers.
 - **Passenger prompt:** the "Enter vehicle (Passenger)" prompt uses the
   vanilla HUD help menu. Enable **Show Help Menu** in game settings if prompts
   are not visible.

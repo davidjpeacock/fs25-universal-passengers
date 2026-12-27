@@ -330,7 +330,7 @@ function RigBuilder.buildSeat(vehicle, seatConfig, seatIndex, usedIds)
 
     local fovY = math.rad(60)
     if driverCameraNode ~= nil and entityExists(driverCameraNode) then
-        local ok, value = pcall(getFovY, driverCameraNode)
+        local ok, value = UP.safeCall(getFovY, driverCameraNode)
         if ok and value ~= nil and value > 0 then
             fovY = value
         end

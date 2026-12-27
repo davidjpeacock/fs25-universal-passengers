@@ -178,7 +178,7 @@ function SeatInjector.injectSeats(vehicle)
 end
 
 ---Update the driver character's cull distance for the local camera role.
--- Session-only, pcall-guarded, dedicated-server safe, injected vehicles only.
+-- Session-only, protected via UP.safeCall, dedicated-server safe, injected vehicles only.
 -- @param table vehicle
 -- @param table record
 local function updateDriverVisibilityState(vehicle, record)
@@ -214,7 +214,7 @@ local function updateDriverVisibilityState(vehicle, record)
     end
 
     if driverCharacter.characterCameraMinDistance ~= desired then
-        local ok, err = pcall(function()
+        local ok, err = UP.safeCall(function()
             driverCharacter.characterCameraMinDistance = desired
         end)
         if not ok and UP.warn ~= nil then
@@ -234,7 +234,7 @@ local function ensureDriverVisibilityUpdater()
     if type(mission.addUpdateable) ~= "function" then
         return
     end
-    local ok, err = pcall(mission.addUpdateable, mission, SeatInjector)
+    local ok, err = UP.safeCall(mission.addUpdateable, mission, SeatInjector)
     if ok then
         SeatInjector.driverUpdaterActive = true
         SeatInjector.driverUpdaterMission = mission
@@ -251,7 +251,7 @@ function SeatInjector:update(dt)
     if g_dedicatedServer ~= nil or g_currentMission == nil then
         return
     end
-    local ok, err = pcall(function()
+    local ok, err = UP.safeCall(function()
         for vehicle, record in pairs(SeatInjector.injectedVehicles) do
             if vehicle ~= nil and record ~= nil then
                 updateDriverVisibilityState(vehicle, record)
@@ -281,7 +281,7 @@ function SeatInjector.postProcess(vehicle)
         spec.available = true
         -- Vanilla only subscribes in onLoad when spec.available was true.
         if g_messageCenter ~= nil and vehicle.onPassengerPlayerStyleChanged ~= nil then
-            local ok, err = pcall(function()
+            local ok, err = UP.safeCall(function()
                 g_messageCenter:subscribe(MessageType.PLAYER_STYLE_CHANGED, vehicle.onPassengerPlayerStyleChanged, vehicle)
             end)
             if not ok and UP.warn ~= nil then
@@ -297,7 +297,7 @@ function SeatInjector.postProcess(vehicle)
 
     local record = SeatInjector.injectedVehicles[vehicle]
     if record ~= nil then
-        local ok, err = pcall(updateDriverVisibilityState, vehicle, record)
+        local ok, err = UP.safeCall(updateDriverVisibilityState, vehicle, record)
         if not ok and UP.warn ~= nil then
             UP.warn("driver visibility fallback error: " .. tostring(err))
         end

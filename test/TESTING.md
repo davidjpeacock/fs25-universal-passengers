@@ -3,8 +3,8 @@
 Offline checks catch configuration errors without launching the game. Live
 verification uses the `upTune*` console loop and one cold-load launch of the
 packaged mod. Preview, tuning, and capture state is session-only local
-scene-graph state, pcall-guarded, never persisted or synced, and a no-op on
-dedicated servers.
+scene-graph state, protected via `UP.safeCall`, never persisted or synced, and
+a no-op on dedicated servers.
 
 ## Environment
 
@@ -306,7 +306,7 @@ the deterministic inspect camera.
    preferred; after `PREPARE_STYLE_GRACE_MS=5000` it proceeds with model-only
    readiness).
 3. For each `ScaleProbe.STEPS` entry (default `{{id = "baseline"}}`), optional
-   `step.apply(step, ctx)` runs under pcall, then the probe holds for
+   `step.apply(step, ctx)` runs protected via `UP.safeCall`, then the probe holds for
    `HOLD_MS=3000` and captures fixed views `side`, `front`, and `driver` after
    `SCREENSHOT_DELAY_MS=1500` each to
    `modSettings/UniversalPassengers/probe_<stepId>_<view>.png`.
