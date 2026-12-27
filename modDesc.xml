@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="117">
     <author>davidjpeacock</author>
-    <version>0.5.0.0</version>
+    <version>1.0.0.0</version>
 
     <title>
         <en>Universal Passengers</en>
+        <de>Universal Passengers</de>
     </title>
 
     <description>
         <en><![CDATA[
-Universal Passengers adds passenger seats to base-game Farming Simulator 25 vehicles that have a passenger seat, and unlocks passenger seats in singleplayer.
+Description: Universal Passengers adds passenger seats to base-game Farming Simulator 25 cab vehicles that have a passenger seat and unlocks passenger seats in singleplayer.
 
 Features:
 - Always-on passenger seats for supported base-game vehicles; no store purchase or configuration required.
@@ -18,16 +19,36 @@ Features:
 
 Requirements:
 - Farming Simulator 25 on PC.
-- Base-game vehicles only. DLC vehicles and mod vehicles are not supported.
+- Base-game vehicles only; DLC vehicles and mod vehicles are not supported.
 
 The mod does not modify base-game files. Seats are added at runtime and are not stored in savegames.
+
+Hotkeys: None. No key bindings or input actions are registered.
+
+GitHub link: https://github.com/davidjpeacock/fs25-universal-passengers
 ]]></en>
+        <de><![CDATA[
+Beschreibung: Universal Passengers fügt Basis-Spiel-Fahrzeugen von Farming Simulator 25 mit Kabine und Beifahrersitz einen Beifahrersitz hinzu und schaltet Beifahrersitze im Einzelspielermodus frei.
+
+Funktionen:
+- Dauerhaft verfügbare Beifahrersitze für unterstützte Basis-Spiel-Fahrzeuge; kein Shop-Kauf und keine Konfiguration erforderlich.
+- Freischaltung von Beifahrersitzen im Einzelspielermodus.
+- Mehrspieler-Unterstützung, wenn alle Spieler dieselbe Version des Mods verwenden.
+
+Voraussetzungen:
+- Farming Simulator 25 auf dem PC.
+- Nur Basis-Spiel-Fahrzeuge; DLC-Fahrzeuge und Mod-Fahrzeuge werden nicht unterstützt.
+
+Der Mod verändert keine Dateien des Basis-Spiels. Sitze werden zur Laufzeit hinzugefügt und nicht im Spielstand gespeichert.
+
+Tastenkombinationen: Keine. Es sind keine Tastenbelegungen oder Eingabeaktionen registriert.
+
+GitHub-Link: https://github.com/davidjpeacock/fs25-universal-passengers
+]]></de>
     </description>
 
     <iconFilename>icon.dds</iconFilename>
     <multiplayer supported="true"/>
-
-    <l10n filenamePrefix="translations/translation"/>
 
     <extraSourceFiles>
         <sourceFile filename="src/Main.lua"/>

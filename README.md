@@ -6,7 +6,7 @@ passenger seats in singleplayer.
 
 ## Current state
 
-- Mod version `0.5.0.0`, `descVersion="117"`.
+- Mod version `1.0.0.0`, `descVersion="117"`.
 - `config/vehicles.xml` has 151 vehicle entries: 72 active vehicles in 64
   tuned clusters and 79 documented exclusions.
 - Full-fleet verification passed with 72 active vehicles, 0 failed tests, and
@@ -27,7 +27,7 @@ passenger seats in singleplayer.
   diffs, and a Lua parser such as `luaparse` when changing `src/*.lua`.
 
 Run commands from the repository root. The mod package contains `modDesc.xml`,
-`icon.dds`, `src/`, `config/`, and `translations/`.
+`icon.dds`, `src/`, and `config/`.
 
 Build and install by pointing `FS25_MODS_DIR` at your Farming Simulator 2025
 mods folder:
@@ -226,9 +226,10 @@ Do not dump the whole log file.
 
 - **No Help Menu rows:** enable **Show Help Menu** in game settings. No mod
   input actions are registered, so there are no mod key-binding rows to show.
-- **Missing l10n warnings:** rebuild the zip with `./package.sh` after editing
-  translation files. The validator checks action l10n entries when actions
-  are defined.
+- **No translation files currently:** the mod defines no input actions or
+  player-facing l10n keys, so `modDesc.xml` has no `<l10n>` block and the
+  package has no `translations/` directory. The validator checks action l10n
+  entries when actions are defined.
 - **Version check:** the log reports `Load mod: FS25_UniversalPassengers
   (Version: ...)`. Compare it with `modDesc.xml` in the packaged zip.
 - **`upDebugPreview` is ignored:** grep for

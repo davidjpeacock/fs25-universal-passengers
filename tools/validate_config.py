@@ -341,28 +341,38 @@ def main():
         emit(True, f"RigBuilder templates parsed: {', '.join(sorted(template_keys))}")
 
     # Check action l10n entries so the game does not log missing-l10n warnings.
-    if MODDESC_PATH.is_file() and TRANSLATION_PATH.is_file():
-        try:
-            moddesc_root = ET.parse(MODDESC_PATH).getroot()
-            action_names = [
-                el.get("name")
-                for el in moddesc_root.findall("./actions/action")
-                if el.get("name")
-            ]
-            l10n_root = ET.parse(TRANSLATION_PATH).getroot()
-            l10n_names = {
-                el.get("name")
-                for el in l10n_root.findall("./texts/text")
-                if el.get("name")
-            }
-            for action_name in action_names:
-                key = f"input_{action_name}"
-                exists = key in l10n_names
-                emit(exists, f"l10n {key} " + ("exists" if exists else "missing from translations/translation_en.xml"))
-        except ET.ParseError as exc:
-            emit(False, f"could not parse modDesc/l10n XML: {exc}")
+    if not MODDESC_PATH.is_file():
+        emit(False, "modDesc.xml missing")
+        return 1
+    try:
+        moddesc_root = ET.parse(MODDESC_PATH).getroot()
+    except ET.ParseError as exc:
+        emit(False, f"could not parse modDesc XML: {exc}")
+        return 1
+    action_names = [
+        el.get("name")
+        for el in moddesc_root.findall("./actions/action")
+        if el.get("name")
+    ]
+    if action_names:
+        if not TRANSLATION_PATH.is_file():
+            emit(False, "translations/translation_en.xml missing for action l10n entries")
+        else:
+            try:
+                l10n_root = ET.parse(TRANSLATION_PATH).getroot()
+                l10n_names = {
+                    el.get("name")
+                    for el in l10n_root.findall("./texts/text")
+                    if el.get("name")
+                }
+                for action_name in action_names:
+                    key = f"input_{action_name}"
+                    exists = key in l10n_names
+                    emit(exists, f"l10n {key} " + ("exists" if exists else "missing from translations/translation_en.xml"))
+            except ET.ParseError as exc:
+                emit(False, f"could not parse modDesc/l10n XML: {exc}")
     else:
-        emit(False, "modDesc.xml or translations/translation_en.xml missing")
+        emit(True, "no mod actions defined; action l10n check skipped")
 
     vehicles_parent = root.find("vehicles")
     if vehicles_parent is None:
