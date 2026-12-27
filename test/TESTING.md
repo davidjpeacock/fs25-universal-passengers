@@ -39,7 +39,8 @@ export FS25_MODS_DIR="$FS25_PROFILE/mods"
 export TEST_SAVE="$FS25_PROFILE/savegameN"
 ```
 
-Offline tools read `FS25_GAME_DIR` or accept `--game-dir`. `package.sh` reads
+Offline tools read `FS25_GAME_DIR` or accept `--game-dir`, and fail fast if
+neither is set. `package.sh` reads
 `FS25_MODS_DIR`. `inject_fleet.py` takes `--savegame "$TEST_SAVE"`. The
 `FS25_PROFILE` and `TEST_SAVE` variables are conveniences used by the examples
 in this file.

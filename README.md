@@ -44,8 +44,9 @@ Every player in a multiplayer game must install the same mod version.
 
 ### Locating FS25 folders
 
-Offline tools need the game install directory containing `data/vehicles/`.
-Set it with `FS25_GAME_DIR` or pass `--game-dir` where the tool supports it.
+Offline tools that read game data need the game install directory containing
+`data/vehicles/`. Set it with `FS25_GAME_DIR` or pass `--game-dir`; the tools
+exit with an error if neither is provided.
 
 Typical folder layouts:
 
@@ -180,8 +181,9 @@ Validate the configuration without launching the game:
 FS25_GAME_DIR="/path/to/Farming Simulator 25" python3 tools/validate_config.py
 ```
 
-`validate_config.py` reads the game install from `FS25_GAME_DIR`, so set it to
-your installation. Pass `--game-dir` to tools that accept it.
+`validate_config.py` reads the game install from `--game-dir` or
+`FS25_GAME_DIR`; it exits with an error if neither is set. Pass `--game-dir` to
+tools that accept it.
 
 Expected result: all checks pass with `64 cluster(s), 72 active vehicle(s)`
 and `151 vehicle entries`. The validator checks vehicle XML existence and

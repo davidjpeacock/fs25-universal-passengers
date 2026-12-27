@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline savegame vehicle injection for the test save (slot 3 only).
+"""Offline savegame vehicle injection for a dedicated test save.
 
 Reads active vehicle entries from `config/vehicles.xml`, compares them with the
 vehicles already present in a savegame `vehicles.xml`, and appends minimal
@@ -17,14 +17,15 @@ grid on the flat ground around the existing test fleet. The rest of the save
 file (BOM, CRLF line endings, existing entries) is preserved byte-for-byte.
 
 Usage:
-    python3 tools/inject_fleet.py --keys masseyFerguson/series7S claas/arion550
-    python3 tools/inject_fleet.py --keys masseyFerguson/series7S claas/arion550 --apply
-    python3 tools/inject_fleet.py --remaining [--apply]
-    python3 tools/inject_fleet.py [--json out.json]
+    python3 tools/inject_fleet.py --savegame <savegameN> --keys masseyFerguson/series7S claas/arion550
+    python3 tools/inject_fleet.py --savegame <savegameN> --keys masseyFerguson/series7S claas/arion550 --apply
+    python3 tools/inject_fleet.py --savegame <savegameN> --remaining [--apply]
+    python3 tools/inject_fleet.py --savegame <savegameN> [--json out.json]
 
+Set FS25_GAME_DIR or pass --game-dir for the FS25 game install directory.
 Default mode is a dry run; pass `--apply` to write `vehicles.xml`. Only use
-this on the pre-authorized test save slot 3. Always back up the whole savegame
-folder before the first modification.
+this on a dedicated test save. Always back up the whole savegame folder before
+the first modification.
 """
 
 from __future__ import annotations
@@ -41,17 +42,6 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
-DEFAULT_PROFILE = Path(
-    "/games/SteamLibrary/steamapps/compatdata/2300320/pfx/drive_c/users/"
-    "steamuser/Documents/My Games/FarmingSimulator2025"
-)
-DEFAULT_SAVE_DIR = DEFAULT_PROFILE / "savegame3"
-DEFAULT_GAME_DIR = Path(
-    os.environ.get(
-        "FS25_GAME_DIR",
-        "/games/SteamLibrary/steamapps/common/Farming Simulator 25",
-    )
-)
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = REPO_ROOT / "config" / "vehicles.xml"
 
@@ -243,17 +233,25 @@ def build_vehicle_block(entry: dict, unique_id: str, price: float, position: tup
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Inject configured vehicles into the test savegame (slot 3).",
+        description="Inject configured vehicles into a dedicated test savegame.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="config/vehicles.xml path")
-    parser.add_argument("--savegame", type=Path, default=DEFAULT_SAVE_DIR, help="savegame directory (default: savegame3)")
-    parser.add_argument("--game-dir", type=Path, default=DEFAULT_GAME_DIR, help="FS25 game install directory (store prices)")
+    parser.add_argument("--savegame", type=Path, required=True, help="savegame directory (savegameN); required")
+    parser.add_argument("--game-dir", type=Path, default=os.environ.get("FS25_GAME_DIR"),
+                        help="FS25 game install directory (store prices; or set FS25_GAME_DIR)")
     parser.add_argument("--keys", nargs="+", help="config keys to inject (e.g. masseyFerguson/series7S claas/arion550)")
     parser.add_argument("--remaining", action="store_true", help="select all active config vehicles not present in the save")
     parser.add_argument("--apply", action="store_true", help="write vehicles.xml (default: dry run)")
     parser.add_argument("--json", type=Path, help="write full injection report JSON to this path")
     args = parser.parse_args()
+    if not args.game_dir:
+        print("[FAIL] game directory not set: pass --game-dir or set FS25_GAME_DIR", file=sys.stderr)
+        return 1
+    game_dir = args.game_dir.resolve()
+    if not game_dir.is_dir():
+        print(f"[FAIL] game directory not found: {game_dir}", file=sys.stderr)
+        return 1
 
     save_dir = args.savegame.resolve()
     vehicles_path = save_dir / "vehicles.xml"
@@ -323,7 +321,7 @@ def main() -> int:
     blocks = []
     for entry, position in zip(to_add, slots):
         unique_id = make_unique_id(existing_ids)
-        price = store_price(args.game_dir, entry["filename"])
+        price = store_price(game_dir, entry["filename"])
         block = build_vehicle_block(entry, unique_id, price, position, newline)
         blocks.append(block)
         added.append(

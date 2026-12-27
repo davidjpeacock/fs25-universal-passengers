@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Offline static validator for config/vehicles.xml.
 
-Read-only and zero game launches. Game directory comes from FS25_GAME_DIR
-(default: /games/SteamLibrary/steamapps/common/Farming Simulator 25).
-Exits nonzero if any check fails.
+Read-only and zero game launches. Game directory comes from --game-dir or
+FS25_GAME_DIR. Exits nonzero if any check fails.
 """
 
+import argparse
 import math
 import os
 import re
@@ -13,7 +13,6 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-DEFAULT_GAME_DIR = "/games/SteamLibrary/steamapps/common/Farming Simulator 25"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = REPO_ROOT / "config" / "vehicles.xml"
 RIG_BUILDER = REPO_ROOT / "src" / "RigBuilder.lua"
@@ -305,8 +304,17 @@ def parse_template_keys(path):
 
 
 def main():
-    game_dir = Path(os.environ.get("FS25_GAME_DIR", DEFAULT_GAME_DIR))
-    config_path = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_CONFIG
+    parser = argparse.ArgumentParser(description="Offline static validator for config/vehicles.xml")
+    parser.add_argument("--game-dir", help="FS25 game install directory (overrides FS25_GAME_DIR)")
+    parser.add_argument("config", nargs="?", default=str(DEFAULT_CONFIG), help="config XML path")
+    args = parser.parse_args()
+
+    game_dir_value = args.game_dir or os.environ.get("FS25_GAME_DIR")
+    if not game_dir_value:
+        print("[FAIL] game directory not set: pass --game-dir or set FS25_GAME_DIR", file=sys.stderr)
+        return 1
+    game_dir = Path(game_dir_value)
+    config_path = Path(args.config).resolve()
 
     failures = 0
 

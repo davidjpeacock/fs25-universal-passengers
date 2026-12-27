@@ -26,7 +26,6 @@ import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from pathlib import Path
 
-DEFAULT_GAME_DIR = "/games/SteamLibrary/steamapps/common/Farming Simulator 25"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG = REPO_ROOT / "config" / "vehicles.xml"
 
@@ -281,12 +280,15 @@ def load_config_entries(config_path: Path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Offline fleet census and coverage report")
-    parser.add_argument("--game-dir", default=os.environ.get("FS25_GAME_DIR", DEFAULT_GAME_DIR))
+    parser.add_argument("--game-dir", default=os.environ.get("FS25_GAME_DIR"),
+                        help="FS25 game install directory (or set FS25_GAME_DIR)")
     parser.add_argument("--config", default=str(DEFAULT_CONFIG))
     parser.add_argument("--json", help="Write machine-readable census JSON to this path")
     parser.add_argument("--list-unconfigured", action="store_true",
                         help="Print in-scope vehicles missing from config/vehicles.xml")
     args = parser.parse_args(argv)
+    if not args.game_dir:
+        parser.error("game directory not set: pass --game-dir or set FS25_GAME_DIR")
 
     game_dir = Path(args.game_dir)
     config_path = Path(args.config)

@@ -33,8 +33,6 @@ if str(HERE) not in sys.path:
 import i3d_shapes  # noqa: E402
 import fleet_census  # noqa: E402
 
-DEFAULT_GAME_DIR = "/games/SteamLibrary/steamapps/common/Farming Simulator 25"
-
 EXCLUDE_NAME = re.compile(
     r"decal|light|glass|mirror|shadowfocus|collision|colpart|numberplate|reflector|"
     r"beacon|sticker|screw|window|grid|hose|cable|wire|raster|lever|button|screen|"
@@ -540,11 +538,14 @@ def audit_vehicle(game_dir: Path, xml_rel: str | Path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Static passenger-seat geometry auditor")
-    parser.add_argument("--game-dir", default=os.environ.get("FS25_GAME_DIR", DEFAULT_GAME_DIR))
+    parser.add_argument("--game-dir", default=os.environ.get("FS25_GAME_DIR"),
+                        help="FS25 game install directory (or set FS25_GAME_DIR)")
     parser.add_argument("--vehicle", help="vehicle XML path (data/vehicles/...)")
     parser.add_argument("--json", help="write full candidate JSON to this path")
     parser.add_argument("--top", type=int, default=5, help="candidates to print")
     args = parser.parse_args(argv)
+    if not args.game_dir:
+        parser.error("game directory not set: pass --game-dir or set FS25_GAME_DIR")
 
     game_dir = Path(args.game_dir)
     if not game_dir.is_dir():
