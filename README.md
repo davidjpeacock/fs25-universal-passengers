@@ -43,6 +43,7 @@ passenger seats in singleplayer.
 - `test/TESTING.md` — verification workflow.
 - `RELEASE.md` — packaging and ModHub submission checklist.
 - `AGENTS.md` — agent operating rules and invariants.
+- `LICENSE` — MIT license for the repository; not included in the mod package.
 - `media/<version>/screenshots/` — release screenshots; not included in the
   mod package.
 
@@ -200,3 +201,12 @@ See [RELEASE.md](RELEASE.md) for the package build, ModHub submission
 metadata, screenshot order, and post-release follow-up.
 
 Agent working rules and invariants are in [AGENTS.md](AGENTS.md).
+
+## License
+
+This repository is licensed under the [MIT License](LICENSE). The vendored
+I3DShapesTool file keeps its own MIT notice in
+`tools/vendor/LICENSE-I3DShapesTool` (see `tools/THIRD_PARTY.md`).
+
+The root `LICENSE` file is not included in the mod package; `package.sh` zips
+only `modDesc.xml`, `icon_UniversalPassengers.dds`, `src/`, and `config/`.
