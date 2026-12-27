@@ -27,7 +27,7 @@ passenger seats in singleplayer.
   diffs, and a Lua parser such as `luaparse` when changing `src/*.lua`.
 
 Run commands from the repository root. The mod package contains `modDesc.xml`,
-`icon.dds`, `src/`, and `config/`.
+`icon_UniversalPassengers.dds`, `src/`, and `config/`.
 
 Build and install by pointing `FS25_MODS_DIR` at your Farming Simulator 2025
 mods folder:

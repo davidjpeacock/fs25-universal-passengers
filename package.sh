@@ -16,7 +16,7 @@ rm -f "$ZIP_PATH"
 
 (
     cd "$REPO_DIR"
-    zip -qr "$ZIP_PATH" modDesc.xml icon.dds src config
+    zip -qr "$ZIP_PATH" modDesc.xml icon_UniversalPassengers.dds src config
 )
 
 echo "Packaged: $ZIP_PATH"

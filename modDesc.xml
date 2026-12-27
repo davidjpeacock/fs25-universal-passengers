@@ -47,7 +47,7 @@ GitHub-Link: https://github.com/davidjpeacock/fs25-universal-passengers
 ]]></de>
     </description>
 
-    <iconFilename>icon.dds</iconFilename>
+    <iconFilename>icon_UniversalPassengers.dds</iconFilename>
     <multiplayer supported="true"/>
 
     <extraSourceFiles>
