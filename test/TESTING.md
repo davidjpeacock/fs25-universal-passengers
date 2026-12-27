@@ -6,6 +6,10 @@ packaged mod. Preview, tuning, and capture state is session-only local
 scene-graph state, protected via `UP.safeCall`, never persisted or synced, and
 a no-op on dedicated servers.
 
+Related docs: [README.md](../README.md) for architecture, configuration, and
+tools; [RELEASE.md](../RELEASE.md) for packaging and ModHub submission; and
+[AGENTS.md](../AGENTS.md) for agent operating rules.
+
 ## Environment
 
 All commands are run from the repository root. You need:
@@ -160,7 +164,7 @@ the mission:
 - soft/log-only `interactionHelp` check when preview is active and the player
   is near the exit point.
 
-Current full-fleet baseline: 72 active vehicles, 0 failed, 504 PASS
+Full-fleet self-test result: 72 active vehicles, 0 failed, 504 PASS
 assertions, and 72 log-only `interactionHelp` SKIP lines, including the Same
 Virtus 135 RVShift, Fendt 5275 C SL, Case IH AF11, and CR11 Gold Edition
 configs.
@@ -225,7 +229,7 @@ followed by one log line is enough.
 
 ## Fleet audit and cluster tuning
 
-The offline audit currently covers 170 enterable base-game vehicles: 157
+The offline audit covers 170 enterable base-game vehicles: 157
 with their own `<enterable>` data and 13 `parentFile` children. Of those, 19
 already have vanilla passenger seats and auto-skip, leaving 151 in-scope
 vehicles on 139 distinct i3d rigs. `config/vehicles.xml` has 151 entries: 72
@@ -247,7 +251,7 @@ uses one representative per cluster, preferring the base model over
 4. Run `python3 tools/validate_config.py`. Mixed tuning attributes inside a
    cluster must fail; active entries without a cluster id are rejected.
 5. Package, cold-load verify the batch, run `upTestRun`, and spot-check
-   `upDebugPreview` for each newly tuned cluster. Do not use timed A/B
+   `upDebugPreview` for each tuned cluster. Do not use timed A/B
    alternation or ad-hoc scaling probes.
 
 ## Mirror-mode and anchor-mode regression checks
@@ -264,15 +268,15 @@ uses one representative per cluster, preferring the base model over
    PASS for `configEntry`, `registry`, `seatCount`, `available`,
    `rigMappings`, `cameraDistance` (inside vehicle bounds + 2 m), and
    `exitBounds` (+2 m).
-4. Use verified real-seat representatives for visual review: `caseIH/puma`
+4. Use confirmed real-seat representatives for visual review: `caseIH/puma`
    or `newHolland/t7`, `johnDeere/series8R`, `claas/lexion8900`,
    `fendt/vario900` (anchor + `reverseDriving` fold check), `krone/bigM450`,
-   and `ropa/tiger6S`. Do not use rejected no-seat entries
+   and `ropa/tiger6S`. Do not use no-seat entries
    (`manitou/mlt841`, `newHolland/l318`, `johnDeere/harvester1270G`,
    `ponsse/bison`) as positive controls.
-5. Confirm the anchor-mode Valtra T/S entries still inject and pass the same
-   self-test. Confirm Fendt 900 Vario remains static at the deployed position
-   while its seat node animates.
+5. Confirm the anchor-mode Valtra T/S entries inject and pass the same
+   self-test. Confirm Fendt 900 Vario stays at the deployed position while
+   its seat node animates.
 
 ## Visibility verification (multiplayer)
 
@@ -338,7 +342,7 @@ python3 tools/probe_diff.py <baseline.png> <candidate.png> [more.png ...]
 Loads RGB, resizes to 320×180, computes per-pixel max-channel absolute
 difference, thresholds at 12, and prints percent changed plus changed bounding
 box per candidate (`bbox=none` when identical). Missing or unreadable files
-print an error and exit nonzero. Example on existing evidence captures:
+print an error and exit nonzero. Example:
 
 ```sh
 python3 tools/probe_diff.py \
@@ -380,5 +384,5 @@ from `log.txt`:
 grep -E '\[UniversalPassengers\]|\[UPTEST\]|TUNE|\[UPPROBE\]' log.txt
 ```
 
-Never dump the whole log. Keep temporary instrumentation removable and verify
-the final zip without it.
+Never dump the whole log. Do not ship temporary instrumentation; verify the
+final zip without it.

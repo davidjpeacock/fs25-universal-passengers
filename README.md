@@ -4,62 +4,18 @@ A Farming Simulator 25 script mod that adds passenger seats to base-game
 vehicles that have a passenger seat, using runtime seat injection, and unlocks
 passenger seats in singleplayer.
 
-## Overview
+## Scope
 
 - Version `1.0.0.0`, `descVersion="117"`.
 - `config/vehicles.xml` has 151 vehicle entries: 72 active vehicles in 64
   tuned clusters and 79 documented exclusions.
-- Full-fleet verification covers 72 active vehicles with 0 failed tests and
-  504 PASS assertions.
-- 19 base-game vehicles with vanilla passenger seats are skipped
-  automatically.
-- Scope is base-game cab vehicles only. DLC vehicles, trains, and a
-  mod-vehicle API are not supported.
+- 19 base-game vehicles with vanilla passenger seats are skipped automatically.
+- Base-game cab vehicles only; DLC vehicles, trains, and a mod-vehicle API are
+  not supported.
+- Seats are always-on and free; the mod has no user-facing settings, store
+  configuration, UI, persistence, or key bindings.
 - CR11 Gold Edition is present as a config copy only; DLC support is out of
   scope.
-
-## Requirements and installation
-
-- Farming Simulator 25 on PC, for offline validation and live testing.
-- Bash with `zip` and `unzip` to run `package.sh`.
-- Python 3 for the offline tools.
-- Optional: `numpy` for geometry auditing, `Pillow` and `numpy` for image
-  diffs, and a Lua parser such as `luaparse` when changing `src/*.lua`.
-
-Run commands from the repository root. The mod package contains `modDesc.xml`,
-`icon_UniversalPassengers.dds`, `src/`, and `config/`.
-
-Build and install by pointing `FS25_MODS_DIR` at your Farming Simulator 2025
-mods folder:
-
-```sh
-FS25_MODS_DIR="/path/to/FarmingSimulator2025/mods" ./package.sh
-```
-
-`package.sh` writes `FS25_UniversalPassengers.zip` into that folder. It never
-copies the zip into the repository root. Do not commit binaries to the
-repository.
-
-Every player in a multiplayer game must install the same mod version.
-
-### Locating FS25 folders
-
-Offline tools that read game data need the game install directory containing
-`data/vehicles/`. Set it with `FS25_GAME_DIR` or pass `--game-dir`; the tools
-exit with an error if neither is provided.
-
-Typical folder layouts:
-
-- **Windows (Steam):** game install under
-  `<Steam library>\steamapps\common\Farming Simulator 25`; profile at
-  `%USERPROFILE%\Documents\My Games\FarmingSimulator2025`.
-- **Linux / Steam Proton:** game install under
-  `<Steam library>/steamapps/common/Farming Simulator 25`; profile under the
-  game's compatibility prefix at
-  `.../compatdata/<app-id>/pfx/drive_c/users/<account>/Documents/My Games/FarmingSimulator2025`.
-
-The profile folder contains `game.xml`, `log.txt`, `mods/`, `modSettings/`,
-and `savegameN/` directories.
 
 ## How it works
 
@@ -76,9 +32,19 @@ and `savegameN/` directories.
 - Vehicles with vanilla passenger data, excluded entries, and vehicles
   missing config entries are skipped. Runtime Lua failures are contained so a
   vehicle can still load.
-- Seats are always-on and free; there is no store configuration to purchase.
 - Seats are added at runtime only. Base-game files are not edited, and
   removing the mod leaves the savegame clean.
+
+## Repository layout
+
+- `src/` — runtime Lua implementation.
+- `config/vehicles.xml` — authoritative per-vehicle configuration.
+- `tools/` — offline Python validation and geometry tools.
+- `test/TESTING.md` — verification workflow.
+- `RELEASE.md` — packaging and ModHub submission checklist.
+- `AGENTS.md` — agent operating rules and invariants.
+- `media/<version>/screenshots/` — release screenshots; not included in the
+  mod package.
 
 ## Configuration
 
@@ -144,8 +110,7 @@ Excluded entries document why a vehicle is not injected and carry no seats.
   original value otherwise. The behavior is session-only, protected via
   `UP.safeCall`, and skipped on dedicated servers.
 - **Passenger prompt:** the "Enter vehicle (Passenger)" prompt uses the
-  vanilla HUD help menu. Enable **Show Help Menu** in game settings if prompts
-  are not visible.
+  vanilla HUD help menu.
 - **Controls:** no mod input actions or key bindings are registered. All mod
   controls are developer-console commands.
 
@@ -178,15 +143,15 @@ persisted or synced, and all developer tools are no-ops on dedicated servers.
 
 ## Offline validation and development tools
 
+Offline tools that read game data require the game install directory containing
+`data/vehicles/`. Set it with `FS25_GAME_DIR` or pass `--game-dir`; the tools
+exit with an error if neither is provided.
+
 Validate the configuration without launching the game:
 
 ```sh
 FS25_GAME_DIR="/path/to/Farming Simulator 25" python3 tools/validate_config.py
 ```
-
-`validate_config.py` reads the game install from `--game-dir` or
-`FS25_GAME_DIR`; it exits with an error if neither is set. Pass `--game-dir` to
-tools that accept it.
 
 Expected result: all checks pass with `64 cluster(s), 72 active vehicle(s)`
 and `151 vehicle entries`. The validator checks vehicle XML existence and
@@ -212,57 +177,26 @@ Offline development tools:
 - `tools/probe_diff.py` — offline pixel-diff comparison of batch captures.
 
 The scripted capture uses `upScaleProbeBatch` and writes PNGs under
-`<profile>/modSettings/UniversalPassengers/`. See
-[test/TESTING.md](test/TESTING.md) for environment setup, the tuning workflow,
-cluster audit loop, capture procedure, self-test, and multiplayer
-verification.
+`<profile>/modSettings/UniversalPassengers/`.
 
-## Releasing
+Build and install the mod package by pointing `FS25_MODS_DIR` at a Farming
+Simulator 2025 mods folder:
+
+```sh
+FS25_MODS_DIR="/path/to/FarmingSimulator2025/mods" ./package.sh
+```
+
+`package.sh` writes `FS25_UniversalPassengers.zip` into that folder. The zip
+contains `modDesc.xml`, `icon_UniversalPassengers.dds`, `src/`, and `config/`.
+It never copies the zip into the repository root.
+
+## Testing and releasing
+
+See [test/TESTING.md](test/TESTING.md) for environment setup, verification
+procedures, the tuning workflow, cluster audit loop, capture procedure,
+self-test, and multiplayer visibility checks.
 
 See [RELEASE.md](RELEASE.md) for the package build, ModHub submission
 metadata, screenshot order, and post-release follow-up.
 
-## Log discipline
-
-Read only relevant log lines:
-
-```sh
-grep -E '\[UniversalPassengers\]|\[UPTEST\]|TUNE|\[UPPROBE\]' log.txt
-```
-
-Do not dump the whole log file.
-
-## Troubleshooting
-
-- **No Help Menu rows:** enable **Show Help Menu** in game settings. No mod
-  input actions are registered, so there are no mod key-binding rows to show.
-- **No translation files:** the mod defines no input actions or
-  player-facing l10n keys, so `modDesc.xml` has no `<l10n>` block and the
-  package has no `translations/` directory. The validator checks action l10n
-  entries when actions are defined.
-- **Version check:** the log reports `Load mod: FS25_UniversalPassengers
-  (Version: ...)`. Compare it with `modDesc.xml` in the packaged zip.
-- **`upDebugPreview` is ignored:** grep for
-  `debug seat preview ignored: no vehicle with passenger seats within 20 m` or
-  `no player style available`; move within 20 m of a configured injected
-  vehicle with passenger seats. No camera/render state should change when
-  ignored.
-- **`upDebugPreview` OFF after walking away:** the command uses the recorded
-  `Debug.previewVehicle`; check for `debug seat preview: OFF -> <vehicle>`.
-- **`upTune*` reports no session/target:** run `upTuneStart` near the injected
-  vehicle and grep for `TUNE session bound`. The error
-  `mode '<attr>' is not available on this rig` means the seat has no such
-  target node.
-- **No `TUNE DONE` output:** run `upTunePrint` or `upTuneDone` after binding an
-  active target and grep for `TUNE DONE`.
-- **Preview error:** `debug seat preview failed: ...` means applying a seat
-  character threw; applied seats are rolled back and `DEBUG_ACTIVE` is
-  restored. Use `upDebugDumpCharacter` for the character node tree.
-- **Batch capture INVALID / screenshots fail:** grep `[UPPROBE]` for
-  `screenshots unavailable: inspect camera not verified active`,
-  `screenshot <id> view=<view> result=fail ... reason=...`, and
-  `done ... INVALID (no valid visual evidence)`. `renderScreenshot` failures
-  fall back to `saveScreenshot`. Validation never uses `io.open`; missing
-  files fail after the asynchronous window, and zero-byte detection requires a
-  `getFileSize` API. Check `TUNE inspect camera ...` for
-  active/linked/position state.
+Agent working rules and invariants are in [AGENTS.md](AGENTS.md).
