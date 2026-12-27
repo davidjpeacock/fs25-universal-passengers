@@ -37,7 +37,7 @@ end
 
 ---Check that all rig mappings resolve and their nodes exist.
 -- @param table vehicle
--- @param table|nil record H1 registry record
+-- @param table|nil record injection registry record
 -- @return boolean ok, string detail
 function SelfTest.checkRigMappings(vehicle, record)
     if record == nil or record.rigs == nil or #record.rigs == 0 then
@@ -282,7 +282,7 @@ local function testVehicle(vehicle, entry)
     report("configEntry", true, entry ~= nil and UP.Config.normalizeFilename(entry.filename) or "")
     local record = UP.SeatInjector ~= nil and UP.SeatInjector.injectedVehicles[vehicle] or nil
     local recordOk = type(record) == "table" and record.rigs ~= nil and record.entry ~= nil
-    report("registry", recordOk, recordOk and string.format("%d rig(s)", #record.rigs) or "missing H1 registry entry")
+    report("registry", recordOk, recordOk and string.format("%d rig(s)", #record.rigs) or "missing injection registry entry")
 
     local spec = vehicle.spec_enterablePassenger
     local actualSeats = spec ~= nil and spec.passengerSeats ~= nil and #spec.passengerSeats or 0

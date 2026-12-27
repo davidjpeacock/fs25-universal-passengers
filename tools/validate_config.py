@@ -105,12 +105,13 @@ def tuning_signature(vehicle_el):
 def signatures_equal(a, b):
     return a == b
 
-# The 17 vanilla-passenger vehicles from plan section 2.3 (normalized).
+# Base-game vehicles with vanilla passenger data (normalized).
 VANILLA_PASSENGER = {
     "data/vehicles/riedler/timberframefh16/timberframefh16.xml",
     "data/vehicles/prinoth/leitwolf/leitwolf.xml",
     "data/vehicles/kubota/rtvxg850/rtvxg850.xml",
     "data/vehicles/mack/anthem/anthem.xml",
+    "data/vehicles/mack/anthem/anthemblack.xml",
     "data/vehicles/mack/superliner1979/superliner1979.xml",
     "data/vehicles/aprilia/rx125/rx125.xml",
     "data/vehicles/lizard/pickup2017/pickup2017.xml",
@@ -122,6 +123,7 @@ VANILLA_PASSENGER = {
     "data/vehicles/skoda/fabia/fabia.xml",
     "data/vehicles/volvo/vnx300/vnx300.xml",
     "data/vehicles/volvo/fh16/fh16.xml",
+    "data/vehicles/volvo/fhelectric/fhelectric.xml",
     "data/vehicles/kubota/rtvx1140/rtvx1140.xml",
     "data/vehicles/international/cvseries/cvseries.xml",
 }

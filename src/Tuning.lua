@@ -450,7 +450,7 @@ end
 
 ---Bind a tuning session to a vehicle/record pair.
 -- @param table vehicle
--- @param table record H1 registry record
+-- @param table record injection registry record
 -- @param integer|nil rigIndex 1-based seat rig index
 -- @return boolean ok, string message
 function Tuning.bind(vehicle, record, rigIndex)

@@ -157,10 +157,7 @@ def scan_fleet(game_dir: Path):
             else:
                 non_vehicle_roots[root.tag] += 1
 
-    # Count sound XMLs separately for the patch-check census line.
-    sounds_dir = vehicles_root
-    for _ in ():
-        pass
+    # Count sound XMLs separately for the census summary.
     for dirpath, dirnames, filenames in os.walk(vehicles_root):
         rel_parts = Path(dirpath).relative_to(vehicles_root).parts
         if "sounds" in [p.lower() for p in rel_parts]:

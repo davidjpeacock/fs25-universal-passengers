@@ -279,7 +279,7 @@ function RigBuilder.buildSeat(vehicle, seatConfig, seatIndex, usedIds)
     rig.nodes.character = charNode
 
     -- IK targets. Template values are applied first, then any per-chain config
-    -- overrides (H4). Effective and default values are kept on the rig for the
+    -- overrides. Effective and default values are kept on the rig for the
     -- live tuning/dump code.
     rig.targetMappings = {}
     for _, chainDef in ipairs(IK_CHAINS) do

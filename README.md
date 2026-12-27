@@ -231,7 +231,7 @@ Do not dump the whole log file.
 
 - **No Help Menu rows:** enable **Show Help Menu** in game settings. No mod
   input actions are registered, so there are no mod key-binding rows to show.
-- **No translation files currently:** the mod defines no input actions or
+- **No translation files:** the mod defines no input actions or
   player-facing l10n keys, so `modDesc.xml` has no `<l10n>` block and the
   package has no `translations/` directory. The validator checks action l10n
   entries when actions are defined.

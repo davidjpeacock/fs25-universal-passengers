@@ -152,7 +152,7 @@ Per-vehicle cluster assignments live in `config/vehicles.xml`
 `upTestRun` reports one `[UPTEST]` block per configured vehicle present in
 the mission:
 
-- config entry matched and H1 registry entry exists;
+- config entry matched and injection registry entry exists;
 - seat count matches config and `spec.available == true`;
 - every rig mapping resolves and `entityExists` (character, camera, exit, IK);
 - camera world position lies within vehicle bounds + 2 m;
@@ -342,8 +342,8 @@ print an error and exit nonzero. Example on existing evidence captures:
 
 ```sh
 python3 tools/probe_diff.py \
-  "$FS25_PROFILE/modSettings/UniversalPassengers/probe_V0_side.png" \
-  "$FS25_PROFILE/modSettings/UniversalPassengers/probe_V1_side.png"
+  "$FS25_PROFILE/modSettings/UniversalPassengers/probe_baseline_side.png" \
+  "$FS25_PROFILE/modSettings/UniversalPassengers/probe_candidate_side.png"
 ```
 
 ## Inspect camera

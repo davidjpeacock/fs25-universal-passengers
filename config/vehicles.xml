@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <universalPassengers version="1">
     <vehicles>
-        <!-- Tier 1: anchor on an existing named seat node (Valtra instructor seat). -->
+        <!-- Anchor mode: existing named seat node (Valtra instructor seat). -->
         <vehicle filename="data/vehicles/valtra/tSeries/tSeries.xml" cluster="c59">
             <seat anchorMapping="passengerSeat"
                   attach="deployedParent"
@@ -36,7 +36,7 @@
                   indoorCameraMapping="indoorCamera"/>
         </vehicle>
 
-        <!-- Tier 1: Fendt 900 Vario explicit co-driver seat node (animated by reverseDriving);
+        <!-- Anchor mode: Fendt 900 Vario explicit co-driver seat node (animated by reverseDriving);
              attach to componentRoot so the rig stays at the deployed static position. -->
         <vehicle filename="data/vehicles/fendt/vario900/vario900.xml" cluster="c26">
             <seat anchorMapping="seatCoDriver"
@@ -405,12 +405,12 @@
                   ikRightArmOffset="-0.12 0.19 0.25"/>
         </vehicle>
 
-        <!-- Exclusions: additional vehicles kept out of injection (reasons below). -->
+        <!-- Exclusions: vehicles kept out of injection (reasons below). -->
         <!-- Excluded: Cramped / reverse-articulated tiny cabs. -->
         <vehicle filename="data/vehicles/antonioCarraro/mach4R/mach4R.xml" excluded="true"/>
         <vehicle filename="data/vehicles/antonioCarraro/tony10900TTR/tony10900TTR.xml" excluded="true"/>
 
-        <!-- Excluded: Rotating cabs (defer until rotation behavior is understood). -->
+        <!-- Excluded: Rotating cabs (not supported). -->
         <vehicle filename="data/vehicles/manitou/m504/m504.xml" excluded="true"/>
         <vehicle filename="data/vehicles/merlo/ew25/ew25.xml" excluded="true"/>
         <vehicle filename="data/vehicles/sennebogen/g340/g340.xml" excluded="true"/>
@@ -463,7 +463,7 @@
         <!-- Excluded: left jump seat is modeled folded in a static merged interior mesh (no node or animation to unfold). -->
         <vehicle filename="data/vehicles/caseIH/patriot50/patriot50.xml" excluded="true"/>
 
-        <!-- Additional active entries: measured passenger seats and seat offsets; cluster ids group shared driver-anchor + seat geometry. -->
+        <!-- Mirror-mode active entries: measured passenger seats and seat offsets; cluster ids group shared driver-anchor + seat geometry. -->
         <!-- Active tractors. -->
         <vehicle filename="data/vehicles/fendt/mt1100/mt1100.xml" mode="mirrorDriver" cluster="c21">
             <seat ikSet="tractorCab" driverMapping="playerSkin" indoorCameraMapping="indoorCamera"
@@ -768,12 +768,12 @@
         <!-- Excluded: shared excluded rig, no modeled passenger seat. -->
         <!-- shares maus5.i3d with excluded ropa/maus5; same cab geometry, no modeled passenger seat (player_skin driver rig). -->
         <vehicle filename="data/vehicles/ropa/maus5/nawaRoMaus.xml" excluded="true"/>
-        <!-- Excluded: locomotives out of v1 scope. -->
-        <!-- locomotive; no <characterNode> (playerFrontSkin rig), out of v1 scope. -->
+        <!-- Excluded: locomotives (out of scope). -->
+        <!-- locomotive; no <characterNode> (playerFrontSkin rig); out of scope. -->
         <vehicle filename="data/vehicles/train/locomotiveAS/locomotiveAS.xml" excluded="true"/>
-        <!-- locomotive; playerFrontSkin rig, out of v1 scope. -->
+        <!-- locomotive; playerFrontSkin rig; out of scope. -->
         <vehicle filename="data/vehicles/train/locomotiveEU/locomotiveEU.xml" excluded="true"/>
-        <!-- locomotive; no <characterNode> (playerFrontSkin rig), out of v1 scope. -->
+        <!-- locomotive; no <characterNode> (playerFrontSkin rig); out of scope. -->
         <vehicle filename="data/vehicles/train/locomotiveUS/forestryLocomotive.xml" excluded="true"/>
         <!-- Excluded: parentFile child of an excluded vehicle. -->
         <!-- parentFile child of challenger/mt655 (single-seat cab, no modeled passenger seat). -->
